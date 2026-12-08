@@ -11,12 +11,15 @@ description: Side-view platformer work in gameforge — Celeste-style integer-pi
 - **Levels**: `platformer_levels project=<p> levels=[...]` (or `project.json` "levels" through `project_build`).
   Legend: `#` ground, `=` one-way, `^` spikes, `o` firefly, `P` start, `C` lantern checkpoint, `G` shrine, letters in
   `legend` = enemy ids (`w` slime walker, `f` bat flyer) or NPC dicts. Writes the LEVEL-PLATFORM doc, `godot/data/routes.json`
-  (next move from every standable column, for the bot) and `movement.json` (engine parity test). `check_only=true`
+  (next move from every standable column, for the bot) and `movement.json` (engine parity test). The planner then
+  replays the bot closed-loop from the start and every lantern (it really stands ±1 px off centre with leftover
+  sub-pixels); a move that fails from there is banned and the policy re-planned, and the level check fails if the
+  replay still cannot reach the shrine. `check_only=true`
   re-checks hand-edited layouts in the doc. Preview: `review/level_platform.png`.
-- **Determinism contract**: `forge/platformer.py` and `world/pixel_body.gd` must stay op-for-op identical (same order,
+- **Determinism contract**: `forge/platformer.py`, `world/pixel_body.gd` and the web pack's `game/sim.js` must stay op-for-op identical (same order,
   `>>4`, round half away from zero, move_toward, fixed 1/60 s). `tests/test_movement.gd` fails if they drift.
 - **Art**: side-view characters = char recipes with `"view": "side"` (2 dirs e/w; anims idle, run, jump, fall, hurt,
   death; `"scarf": true`). Front-facing enemies (bat) use `"dirs": 1`; critter falls back to `<anim>_s`.
   `side_kit.render_kit(out, theme)` (meadow | ruins) + `render_props` (firefly, lantern, shrine).
-- **Bot**: `tests/bot_platformer.gd` replays the planned route and looks ahead against predicted enemy paths (wait,
+- **Bot**: `tests/bot_platformer.gd` (web: `game/bot.js` + `tests/bot_platformer.mjs`) replays the planned route and looks ahead against predicted enemy paths (wait,
   dodge or stomp). Reports deaths, hits, fireflies, stomps, waits; fails on timeout or >10 deaths in a level.

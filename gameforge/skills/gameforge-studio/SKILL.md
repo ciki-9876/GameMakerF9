@@ -7,8 +7,9 @@ description: Start or rebuild a whole game with the gameforge studio pipeline �
 
 Tools (MCP `gameforge` or `gameforge/forge.sh <tool> key=value`):
 
-1. `project_new project=<snake_id> title=<中文名> title_en=<English> genre=topdown|platformer|custom brief="<一句话>" tagline= tagline_en=`
-   writes `projects/<p>/project.json` (genre, style, ui_kit, side_kit/env_kit, music map), the genre's design doc set
+1. `project_new project=<snake_id> title=<中文名> title_en=<English> genre=topdown|platformer|custom brief="<一句话>" tagline= tagline_en= platform=godot|web`
+   `platform=web` makes a browser game (platformer and custom only; see gameforge-web) instead of a Godot project.
+   Writes `projects/<p>/project.json` (genre, platform, style, ui_kit, side_kit/env_kit, music map), the genre's design doc set
    with title/brief filled in, and the asset recipes in `specs/`. Never overwrites existing files.
 2. `project_concept project=<p>` gives it its own look first (offline keyword rules on the brief): side_theme
    meadow|ruins|storm|snow|desert|cavern, hero/NPC silhouette and colours, music key/mode/tempo, level names.
@@ -17,9 +18,9 @@ Tools (MCP `gameforge` or `gameforge/forge.sh <tool> key=value`):
    pacing per section 0–8, `intro` dialogue id, `npc {sprite, dialogue}` on the starting ledge).
 3. `project_build project=<p>` = assets (chars, props, VFX, UI kit, side/env kit, SFX from `specs/sfx.json`, music) →
    levels (platformer: `movement_check` + `platformer_levels`) → design (story_compile, design_export, index, lint) →
-   godot (godot_new with the genre pack, godot_import) → qa. `steps=["assets"]` etc. to run a part. Look at
+   godot (godot_new with the genre pack, godot_import; for a web project: web_new, the browser build) → qa. `steps=["assets"]` etc. to run a part. Look at
    `review/assets_board.png` and the level preview before calling art done.
-4. `qa_report` must be 8/8; then `godot_screenshot` (`bot=true` lets the playtest bot play; `room=0` shows a level start).
+4. `qa_report` must be 8/8; then `godot_screenshot` (web: `web_screenshot`) (`bot=true` lets the playtest bot play; `room=0` shows a level start).
 
 Genre packs live in `templates/genres/<genre>/` (genre.json with the base-template files it excludes, files/ overlay,
 design/ and specs/ templates). Shared code stays in `templates/godot_forge`; a genre adds files, never edits shared ones

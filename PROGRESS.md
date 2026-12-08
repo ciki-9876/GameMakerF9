@@ -57,6 +57,15 @@ Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
   - 验收：a) Claude 后端对《回声》加一条看板任务，行为与原来一致（3 步，design_lint 8/8）。b) OpenCode 后端在面板里对《回声》：读 skill、改看板文件、调 gameforge 的 design_lint、project_build(design)、qa_report，事件实时显示；QA 8/8（Godot 单元测试 32/32、机器人通关）；“把你刚才加的那条改成 doing”续接会话成功；中止键 2 秒内停下且没有残留进程；用量正确记录（免费模型记 0）。新增 gameforge/tests/test_agent_backends.py 3/3（用假 opencode 脚本，不联网）。验收时加的两条测试任务已从《回声》看板撤回，验收后设置切回 Claude Code。截图 projects/echo/review/w4_opencode/。
   - 已知问题：Claude Code 续接长会话时单次折算花费很高（这次《回声》一轮约 49 万输入 token，折算 $8.6；订阅账号不另扣费）。OpenCode 1.x 只在工具调用完成后才发事件，长工具（如 qa_report）进行中对话里只有“正在输入”的点。免费模型的工具调用稳定性不如 Claude，复杂任务建议填 Key 用强模型。
 
+- [x] W5 网页平台（2026-12-08）：除 Godot 外新增“网页”运行平台，浏览器里直接玩。
+  - 技术选型：纯 Canvas 2D + 原生 ES 模块，320×180 像素画布、固定 60 Hz 逻辑步；不用构建工具、不装 npm 包（Node 24 自带的就够跑测试）。游戏逻辑只在 tick() 里推进、不读时钟不碰 DOM，所以 Node 测试、机器人、截图都能精确重放。
+  - 共用核心 templates/web_forge：引擎（顿帧、震屏、闪白、整数倍缩放）、输入（键盘和手柄、机器人接管）、数据与多语言（读 design_export 导出的同一份 data/*.json）、精灵（由 Godot SpriteFrames 转成动画表）、音频（WebAudio）、九宫格 UI、菜单、分支对白框、标题/设置/暂停画面、Node 测试运行器。URL 开关 ?bot=1、?level=N、?shot=S、?check=S、?mute=1、?lang=en。
+  - 题材包：横版（PixelBody 物理逐句移植 Godot 版，取整、move_toward、位移顺序都一样；路线机器人、敌人预测、6 套场景主题和天气层）和自由创作（可动的起始场景）。俯视角暂时只有 Godot 版。
+  - 工具：web_new（组装核心 + 题材包 + 项目自己的 code/）、web_test（Node 跑单元测试和机器人）、web_run（无头浏览器跑一遍收集报错，用本机 Edge）、web_screenshot、web_export（zip）。QA 的“引擎运行”和“测试与试玩”两道对网页项目改用这两个。新 skill：gameforge-web。
+  - 面板：开炉和自由创作都多了“运行平台”选择（默认网页）；项目页新增“试玩”页，直接在面板里玩、看机器人通关、选关、全屏、新窗口；货架上有“网页”标签；工匠提示词按平台换代码规则（prompts/code_web.md / code_godot.md）。
+  - 顺手修了关卡生成器：规划器以前只从“理想站位”模拟每一步，机器人实际站位会差 ±1 像素和亚像素，少数跳跃因此掉坑（Godot 版同样会掉）。现在规划完会闭环重放机器人（起点和每个存档灯笼各跑一遍），失败的那一步拉黑后重新规划，仍不行就判关卡不合格、换种子重生成。
+  - 验收：a) 一句话开炉《沙海信标》（网页横版）QA 8/8，机器人 3 关通关；b) 自由创作《回旋镖花园》（网页，原创玩法：丢回旋镖割会长回来的草，去程回程都算）工匠一轮对话做出完整玩法、12 个单元测试和会玩的机器人（1102 分），QA 8/8，约 10 分钟、折算 $2.2；c) 《萤火小径》网页版和 Godot 版机器人结果完全一致（0 死、2 踩、33/50 萤火、71.4 秒）。
+
 ## 对标差距（留给用户后续调）
 - 角色表现力仍低于《挺进地牢 Enter the Gungeon》：动作已加蓄力和前冲，但面部细节少、没有刀光拖影帧；Boss 已放大，侧面看仍偏薄
 - 地面已减噪、HUD 已加底板；地面仍缺大块变化（裂缝、地毯、积水），不如《Moonlighter》有层次

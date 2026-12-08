@@ -1,0 +1,32 @@
+{
+ "name": "lantern",
+ "cell": [
+  12,
+  27
+ ],
+ "origin": [
+  6.0,
+  24.9
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "off",
+   "row": 0,
+   "count": 1,
+   "fps": 1,
+   "loop": true
+  },
+  {
+   "name": "on",
+   "row": 1,
+   "count": 4,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

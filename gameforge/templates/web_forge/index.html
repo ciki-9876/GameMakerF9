@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>game</title>
+<style>
+  @font-face { font-family: "FusionPixel"; src: url("font/fusion-pixel-10px-proportional-zh_hans.otf.woff2") format("woff2"); }
+  html, body { margin: 0; height: 100%; background: #0f0b19; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; outline: none; }
+  #boot { position: fixed; color: #8b9bb4; font: 12px "FusionPixel", monospace; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="320" height="180" tabindex="0"></canvas>
+<div id="boot">loading…</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

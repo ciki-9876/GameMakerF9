@@ -36,6 +36,9 @@ def _root(project):
        "genre": {"type": "string", "enum": ["topdown", "platformer", "custom"], "default": "platformer",
                  "description": "custom = free creation: no gameplay template, only the shared core, a starter scene, "
                                 "a blank design set (vision, core loop, tech, UI, strings, task board) to fill in with the user"},
+       "platform": {"type": "string", "enum": ["godot", "web"], "default": "godot",
+                    "description": "godot = Godot 4.7 project; web = plays straight in the browser (plain Canvas + ES "
+                                   "modules, see web_new). Web genres: platformer, custom"},
        "brief": {"type": "string", "description": "one-line pitch (Chinese)"},
        "tagline": {"type": "string"}, "tagline_en": {"type": "string"},
        "build": {"type": "boolean", "default": False}})
@@ -50,8 +53,13 @@ def project_new(args):
     root = _root(project)
     root.mkdir(parents=True, exist_ok=True)
     title = args.get("title") or project
+    platform = args.get("platform") or "godot"
+    if platform == "web":
+        from .web_tools import WEB_GENRES
+        if genre not in WEB_GENRES:
+            raise ValueError(f"genre {genre} has no web pack yet; web genres: {', '.join(WEB_GENRES)}")
     m = {"name": project, "title": title, "title_en": args.get("title_en") or title, "genre": genre, "style": "ember",
-         "brief": args.get("brief", ""), **DEFAULT_KITS.get(genre, {})}
+         "platform": platform, "brief": args.get("brief", ""), **DEFAULT_KITS.get(genre, {})}
     mp = root / "project.json"
     if mp.exists():
         m = {**m, **json.loads(mp.read_text())}
@@ -170,7 +178,8 @@ def build_assets(project, on_item=None):
 @tool("project_build", "Build a whole project in one go: every asset from its recipes (characters, props, VFX, UI kit, "
       "tiles or side-view kit, SFX, music), export design data, generate/check levels for its genre (platformer: "
       "platformer_levels + movement_check), compile dialogue, create/update the Godot project, import, and run QA. "
-      "steps: any of assets, levels, design, godot, qa (default all). Writes review/build.json.",
+      "steps: any of assets, levels, design, godot, qa (default all; for a web project \"godot\" (or \"web\") assembles "
+      "projects/<p>/web/ with web_new instead). Writes review/build.json.",
       {"project": PROJ, "steps": {"type": "array", "items": {"type": "string"}},
        "levels": {"type": "array", "description": "platformer level specs (see platformer_levels); default: 3 levels"}})
 def project_build(args):
@@ -202,7 +211,12 @@ def project_build(args):
         rep.check("设计文稿规范", dl["check"]["passed"], dl["check_text"])
         if plat:   # routes.json/movement.json are written by the level tool; refresh after the export
             _call("platformer_levels", project, check_only=True)
-    if "godot" in steps:
+    web = m.get("platform") == "web"
+    if web and ("godot" in steps or "web" in steps or "engine" in steps):
+        w = _call("web_new", project)
+        rep.check("网页版组装", w["check"]["passed"], f"{w['sprites']} 个精灵、{w['data_files']} 个数据文件")
+        log["web_new"] = w
+    elif "godot" in steps:
         log["godot_new"] = _call("godot_new", project)
         imp = _call("godot_import", project)
         rep.check("Godot 导入无错误", imp["check"]["passed"], "; ".join(imp["import"]["errors"][:3]))

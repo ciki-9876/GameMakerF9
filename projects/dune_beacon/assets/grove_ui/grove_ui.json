@@ -1,0 +1,42 @@
+{
+ "name": "grove_ui",
+ "kind": "ui",
+ "style": "ember",
+ "parts": [
+  "_mockup",
+  "bar_frame",
+  "bar_hp",
+  "bar_mp",
+  "bar_xp",
+  "button_disabled",
+  "button_hover",
+  "button_normal",
+  "button_pressed",
+  "cursor",
+  "dialog",
+  "font",
+  "font_cjk_sample",
+  "icon_amulet",
+  "icon_bomb",
+  "icon_boots",
+  "icon_clock",
+  "icon_coin",
+  "icon_firefly",
+  "icon_heart",
+  "icon_heart_empty",
+  "icon_key",
+  "icon_potion",
+  "icon_shield",
+  "icon_skull",
+  "icon_sword",
+  "panel",
+  "slot",
+  "slot_selected"
+ ],
+ "nine_slice": {
+  "panel": 6,
+  "dialog": 8,
+  "button": 4,
+  "bar_frame": 2
+ }
+}

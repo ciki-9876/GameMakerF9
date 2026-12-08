@@ -1,0 +1,2 @@
+游戏自己的脚本和场景写在 projects/{p}/code/ 下（路径与 godot/ 相同，如 code/scenes/main.gd 替换起始场景，code/systems/xxx.gd），它们在每次构建时最后铺上去；不要直接改 godot/。共用核心可直接用：Events、Data、Audio.play("音效名")、Settings、Loc、Feel（顿帧/震屏）、Game.spawn_vfx、ui/menu.gd、ui/dialogue_box.gd（.dlg 对白）。画面 320×180，16px 格。
+验证：project_build（只跑需要的 steps：assets / design / godot / qa）后看 qa_report；每个系统写 code/tests/test_<系统>.gd（RefCounted，方法 test_*，参数 t：t.ok / t.eq）；需要自动试玩写 code/tests/bot_<名字>.gd。godot_screenshot 截图看效果，截图路径也写进回复。有错先修好再汇报。

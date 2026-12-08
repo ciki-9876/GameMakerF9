@@ -506,6 +506,78 @@ class Level:
                 return "G", frames, coins
             return node2, frames, coins
 
+    def bot_replay(self, policy, feet, max_frames=60 * 150):
+        """Closed-loop replay of the in-engine route bot (game/bot.js, bot_platformer.gd) without enemies: from
+        `feet`, settle on the column (±1 px, leftover sub-pixels and all), play the policy macro, fall, repeat.
+        The planner simulates each move from an ideal standing spot; this catches moves that only work from there.
+        Returns ("G", frames) on reaching the shrine, ("X", (x, y)) on a death, ("stuck", (x, y)) otherwise."""
+        P, g = self.P, self.g
+        b = Body(feet[0], feet[1], P["body_w"], P["body_h"])
+        keys = [tuple(map(int, k.split(","))) for k in policy]
+        frames, prev = 0, False
+        self.last_move = None
+
+        def tick(ix, jh):
+            nonlocal frames, prev
+            step(b, g, P, ix, jh and not prev, jh)
+            prev = jh
+            frames += 1
+            if self._hazard(b):
+                return "X"
+            if self.goal_r and overlap(body_rect(b), self.goal_r):
+                return "G"
+            return None
+
+        def settle_x(dx):
+            stop = b.vx * b.vx / (2.0 * P["run_accel"])
+            if abs(dx) <= 1:
+                return 0
+            if dx > 0:
+                return 1 if (b.vx <= 0 or stop < dx - 1) else 0
+            return -1 if (b.vx >= 0 or stop < -dx - 1) else 0
+
+        while frames < max_frames:
+            if not grounded(b, g):
+                r = tick(0, False)
+                if r:
+                    return (r, frames if r == "G" else (b.x, b.y))
+                continue
+            node = self.node_of(b)
+            if node is None:
+                r = tick(0, False)
+                if r:
+                    return (r, frames if r == "G" else (b.x, b.y))
+                continue
+            key = f"{node[0]},{node[1]}"
+            if key not in policy:     # landed somewhere the plan never stands: the engine bot would wander
+                return ("stuck", (b.x, b.y))
+            target, steer = node[0] * 16 + 8, False
+            t = 0
+            while not ((abs(target - (b.x + b.rx)) <= 1 and b.vx == 0) or t > 180):
+                r = tick(settle_x(target - (b.x + b.rx)), False)
+                t += 1
+                if r:
+                    return (r, frames if r == "G" else (b.x, b.y))
+                if not grounded(b, g) or (not steer and self.node_of(b) != node):
+                    break
+            if steer or not grounded(b, g) or self.node_of(b) != node:
+                if steer and t > 180:
+                    return ("stuck", (b.x, b.y))
+                continue
+            self.last_move = key
+            for n_, ix, jh in policy[key]["m"]:
+                for _ in range(int(n_)):
+                    r = tick(int(ix), bool(jh))
+                    if r:
+                        return (r, frames if r == "G" else (b.x, b.y))
+        return ("stuck", (b.x, b.y))
+
+    def replay_spawns(self):
+        """Feet positions the bot (and a player) starts from: the level start and every lantern (respawn points)."""
+        out = [(self.start_node()[0] * 16 + 8, self.start_node()[1] * 16)]
+        out += [(tx * 16 + 8, (ty + 1) * 16) for tx, ty in self.checks]
+        return out
+
     def macros(self):
         out = [[[1, 0, 0]]]                             # settle in place (no-op)
         for d in (-1, 1):
@@ -556,11 +628,34 @@ class Level:
                 if e != "G" and e not in seen:
                     seen.add(e)
                     todo.append(e)
-        # reverse Dijkstra from the goal: robust edges (margin >= 3) cost frames, fragile ones are penalised
+        # reverse Dijkstra from the goal: robust edges (margin >= 3) cost frames, fragile ones are penalised. Then the
+        # route bot is replayed closed-loop from the start and every lantern; a move that fails from where the bot
+        # really stands is banned and the policy re-planned (a few rounds).
+        banned = set()
+        for _round in range(10):
+            dist, nxt = self._plan(graph, banned)
+            policy = {f"{n[0]},{n[1]}": {"m": v[1], "to": (v[0] if v[0] == "G" else f"{v[0][0]},{v[0][1]}")}
+                      for n, v in nxt.items() if n != "G"}
+            fails = []
+            for f in self.replay_spawns():
+                res, _w = self.bot_replay(policy, f)
+                if res != "G" and self.last_move:
+                    fails.append(self.last_move)
+            if not fails:
+                break
+            new = {(k, policy[k]["to"]) for k in fails if k in policy} - banned
+            if not new:
+                break
+            banned |= new
+        return self._result(s, graph, dist, nxt)
+
+    def _plan(self, graph, banned=()):
         rev = {}
         for n, es in graph.items():
             for e, (fr, mac, margin, _c) in es.items():
-                rev.setdefault(e, []).append((n, fr + (0 if margin >= 3 else 240), mac, margin))
+                ek = e if e == "G" else f"{e[0]},{e[1]}"
+                pen = 20000 if (f"{n[0]},{n[1]}", ek) in banned else 0
+                rev.setdefault(e, []).append((n, fr + (0 if margin >= 3 else 240) + pen, mac, margin))
         dist, nxt = {"G": 0}, {}
         pq = [(0, "G")]
         while pq:
@@ -573,6 +668,9 @@ class Level:
                     dist[p] = nd
                     nxt[p] = (n, mac, margin)
                     heapq.heappush(pq, (nd, p))
+        return dist, nxt
+
+    def _result(self, s, graph, dist, nxt):
         route, n, guard = [], s, 0
         while n in nxt and n != "G" and guard < 500:
             e, mac, margin = nxt[n]
@@ -652,6 +750,12 @@ def check_levels(levels, P, rep, analyses=None):
         rep.check(f"{n}: 存档灯笼都在通关路线上", not m["cp_missed"], ", ".join(f"{x},{y}" for x, y in m["cp_missed"]))
         rep.check(f"{n}: 存档点间隔 ≤ 25 秒（{m['segments_s']}）", max(m["segments_s"]) <= 25)
         rep.check(f"{n}: 通关路线没有像素级跳跃（容错 ≥ 3/5）", m["fragile"] == 0, f"{m['fragile']} 处")
+        bad = []
+        for f in L.replay_spawns():
+            res, where = L.bot_replay(a["policy"], f)
+            if res != "G":
+                bad.append(f"从 {f[0]},{f[1]} 出发{'掉落/受伤' if res == 'X' else '卡住'}于 {where[0]},{where[1]}")
+        rep.check(f"{n}: 机器人按路线实跑能通关（起点和每个存档点都试）", not bad, "；".join(bad[:3]))
         mets.append(m)
     if len(mets) >= 2:
         d = [m["difficulty"] for m in mets]

@@ -1,0 +1,17 @@
+{
+ "name": "web_check",
+ "title": "网页试炉",
+ "title_en": "Web Check",
+ "genre": "platformer",
+ "style": "ember",
+ "platform": "web",
+ "brief": "雪山上的小邮差在风雪里送信",
+ "ui_kit": "grove_ui",
+ "ui_material": "wood",
+ "side_kit": "meadow_kit",
+ "side_theme": "snow",
+ "music": {
+  "title": "music_title",
+  "level": "music_trail"
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "check": {
+  "title": "build:dune_beacon",
+  "passed": true,
+  "items": [
+   {
+    "check": "手感对标",
+    "ok": true,
+    "detail": "== movement: 12/12 通过"
+   },
+   {
+    "check": "关卡检查",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "check": "设计文稿规范",
+    "ok": true,
+    "detail": "== design:dune_beacon: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 18}"
+   },
+   {
+    "check": "网页版组装",
+    "ok": true,
+    "detail": "9 个精灵、10 个数据文件"
+   },
+   {
+    "check": "QA 全部通过",
+    "ok": true,
+    "detail": "== qa:dune_beacon: 8/8 通过\n  [PASS] 资产：13 份资产检查，0 项失败\n  [PASS] 数据引用：2 种敌人、3 关、1 段对白、25 个界面字符串键，引用全部有效\n  [PASS] 设计文档：8 项规则全部通过\n  [PASS] 剧情对白：1 段对白，旗标 asked_woods, met_keeper\n  [PASS] 关卡：3 关全部可通关，无卡死，萤火全可收集，路线上没有像素级跳跃；标准用时 [16.1, 24.9, 28.3] 秒，难度 [20.5, 30.5, 33.0]\n  [PASS] 数值：手感指标全部落在 Celeste 对标区间（满跳 52 像素 = 2.89 个身高，助跑跳远 78 像素，土狼 6 帧，缓冲 6 帧）\n  [PASS] 引擎运行：0 个错误\n  [PASS] 测试与试玩：单元测试 9/9；机器人 通关（3 关），倒下 1 次，受伤 0 次，萤火 19/45，踩怪 4 次，等敌人让路 1 次，用时 78.8 秒，事件 ['L2 death (pit) at 884,252']"
+   }
+  ]
+ },
+ "levels": {
+  "levels": [
+   {
+    "name": "level_1",
+    "cp_missed": [],
+    "par_s": 16.1,
+    "jumps": 14,
+    "fragile": 0,
+    "precision": 18,
+    "enemies": 2,
+    "spikes": 1,
+    "coins": 13,
+    "checkpoints": 2,
+    "max_gap": 1,
+    "segments_s": [
+     5.4,
+     5.8,
+     4.8
+    ],
+    "difficulty": 20.5,
+    "width": 99,
+    "height": 14,
+    "nodes": 95
+   },
+   {
+    "name": "level_2",
+    "cp_missed": [],
+    "par_s": 24.9,
+    "jumps": 22,
+    "fragile": 0,
+    "precision": 25,
+    "enemies": 2,
+    "spikes": 2,
+    "coins": 15,
+    "checkpoints": 2,
+    "max_gap": 2,
+    "segments_s": [
+     10.3,
+     8.8,
+     5.8
+    ],
+    "difficulty": 30.5,
+    "width": 143,
+    "height": 14,
+    "nodes": 134
+   },
+   {
+    "name": "level_3",
+    "cp_missed": [],
+    "par_s": 28.3,
+    "jumps": 23,
+    "fragile": 0,
+    "precision": 20,
+    "enemies": 4,
+    "spikes": 4,
+    "coins": 17,
+    "checkpoints": 2,
+    "max_gap": 3,
+    "segments_s": [
+     7.3,
+     15.1,
+     5.9
+    ],
+    "difficulty": 33.0,
+    "width": 164,
+    "height": 14,
+    "nodes": 134
+   }
+  ],
+  "notes": [
+   "level_1: 第 1 次生成通过（难度 20.5）",
+   "level_2: 第 1 次生成通过（难度 30.5）",
+   "level_3: 第 1 次生成通过（难度 33.0）"
+  ],
+  "preview": "/Users/macbook/Applications/游戏工坊/projects/dune_beacon/review/level_platform.png"
+ },
+ "story": true,
+ "export": {
+  "enemies": 2,
+  "player": 1,
+  "strings": 27,
+  "levels": "raw",
+  "feel": "raw"
+ },
+ "web_new": {
+  "web": "/Users/macbook/Applications/游戏工坊/projects/dune_beacon/web",
+  "genre": "platformer",
+  "files": {
+   "core": 12,
+   "genre": 7,
+   "own": 0
+  },
+  "sprites": 9,
+  "images": 34,
+  "assets_copied": 0,
+  "data_files": 10,
+  "url": "/play/dune_beacon/",
+  "check": {
+   "passed": true,
+   "items": [
+    {
+     "check": "game/boot.js present",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "qa": "/Users/macbook/Applications/游戏工坊/projects/dune_beacon/review/QA_REPORT.md",
+ "seconds": 34.6
+}

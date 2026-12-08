@@ -1,0 +1,72 @@
+{
+ "name": "dune_beacon",
+ "title": "沙海信标",
+ "title_en": "Dune Beacon",
+ "genre": "platformer",
+ "style": "ember",
+ "platform": "web",
+ "brief": "正午的沙漠里，骑着驼铃的小商队向导沿着峡谷点亮信标，把迷路的商队带回绿洲。",
+ "ui_kit": "grove_ui",
+ "ui_material": "wood",
+ "side_kit": "meadow_kit",
+ "side_theme": "desert",
+ "music": {
+  "title": "music_title",
+  "level": "music_trail"
+ },
+ "levels": [
+  {
+   "name": "level_1",
+   "title": "绿洲集市",
+   "title_en": "Oasis Bazaar",
+   "seed": 1,
+   "pacing": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3
+   ],
+   "intro": "keeper_intro",
+   "npc": {
+    "sprite": "keeper",
+    "dialogue": "keeper_intro"
+   }
+  },
+  {
+   "name": "level_2",
+   "title": "赤砂峡谷",
+   "title_en": "Red Sand Canyon",
+   "seed": 80,
+   "pacing": [
+    1,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5
+   ]
+  },
+  {
+   "name": "level_3",
+   "title": "日落神殿",
+   "title_en": "Sunset Temple",
+   "seed": 79,
+   "pacing": [
+    3,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7
+   ]
+  }
+ ]
+}

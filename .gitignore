@@ -24,8 +24,11 @@ node_modules/
 export/
 .DS_Store
 
-# 生成物：Godot 工程由 project_build（godot_new + godot_import）从模板、code/ 和资产重新组装
+# 生成物：Godot 工程和网页版由 project_build（godot_new + godot_import / web_new）从模板、code/ 和资产重新组装
 projects/*/godot/
+projects/*/web/
+projects/*/.history/
+projects/*/export/
 projects/*/review/shots/
 projects/*/review/chat/
 **/godot_frames/

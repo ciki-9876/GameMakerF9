@@ -1,0 +1,15 @@
+{
+ "name": "firefly",
+ "cell": [
+  10,
+  10
+ ],
+ "origin": [
+  5,
+  5
+ ],
+ "dirs": [
+  "s"
+ ],
+ "kind": "painted"
+}

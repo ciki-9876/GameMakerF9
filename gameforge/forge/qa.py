@@ -24,6 +24,9 @@ from .tools import tool, PROJ
 LISTENERS = []   # callables(event, data) — the studio streams gates as they finish
 
 
+CJK_STR = re.compile(r"""(["'`])[^"'`]*[\u4e00-\u9fff][^"'`]*\1""")
+
+
 def _emit(ev, data):
     for f in LISTENERS:
         try:
@@ -60,6 +63,7 @@ def qa_report(args):
     genre = manifest(project).get("genre", "topdown")
     plat = genre == "platformer"
     free = genre == "custom"       # free creation: no template gameplay, gates that have nothing to check are skipped
+    web = manifest(project).get("platform") == "web"   # browser build in web/: Node tests + headless browser run
     gates = []
 
     def assets():
@@ -78,7 +82,8 @@ def qa_report(args):
         rooms = load("levels.json").get("levels", []) if plat else rows(load("rooms.json"))
         unit = "关" if plat else "个房间"
         bad = []
-        has_sprite = lambda n: (gd / "assets" / n / f"{n}.tres").exists()
+        sprite_root = root / "assets" if web else gd / "assets"
+        has_sprite = lambda n: (sprite_root / n / f"{n}.tres").exists()
         for e in enemies.values():
             if not has_sprite(e.get("sprite", e["id"])):
                 bad.append(f"敌人 {e['id']} 缺精灵 {e.get('sprite')}")
@@ -98,7 +103,7 @@ def qa_report(args):
             pj = load("project.json")
             kit = pj.get("side_kit", "meadow_kit")
             for f in ("terrain.png", "side_kit.json", "parallax_sky.png", "decor.png"):
-                if not (gd / "assets" / kit / f).exists():
+                if not (sprite_root / kit / f).exists():
                     bad.append(f"横版套件 {kit} 缺 {f}")
             hero = (rows(load("player.json")) or [{}])[0].get("sprite", "hero") if isinstance(load("player.json"), dict) else "hero"
             for n in (hero, "lantern", "shrine", "firefly"):
@@ -110,16 +115,20 @@ def qa_report(args):
         if strings:
             prefixes = {k.split(".")[0] for k in strings}
             langs = [k for k in next(iter(strings.values())) if k != "id"]
-            key_re = re.compile(r'"((?:%s)\.[a-z0-9_.]+)"' % "|".join(map(re.escape, sorted(prefixes))))
+            key_re = re.compile(r'["\'`]((?:%s)\.[a-z0-9_.]+)["\'`]' % "|".join(map(re.escape, sorted(prefixes))))
             used = set()
-            for f in sorted(gd.glob("**/*.gd")):
+            src_root = root / "web" if web else gd
+            for f in sorted(src_root.glob("**/*.js" if web else "**/*.gd")):
                 if "/tests/" in str(f) or "/addons/" in str(f):
                     continue
                 for ln, line in enumerate(f.read_text().splitlines(), 1):
-                    code = line.split("#")[0] if not line.lstrip().startswith("##") else ""
+                    if web:
+                        code = "" if line.lstrip().startswith(("//", "*", "/*")) else re.sub(r"\s//\s.*$", "", line)
+                    else:
+                        code = line.split("#")[0] if not line.lstrip().startswith("##") else ""
                     used |= set(key_re.findall(code))
-                    if re.search(r'"[^"]*[\u4e00-\u9fff][^"]*"', code):
-                        bad.append(f"{f.relative_to(gd)}:{ln} 写死了中文界面文字")
+                    if re.search(CJK_STR if web else r'"[^"]*[\u4e00-\u9fff][^"]*"', code):
+                        bad.append(f"{f.relative_to(src_root)}:{ln} 写死了中文界面文字")
             used |= {"lang." + l for l in langs}
             n_keys = len(used)
             bad += [f"字符串键 {k} 不在字符串表" for k in sorted(used - set(strings))]
@@ -176,12 +185,12 @@ def qa_report(args):
 
     if args.get("engine", True):
         def eng():
-            r = _call("godot_run", project)["run"]
+            r = _call("web_run" if web else "godot_run", project)["run"]
             return r["error_count"] == 0, f"{r['error_count']} 个错误" + ("：" + "；".join(r["errors"][:4]) if r["errors"] else ""), {}
         gates.append(_gate("引擎运行", eng))
 
         def tests():
-            r = _call("godot_test", project)
+            r = _call("web_test" if web else "godot_test", project)
             res = r["results"]
             unit = res.get("unit", [])
             bots = res.get("bots", [])
@@ -191,7 +200,7 @@ def qa_report(args):
                     parts = [(k, f) for k, f in (("deaths", "倒下 {} 次"), ("hits", "受伤 {} 次"), ("fireflies", "萤火 {}"),
                                                  ("stomps", "踩怪 {} 次"), ("waits", "等敌人让路 {} 次"), ("time", "用时 {} 秒"))
                              if b.get(k) is not None]
-                    extra = [f"{k} {v}" for k, v in b.items() if k not in ("won", "levels", "events", "name", "deaths", "hits", "fireflies", "stomps", "waits", "time")
+                    extra = [f"{k} {v}" for k, v in b.items() if k not in ("won", "levels", "events", "name", "file", "ok", "stuck", "wall_s", "deaths", "hits", "fireflies", "stomps", "waits", "time")
                              and isinstance(v, (int, float, str)) and not isinstance(v, bool)][:5]
                     return (f"机器人 {'通关' if b.get('won') else '未通关'}" + (f"（{b.get('levels')} 关）" if b.get("levels") is not None else "")
                             + "".join("，" + f.format(b[k]) for k, f in parts) + "".join("，" + e for e in extra)

@@ -1,0 +1,14 @@
+{
+ "name": "boomerang_garden",
+ "title": "回旋镖",
+ "title_en": "Boomerang Garden",
+ "genre": "custom",
+ "style": "ember",
+ "platform": "web",
+ "brief": "俯视角小花园里，丢出会飞回来的回旋镖收割杂草，回旋镖去程和回程都能打到东西，杂草会慢慢长回来，60 秒内尽量清掉更多草丛。",
+ "ui_kit": "forge_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title"
+ }
+}

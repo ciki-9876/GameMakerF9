@@ -1,0 +1,54 @@
+{
+ "check": {
+  "title": "build:boomerang_garden",
+  "passed": true,
+  "items": [
+   {
+    "check": "设计文稿规范",
+    "ok": true,
+    "detail": "== design:boomerang_garden: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 7, 'draft': 2}"
+   },
+   {
+    "check": "网页版组装",
+    "ok": true,
+    "detail": "0 个精灵、4 个数据文件"
+   },
+   {
+    "check": "QA 全部通过",
+    "ok": true,
+    "detail": "== qa:boomerang_garden: 8/8 通过\n  [PASS] 资产：3 份资产检查，0 项失败\n  [PASS] 数据引用：3 张数据表、0 种敌人、0 段对白、29 个界面字符串键，引用全部有效\n  [PASS] 设计文档：8 项规则全部通过\n  [PASS] 剧情对白：不适用：还没有对白脚本\n  [PASS] 关卡：不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）\n  [PASS] 数值：不适用：还没有可模拟的数值表\n  [PASS] 引擎运行：0 个错误\n  [PASS] 测试与试玩：单元测试 12/12；机器人 通关，score 1102，target 500，throws 44，cut 388，best_combo 12，事件 ['score 1102/500, 44 throws, 388 tufts, best combo 12, 237 cuts on regrown weeds']"
+   }
+  ]
+ },
+ "story": false,
+ "export": {
+  "strings": 31,
+  "tasks": 5,
+  "tuning": 4
+ },
+ "web_new": {
+  "web": "/Users/macbook/Applications/游戏工坊/projects/boomerang_garden/web",
+  "genre": "custom",
+  "files": {
+   "core": 12,
+   "genre": 2,
+   "own": 8
+  },
+  "sprites": 0,
+  "images": 28,
+  "assets_copied": 0,
+  "data_files": 4,
+  "url": "/play/boomerang_garden/",
+  "check": {
+   "passed": true,
+   "items": [
+    {
+     "check": "game/boot.js present",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "qa": "/Users/macbook/Applications/游戏工坊/projects/boomerang_garden/review/QA_REPORT.md",
+ "seconds": 2.4
+}
