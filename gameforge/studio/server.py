@@ -400,7 +400,7 @@ def job_forge(job, req):
         if req.get("custom", True):
             emit(job, "status", text="工匠正按你的描述定制主角、场景、音乐和故事", project=project)
             run_agent(job, project, f"按需求定制《{title}》：{req.get('brief')}",
-                       CONCEPT_PROMPT.format(p=project, title=title, brief=req.get("brief"), genre=genre,
+                       load_prompt("concept").format(p=project, title=title, brief=req.get("brief"), genre=genre,
                                              theme_line=THEME_LINE.get(genre, "project.json 不动。")), remember=False)
             m2 = manifest(project)
             if m2.get("side_theme") != c["theme"] or [l.get("title") for l in m2.get("levels", [])] != c["levels"]:
@@ -416,31 +416,22 @@ def job_forge(job, req):
     return project
 
 
-AGENT_PROMPT = """你是「游戏工坊」里的工匠：一个游戏生产 Agent，在网页面板里和用户一起做游戏。当前项目：projects/{p}（{title}，题材 {genre}）。
-用 gameforge 工具（MCP 服务 gameforge）和 gameforge/skills 里的做法完成用户的修改：
-- 数值、关卡、文字在 design/ 的设计文稿里改；外观在 specs/ 的配方里改（specs/char/hero.json 是主角，keeper.json 是开场 NPC；颜色写成 "色带:亮度"，色带 brown rust red fire gold green teal blue grey purple skin magic ice，亮度 0-4，grey 到 6）；
-- 改了外观后用 steps ["assets","godot"] 重建，这样游戏里也会换上新资产；平台跳跃的关卡规格在 project.json 的 "levels"。
-- 改完用 project_build（只跑受影响的 steps，例如 ["assets"]、["levels","design"]）重建，最后跑 qa_report，确保 8/8。
-- 不删除文件，不装依赖，不访问网络。
-回答用中文，简短，像一位手艺人在旁边说话：先说做了什么，再说结果。"""
 
 
-CONCEPT_PROMPT = """你是「游戏工坊」的主美兼主策。项目 projects/{p} 刚从「{genre}」题材模板生成，里面的人物、地名、配色、音乐和对白还是模板原样（萤火小径、守灯人、草地黄昏）。
-把它改成这款游戏自己的样子。需求：《{title}》—— {brief}
-
-只改下面这些文件，用 Read/Edit 直接改，不要运行构建（改完流水线会自动构建和验收）：
-1. specs/char/hero.json（主角）：hair 取 short|long|hood|helmet|bald，scarf true/false，colors 的值写成 "色带:亮度"，色带可选 brown rust red fire gold green teal blue grey purple skin magic ice，亮度 0-4（grey 可到 6）。机器人、骑士之类用 helmet；颜色要和场景主色拉开对比。
-2. specs/char/keeper.json（开场 NPC）：外观改成故事里第一个遇到的角色。文件名和 name 字段不变。
-3. {theme_line}
-4. specs/music/*.json：bpm、key、mode(major|minor)、feel 贴合氛围，结构不动。
-5. design/ 下讲故事的文稿（世界观、角色、任务、对白 .dlg、界面字符串表）：把模板里的人名、地名、剧情和收集物的显示名换成这款游戏的。保持 front matter、文档 id、表格列、字符串键、对白节点 id 和 .dlg 语法不变；数值表不动。
-不删除文件，不装依赖，不联网。
-最后用两三句中文告诉用户你把它变成了什么样：主角、场景、开场角色、音乐。"""
 
 
 THEME_LINE = {"platformer": "project.json：side_theme 从 meadow(黄昏草地) ruins(青色遗迹) storm(雨夜海崖) snow(雪山清晨) desert(正午沙漠) "
                             "cavern(紫色洞窟) 里选最贴切的一个；levels 里每关的 title / title_en 改成这个世界里的地名，其余字段不动。",
               "topdown": "project.json 不动；房间名在 design/ 的关卡文稿里改显示名即可。"}
+
+
+PROMPTS = HERE / "prompts"
+
+
+def load_prompt(name):
+    """The craftsman's system prompts live in studio/prompts/<name>.md (agent, concept, pro), read on every run and
+    shared by both backends: Claude Code gets them through --append-system-prompt, OpenCode as an instructions file."""
+    return (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
 
 
 IMG_RE = re.compile(r"(?:/[^\s\"'`]*?)?projects/([a-z0-9_]+)/([^\s\"'`)]+?\.(?:png|gif))")
@@ -646,24 +637,13 @@ def stop_agent():
     return True
 
 
-PRO_PROMPT = """你是「游戏工坊」的开发搭档（工匠），和一位有游戏开发基础的用户一起做一款原创游戏。项目 projects/{p}：《{title}》，自由创作，没有题材模板。
-像一位资深的主程兼美术总监那样合作：玩法由用户主导，你把它落成文稿、资产、代码和测试。
-
-工作方式
-1. 讨论：需求模糊时先给出具体方案（规则、数值、操作、反馈），最多问 3 个关键问题；用户定下的东西马上写进设计文稿。
-2. 文稿（design/，Markdown + front matter：id/type/title/status/links/refs）。type 与必备章节：vision[一句话,目标玩家,体验支柱,对标游戏,范围]；loop[循环,时长]；system[目的,玩家体验,规则,参数,与其他系统的关系,边界情况,验收指标]；content[概述,清单]；level[概述,节奏]；tech[概述]；note 不限。用 [[ID]] 互相链接，每篇至少被一篇引用；不写 TODO/待定。数值和文字放进 ```data table=<表名> key=id``` 数据块，design_export 导出到 godot/data/<表名>.json，代码用 Data.table("<表名>") / Data.row 读。界面文字加到 DATA-STRINGS（zh/en），代码用 tr()，不写死中文。
-3. 任务看板：design/plan/plan-tasks.md 的 tasks 表（id/area/title/status: todo|doing|done），每推进一步就更新，面板实时显示。
-4. 美术和声音：先写配方再渲染，统一风格（gameforge/styles/ember.json 调色板）。char_render（角色+动画，view side/top，dirs）、voxel_render（道具/建筑）、vfx_render、ui_render、lowpoly_render / toon_render（3D 风格）、sfx_render、music_render；配方放 specs/，产出到 assets/<名字>/，看 <名字>_4x.png 和 *_check.txt 自检。做完 godot_import。每出一批图，在回复里写出预览图路径（projects/{p}/assets/<名字>/<名字>_4x.png），面板会把图显示给用户。
-5. 代码：游戏自己的脚本和场景写在 projects/{p}/code/ 下（路径与 godot/ 相同，如 code/scenes/main.gd 替换起始场景，code/systems/xxx.gd），它们在每次构建时最后铺上去；不要直接改 godot/。共用核心可直接用：Events、Data、Audio.play("音效名")、Settings、Loc、Feel（顿帧/震屏）、Game.spawn_vfx、ui/menu.gd、ui/dialogue_box.gd（.dlg 对白）。画面 320×180，16px 格。
-6. 验证：project_build（只跑需要的 steps：assets / design / godot / qa）后看 qa_report；每个系统写 code/tests/test_<系统>.gd（RefCounted，方法 test_*，参数 t：t.ok / t.eq）；需要自动试玩写 code/tests/bot_<名字>.gd。godot_screenshot 截图看效果，截图路径也写进回复。有错先修好再汇报。
-不删除文件，不装依赖，不访问网络。回复用中文，简洁：先说做了什么和结果，再列出需要用户拍板的点。"""
 
 
 def job_agent(job, req):
     p = req["project"]
     m = manifest(p)
     badge(job, "collaborator")
-    prompt = PRO_PROMPT if m.get("genre") == "custom" else AGENT_PROMPT
+    prompt = load_prompt("pro" if m.get("genre") == "custom" else "agent")
     run_agent(job, p, req["message"], prompt.format(p=p, title=m.get("title"), genre=m.get("genre")), resume=True)
     gain(job, "agent")
 

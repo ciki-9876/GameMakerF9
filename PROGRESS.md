@@ -1,6 +1,5 @@
 # 游戏工坊 Agent 开发进度
 
-计划文档：https://claude.ai/artifact/McvTeH8WjtzC95BKC4gcL4 （架构、功能全景、路线图）
 Python：`~/PixelWorkbench/.venv/bin/python`（3.12，numpy/Pillow/scipy，不新装依赖）
 Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
 入口：`gameforge/forge.sh list`（命令行）；`.mcp.json` 注册 MCP 服务 `gameforge`；`.claude/skills` → `gameforge/skills`（9 个 skill，总入口 gameforge-studio）；网页面板 `gameforge/studio/start.sh` → http://localhost:8790

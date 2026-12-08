@@ -1,1 +1,11 @@
-{"mcpServers": {"gameforge": {"command": "/Users/macbook/Applications/游戏工坊/gameforge/forge.sh", "args": ["mcp"]}}}
+{
+ "mcpServers": {
+  "gameforge": {
+   "command": "sh",
+   "args": [
+    "-c",
+    "d=\"$PWD\"; while [ ! -x \"$d/gameforge/forge.sh\" ] && [ \"$d\" != / ]; do d=\"$(dirname \"$d\")\"; done; exec \"$d/gameforge/forge.sh\" mcp"
+   ]
+  }
+ }
+}
