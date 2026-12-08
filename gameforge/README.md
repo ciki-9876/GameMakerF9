@@ -9,9 +9,9 @@
 ./forge.sh project_build project=my_game
 ```
 
-加 `platform=web`（横版和自由创作可用）就做成浏览器里直接玩的网页游戏：纯 Canvas + ES 模块，不用构建工具也不装 npm 包，产物在 `projects/<p>/web/`，`./forge.sh web_export project=my_game` 打成能传 itch.io 的 zip。网页版的横版物理和 Godot 版逐帧一致，同一条机器人路线两边都能通关。
+加 `platform=web`（横版和自由创作可用；塔防 `genre=towerdef` 和卡牌 `genre=cards` 只有网页版）就做成浏览器里直接玩的网页游戏：纯 Canvas + ES 模块，不用构建工具也不装 npm 包，产物在 `projects/<p>/web/`，`./forge.sh web_export project=my_game` 打成能传 itch.io 的 zip。网页版的横版物理和 Godot 版逐帧一致，同一条机器人路线两边都能通关。
 
-`project_new` 按题材包（`templates/genres/topdown` 俯视角动作肉鸽、`templates/genres/platformer` 横版平台跳跃）写出项目清单、整套设计文稿和资产配方；`project_build` 依次生成资产、关卡、导出设计数据、组装 Godot 4.7 工程、导入，并跑 8 道 QA（资产、数据引用、文稿、对白、关卡、数值/手感、引擎运行、单元测试与试玩机器人），报告在 `projects/<p>/review/QA_REPORT.md`。
+`project_new` 按题材包（`templates/genres/topdown` 俯视角动作肉鸽、`templates/genres/platformer` 横版平台跳跃、`towerdef` 塔防、`cards` 卡牌构筑）写出项目清单、整套设计文稿和资产配方；`project_build` 依次生成资产、关卡、导出设计数据、组装 Godot 4.7 工程、导入，并跑 8 道 QA（资产、数据引用、文稿、对白、关卡、数值/手感、引擎运行、单元测试与试玩机器人），报告在 `projects/<p>/review/QA_REPORT.md`。
 
 ## 网页面板「炉火工坊」
 
@@ -26,6 +26,10 @@
 每个项目页都有“▶ 在本机运行”（Godot 项目开一个游戏窗口，网页项目在默认浏览器打开）；验收页底部的“运行与发布”可以导出 Mac（ad-hoc 签名的 universal .app，zip）、Windows（单个 .exe）和网页版，导出的文件点一下就能下载。网页项目的“试玩”页直接在面板里玩，也能看机器人通关。
 
 和工匠聊天时，每轮前后会自动给项目文件存快照（`projects/<p>/.history`，不含会重建的 godot/、web/）：对话里点“看改动”看这一轮改了哪些文件和具体差异，点“↶ 撤回这一轮”或在 🕘 历史里“回到这一刻”一键回滚（回滚前会先存一份，回滚后自动重新构建和验收）。🆕 新会话让工匠忘掉之前的对话从头开始，文件不变；对话越长每轮越贵，换话题时用它。
+
+资产页的“🎨 素材工作台”：选一个角色，用画风色带换每个部位的颜色、换发型/武器/体型，右边立刻渲染出改前和改后的对比（只写到 `review/workbench/`）；点“应用到游戏”才改配方和精灵并重新导入，前后都存快照，可以像对话一样撤回。
+
+“☁️ 云端素材”是本机做不了的风格（写实、二次元 2D、AI 3D 模型、AI 音乐、配音）的接口：每家服务商（Scenario、Leonardo、OpenAI Images、Meshy、Tripo、ElevenLabs、Suno）都有占位适配器，显示是否配了密钥；现在都没接，写下的需求会变成任务单（`projects/<p>/cloud_jobs/<name>.json`）。在别处生成好的文件放进 `cloud_jobs/<name>/`，点“检查并导入”按任务单验收（尺寸、透明、面数、时长、削波）后拷进 `assets/`。
 
 ### 切换模型（工匠的引擎）
 

@@ -12,6 +12,12 @@ Serves the single-page app (studio/web), the projects folder read-only (/files/.
   POST /api/agent/stop                    stop the craftsman's current run
   GET  /api/history/<p> · /api/history/<p>/<id>   chat-turn snapshots of the project's files; one snapshot's diff
   POST /api/rollback {project, id}        restore the project's files to a snapshot (current state saved first), rebuild
+  GET  /api/cloud/<p>                     cloud interfaces: kinds, styles, adapters (configured or not), the project's jobs
+  POST /api/cloud/job {project, kind, style, prompt, name, params}   write a provider-neutral job file
+  POST /api/cloud/import {project, name}  check files dropped into cloud_jobs/<name>/ and copy them into assets/
+  GET  /api/workbench/<p>                 asset workbench: style ramps and every character recipe with its colour slots
+  POST /api/workbench/preview {project, name, colors, parts}   render the tweak into review/workbench/ (project untouched)
+  POST /api/workbench/apply   {project, name, colors, parts}   job: snapshot, write the recipe, re-render, re-import
   POST /api/agent/new_session {project}   forget the craftsman's conversation for this project (next turn starts fresh)
   POST /api/run_local {project, bot?}     play on this Mac: Godot window, or the web build in the default browser
   POST /api/export {project, targets?}    release builds into projects/<p>/export/ (Godot: mac/windows/web; web: zip)
@@ -48,6 +54,7 @@ sys.path.insert(0, str(GF))
 from forge import tools as forge_tools  # noqa: E402
 import agent_backends as AB  # noqa: E402
 import history as HIST  # noqa: E402
+import workbench as WB  # noqa: E402
 
 forge_tools.load_all()
 
@@ -714,6 +721,25 @@ def job_rollback(job, req):
     return p
 
 
+def wb_urls(imgs):
+    return {k: rel(v) + f"?t={int(time.time() * 1000)}" for k, v in imgs.items()}
+
+
+def job_workbench(job, req):
+    """Asset workbench "apply": the recipe and sprite change as one undoable step, then the engine re-imports it."""
+    p, name = req["project"], req["name"]
+    emit(job, "status", text=f"素材工作台：重做 {name}", project=p)
+    before = snapshot(job, p, "调整素材前", "base")
+    r = WB.apply(PROJECTS, p, name, req)
+    emit(job, "workbench", project=p, name=name, changed=r["changed"], ok=r["ok"], images=wb_urls(r["images"]))
+    gain(job, "asset")
+    run_build(job, p, ("engine",))
+    after = snapshot(job, p, f"素材工作台：{name}", "turn")
+    if after:
+        emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
+    return p
+
+
 def job_create(job, req):
     """Free creation: a blank project (shared core, starter scene, blank design set, task board), built and checked."""
     title = req.get("title") or "未命名"
@@ -776,6 +802,7 @@ def worker():
         t0 = time.time()
         try:
             out = {"forge": job_forge, "agent": job_agent, "create": job_create, "export": job_export, "rollback": job_rollback,
+                   "workbench": job_workbench,
                    "rebuild": lambda j, r: run_build(j, r["project"], tuple(r.get("steps") or
                                                                            ("art", "audio", "levels", "design", "engine", "qa")))}[kind](job, req)
             emit(job, "job_done", kind=kind, project=out if isinstance(out, str) else req.get("project"),
@@ -852,6 +879,20 @@ class H(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[0-9a-f]{7,40}", parts[1]):
                 return self._json({"error": "bad id"}, 400)
             return self._json(HIST.diff(root, parts[1]))
+        if path.startswith("/api/cloud/"):
+            p = path[len("/api/cloud/"):].strip("/")
+            if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
+                return self._json({"error": "no such project"}, 404)
+            return self._json({**call("cloud_providers"), **call("cloud_jobs", project=p)})
+        if path.startswith("/api/workbench/"):
+            p = path[len("/api/workbench/"):].strip("/")
+            try:
+                o = WB.options(PROJECTS, p, manifest(p))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 404)
+            for c in o["chars"]:
+                c["current"] = wb_urls(c["current"])
+            return self._json(o)
         if path == "/api/state":
             return self._json({**level_of(S["xp"]), "xp": S["xp"], "badges": [{"key": k, "title": BADGES[k][0], "desc": BADGES[k][1],
                                                                                  "icon": BADGES[k][2]} for k in S["badges"] if k in BADGES],
@@ -920,11 +961,28 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"error": "no such project"}, 404)
             return self._json(call("play_local", project=req["project"], bot=bool(req.get("bot")),
                                    base=f"http://localhost:{self.server.server_address[1]}"))
+        if path in ("/api/cloud/job", "/api/cloud/import"):
+            p = str(req.get("project", ""))
+            if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
+                return self._json({"error": "no such project"}, 404)
+            if path == "/api/cloud/job":
+                return self._json(call("cloud_generate", project=p, kind=req.get("kind"), style=req.get("style", ""),
+                                       prompt=req.get("prompt", ""), name=req.get("name", ""), params=req.get("params") or {}))
+            return self._json(call("cloud_import", project=p, name=str(req.get("name", ""))))
+        if path == "/api/workbench/preview":
+            try:
+                r = WB.preview(PROJECTS, str(req.get("project", "")), str(req.get("name", "")), req)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 404)
+            except Exception as e:
+                return self._json({"error": f"渲染失败：{e}"}, 500)
+            r["images"] = wb_urls(r["images"])
+            return self._json(r)
         kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create",
-                "/api/export": "export", "/api/rollback": "rollback"}.get(path)
+                "/api/export": "export", "/api/rollback": "rollback", "/api/workbench/apply": "workbench"}.get(path)
         if not kind:
             return self.send_error(404)
-        if kind in ("agent", "rebuild", "export", "rollback") and not (PROJECTS / str(req.get("project", ""))).is_dir():
+        if kind in ("agent", "rebuild", "export", "rollback", "workbench") and not (PROJECTS / str(req.get("project", ""))).is_dir():
             return self._json({"error": "no such project"}, 404)
         job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
         JOBS.put((kind, job, req))

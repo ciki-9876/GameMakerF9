@@ -623,6 +623,7 @@ class ProjectView {
         this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
       case "job_error": this.setLive("出错了：" + ev.text); for (const s of Object.keys(STAGE_NAMES)) { const el = $(`.stage[data-s="${s}"]`, this.pipeEl); if (el?.classList.contains("run")) this.setStage(s, "fail", true); } break;
       case "log": this.setLive(ev.text); break;
+      case "workbench": if (!quiet) toast("🎨", `${ev.name} 换好了`, Object.entries(ev.changed || {}).map(([k, x]) => `${k}=${x}`).join("，") || "没有变化"); Workbench.done?.(ev); break;
       case "export":
         if (!quiet) ev.ok ? toast("📦", `${{ mac: "Mac", windows: "Windows", web: "网页" }[ev.target] || ""} 版导出好了`, `${ev.mb} MB`) : toast("⚠️", "导出没成功", (ev.text || "").slice(0, 100));
         break;
@@ -690,7 +691,9 @@ class ProjectView {
     const groups = ["character", "prop", "vfx", "tiles", "ui", "sprite"];
     for (const g of groups) {
       const as = v.asset_list.filter((a) => a.kind === g); if (!as.length) continue;
-      wrap.append(h("div", { class: "grouph" }, `${KIND[g]} · ${as.length}`), h("div", { class: "gal" }, as.map((a) => {
+      const wbBtn = g === "character" ? [h("button", { class: "btn small wbopen", onclick: () => Workbench.open(this) }, "🎨 素材工作台：调色、换部件、前后对比"),
+        h("button", { class: "btn small wbopen", onclick: () => Cloud.open(this) }, "☁️ 云端素材：写实、二次元、AI 3D、音乐")] : null;
+      wrap.append(h("div", { class: "grouph" }, `${KIND[g]} · ${as.length}`, wbBtn), h("div", { class: "gal" }, as.map((a) => {
         const c = this.assetCard(a);
         if (g === "tiles" || g === "ui") { c.classList.add("wide"); const img = $("img", c); if (img) Object.assign(img.style, { aspectRatio: "auto", maxHeight: "220px" }); }
         return c;
@@ -877,6 +880,128 @@ class Chat {
 }
 
 /* ================================================================ 改动历史: snapshots, diffs, rollback */
+/* asset workbench: pick a character, change colours (ramps from the style) and parts, preview, compare, apply */
+const Workbench = {
+  async open(pv) {
+    Sound.click();
+    const o = await api.get(`/api/workbench/${pv.id}`);
+    if (o.error || !o.chars?.length) return toast("🎨", "没有可调的角色", o.error || "这个项目还没有角色配方");
+    const N = o.names || {};
+    let ch = o.chars[0], change = { colors: {}, parts: {} }, busy = false, timer = null;
+    const list = h("div", { class: "wblist" }), ctl = h("div", { class: "wbctl" }), cmp = h("div", { class: "wbcmp" });
+    const box = h("div", { class: "hbox wb" },
+      h("div", { class: "mhd" }, h("b", {}, "素材工作台"), h("span", {}, "改颜色和部件，右边实时看前后对比；满意了再应用（会存快照，能撤回）"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
+      h("div", { class: "hbody" }, list, ctl, cmp));
+    const veil = h("div", { class: "modal", onclick: (e) => { if (e.target === veil) close(); } }, box);
+    const close = () => { veil.remove(); removeEventListener("keydown", escKey); Workbench.done = null; };
+    const escKey = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", escKey);
+    document.body.append(veil);
+    const pic = (imgs, label, empty) => h("figure", {}, imgs?.idle || imgs?.sheet ? h("img", { class: "px", src: imgs.idle || imgs.sheet }) : h("div", { class: "empty" }, empty),
+      imgs?.attack ? h("img", { class: "px", src: imgs.attack }) : null, h("figcaption", {}, label));
+    const dirty = () => Object.keys(change.colors).length + Object.keys(change.parts).length > 0;
+    const drawCmp = (after, note) => {
+      cmp.replaceChildren(h("div", { class: "pair" }, pic(ch.current, "现在", "还没渲染"), pic(after, dirty() ? "改后" : "改后（还没改）", note || "改点什么，这里会出现预览")),
+        h("div", { class: "wbact" },
+          h("button", { class: "btn", disabled: !dirty(), onclick: () => { change = { colors: {}, parts: {} }; drawCtl(); drawCmp(); } }, "还原"),
+          h("button", { class: "btn hot", disabled: !dirty() || busy, onclick: apply }, busy ? "应用中…" : "应用到游戏")));
+    };
+    const preview = () => {
+      clearTimeout(timer);
+      if (!dirty()) return drawCmp();
+      drawCmp(null, "渲染中…");
+      timer = setTimeout(async () => {
+        const r = await api.post("/api/workbench/preview", { project: pv.id, name: ch.name, ...change });
+        if (r.error) return drawCmp(null, r.error);
+        drawCmp(r.images, r.ok ? "" : "自检有问题");
+      }, 250);
+    };
+    const apply = async () => {
+      busy = true; drawCmp(null, "应用中…"); Sound.whoosh();
+      const r = await api.post("/api/workbench/apply", { project: pv.id, name: ch.name, ...change });
+      if (r.error) { busy = false; return toast("⚠️", "没能应用", r.error); }
+      W.jobs[r.job] = pv.id; W.mine.add(r.job);
+    };
+    Workbench.done = async (ev) => {
+      if (ev.project !== pv.id || ev.name !== ch.name) return;
+      busy = false; ch.current = ev.images; change = { colors: {}, parts: {} };
+      for (const s of ch.slots) s.value = ch.recipe.colors?.[s.key] ?? s.value;
+      const fresh = await api.get(`/api/workbench/${pv.id}`);
+      if (!fresh.error) { o.chars = fresh.chars; ch = o.chars.find((c) => c.name === ev.name) || ch; drawList(); }
+      drawCtl(); drawCmp();
+    };
+    const drawList = () => list.replaceChildren(...o.chars.map((c) => h("button", { class: "hitem" + (c === ch ? " on" : ""), onclick: () => { if (busy) return; ch = c; change = { colors: {}, parts: {} }; drawList(); drawCtl(); drawCmp(); } },
+      c.current?.idle ? h("img", { class: "px", src: c.current.idle }) : h("i", { class: "dot" }), h("div", {}, h("b", {}, c.name), h("small", {}, { humanoid: "人形", skeleton: "骷髅", slime: "史莱姆", bat: "蝙蝠" }[c.rig] || c.rig)))));
+    const drawCtl = () => {
+      const rows = ch.slots.map((sl) => {
+        const val = change.colors[sl.key] ?? sl.value, [ramp, lv] = val.includes(":") ? val.split(":") : [null, null];
+        const ramps = h("div", { class: "ramps" }, Object.entries(o.ramps).map(([name, hexes]) =>
+          h("button", { class: "ramp" + (name === ramp ? " on" : ""), title: name, onclick: () => { const L = Math.min(+lv || 2, hexes.length - 1); setColor(sl.key, `${name}:${L}`); } },
+            hexes.map((x) => h("i", { style: { background: "#" + x } })))));
+        const levels = ramp && o.ramps[ramp] ? h("div", { class: "levels" }, o.ramps[ramp].map((x, i) =>
+          h("button", { class: "lv" + (String(i) === lv ? " on" : ""), style: { background: "#" + x }, title: `${ramp}:${i}`, onclick: () => setColor(sl.key, `${ramp}:${i}`) }))) : null;
+        return h("div", { class: "slot" + (change.colors[sl.key] ? " changed" : "") }, h("label", {}, sl.label, h("code", {}, val)), ramps, levels);
+      });
+      const parts = Object.entries(ch.parts).map(([k, pt]) => {
+        const val = change.parts[k] ?? pt.value;
+        return h("div", { class: "slot" + (change.parts[k] ? " changed" : "") }, h("label", {}, N[k] || k),
+          h("div", { class: "chips" }, pt.choices.map((c) => h("button", { class: "chip" + (c === val ? " on" : ""), onclick: () => { if (c === pt.value) delete change.parts[k]; else change.parts[k] = c; drawCtl(); preview(); } }, N[c] || c))));
+      });
+      ctl.replaceChildren(parts.length ? h("div", { class: "grouph" }, "部件") : "", ...parts, h("div", { class: "grouph" }, "颜色（左右是同一色带的明暗）"), ...rows);
+    };
+    const setColor = (key, v) => { const sl = ch.slots.find((x) => x.key === key); if (v === sl.value) delete change.colors[key]; else change.colors[key] = v; Sound.click(); drawCtl(); preview(); };
+    drawList(); drawCtl(); drawCmp();
+  },
+};
+
+/* cloud interfaces: styles this Mac can't make locally. No provider is wired yet: a request becomes a job sheet, and a
+   file made anywhere can be dropped into the job's folder and imported with checks. */
+const Cloud = {
+  async open(pv) {
+    Sound.click();
+    const KN = { image2d: "2D 图（写实 / 二次元）", mesh3d: "AI 3D 模型", music: "AI 音乐", voice: "配音" };
+    const body = h("div", { class: "cloudbody" });
+    const box = h("div", { class: "hbox cloud" },
+      h("div", { class: "mhd" }, h("b", {}, "云端素材"), h("span", {}, "本机做不了的风格走这里。现在还没接任何服务：先写任务单，也可以把别处生成的文件放进任务文件夹再导入"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
+      body);
+    const veil = h("div", { class: "modal", onclick: (e) => { if (e.target === veil) close(); } }, box);
+    const close = () => { veil.remove(); removeEventListener("keydown", escKey); };
+    const escKey = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", escKey);
+    document.body.append(veil);
+    const load = async () => {
+      const o = await api.get(`/api/cloud/${pv.id}`);
+      if (o.error) return body.replaceChildren(h("div", { class: "empty" }, o.error));
+      const kind = h("select", {}, Object.keys(o.kinds).map((k) => h("option", { value: k }, KN[k] || k)));
+      const style = h("select", {}, h("option", { value: "" }, "（不指定风格）"), Object.entries(o.styles).filter(([, s]) => !s.local).map(([k, s]) => h("option", { value: k }, `${{ realistic: "写实", anime: "二次元" }[k] || k} · 对标 ${s.benchmark.split("(")[0]}`)));
+      const name = h("input", { placeholder: "英文名，如 hero_portrait" }), prompt = h("textarea", { rows: 2, placeholder: "要什么：一句话描述画面、物体或曲子" });
+      const msg = h("div", { class: "k" });
+      const make = h("button", { class: "btn hot", onclick: async () => {
+        const r = await api.post("/api/cloud/job", { project: pv.id, kind: kind.value, style: style.value, name: name.value.trim(), prompt: prompt.value.trim() });
+        if (r.status === "invalid") { msg.textContent = (r.check?.items || []).filter((i) => !i.ok).map((i) => i.check + (i.detail ? "：" + i.detail : "")).join("；"); Sound.fail(); return; }
+        toast("☁️", "任务单写好了", "接入服务商后会自动生成；也可以先手动放文件再导入"); load();
+      } }, "写任务单");
+      const providers = h("div", { class: "prov" }, Object.entries(o.kinds).map(([k, spec]) => h("div", { class: "pk" }, h("b", {}, KN[k] || k),
+        h("div", {}, o.adapters.filter((a) => a.kinds.includes(k)).map((a) => h("span", { class: "tag" + (a.configured ? " ok" : ""), title: a.configured ? "已配置密钥" : `需要环境变量 ${a.env}` }, (a.configured ? "● " : "○ ") + a.name))),
+        h("small", {}, "验收：" + spec.checks.join("、")))));
+      const jobs = h("div", { class: "jobs" }, o.jobs.length ? o.jobs.map((j) => h("div", { class: "job " + j.status },
+        h("div", {}, h("b", {}, j.name), h("span", { class: "tag" }, KN[j.kind] || j.kind), j.style ? h("span", { class: "tag" }, j.style) : "", h("span", { class: "tag" }, j.status === "done" ? "已导入" : "等服务商")),
+        h("div", { class: "k" }, j.prompt),
+        j.status === "done" ? h("div", { class: "k" }, `${j.result_files.length} 个文件已进 assets/`) :
+          h("div", { class: "drop" }, h("code", {}, j.drop_folder.replace(/^.*\/projects\//, "projects/")), j.waiting.length ? ` · 等待导入：${j.waiting.join("、")}` : " · 把文件放进这个文件夹",
+            h("button", { class: "btn small", onclick: async () => {
+              const r = await api.post("/api/cloud/import", { project: pv.id, name: j.name });
+              if (r.imported?.length) { toast("☁️", `${j.name} 导入了`, `${r.imported.length} 个文件，重建后进游戏`); load(); }
+              else { toast("⚠️", "还不能导入", (r.check?.items || []).filter((i) => !i.ok).map((i) => i.check + "：" + i.detail).join("；")); Sound.fail(); }
+            } }, "检查并导入")))) : h("div", { class: "empty" }, "还没有任务单"));
+      body.replaceChildren(h("div", { class: "grouph" }, "服务商（● 已配置 ○ 缺密钥）"), providers,
+        h("div", { class: "grouph" }, "新任务单"), h("div", { class: "form" }, kind, style, name, prompt, make, msg),
+        h("div", { class: "grouph" }, "本项目的任务单"), jobs);
+    };
+    load();
+  },
+};
+
 const History = {
   async open(pv, focus) {
     Sound.click();

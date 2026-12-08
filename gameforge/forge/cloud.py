@@ -11,6 +11,10 @@ When a provider is chosen, an adapter only has to implement `submit(job) -> resu
 same shape; everything downstream (checks, Godot import, QA) already reads that shape.
 
 Candidate providers are listed for discussion only; nothing here calls the network or reads keys from files.
+
+Until a provider is wired, a job can be finished by hand: generate the file anywhere (a website, another tool), drop
+it into projects/<p>/cloud_jobs/<name>/ and run cloud_import, which checks it against the job's acceptance list and
+copies it into assets/ where the build picks it up. An adapter later only automates the "drop the file" step.
 """
 import json
 import os
@@ -23,12 +27,12 @@ from .tools import tool, PROJ
 
 KINDS = {
     "image2d": {"out": ["png"], "fields": ["width", "height", "transparent", "count"],
-                "checks": ["size matches", "alpha edge clean when transparent", "style consistency vs reference"]},
+                "checks": ["尺寸对", "要透明时边缘干净", "和参考图风格一致"]},
     "mesh3d": {"out": ["glb"], "fields": ["tri_budget", "textured", "rigged"],
-               "checks": ["tris ≤ budget", "y-up, base at origin", "imports into Godot with 0 errors"]},
+               "checks": ["面数不超预算", "Y 轴朝上、底部在原点", "导入 Godot 零报错"]},
     "music": {"out": ["ogg", "wav"], "fields": ["seconds", "loop", "bpm", "mood"],
-              "checks": ["length", "seamless loop", "peak ≤ -1 dBFS"]},
-    "voice": {"out": ["wav"], "fields": ["speaker", "lines"], "checks": ["one file per line", "no clipping"]},
+              "checks": ["时长对", "首尾无缝循环", "峰值不超过 -1 dBFS"]},
+    "voice": {"out": ["wav"], "fields": ["speaker", "lines"], "checks": ["每句台词一个文件", "不削波"]},
 }
 
 STYLES = {
@@ -41,6 +45,36 @@ STYLES = {
     "lowpoly": {"benchmark": "A Short Hike", "local": "lowpoly_render"},
     "pixel": {"benchmark": "Enter the Gungeon / Celeste", "local": "char_render / voxel_render / vfx_render / ui_render"},
 }
+
+class Adapter:
+    """What a provider adapter implements once its key is approved: submit(job) → provider job id, fetch(id, dest)
+    → result files written into dest (the same folder cloud_import reads). Nothing here touches the network."""
+    name, env, kinds, docs = "", "", (), ""
+
+    def configured(self):
+        return bool(os.environ.get(self.env))
+
+    def submit(self, job):
+        raise NotImplementedError(f"{self.name}：接口已留好，需要 {self.env} 和用户同意后按官方文档实现")
+
+    def fetch(self, provider_id, dest):
+        raise NotImplementedError(f"{self.name}：同上")
+
+
+def _adapter(name, env, kinds, docs):
+    return type(name.replace(" ", ""), (Adapter,), {"name": name, "env": env, "kinds": kinds, "docs": docs})()
+
+
+ADAPTERS = [
+    _adapter("Scenario", "SCENARIO_API_KEY", ("image2d",), "https://docs.scenario.com"),
+    _adapter("Leonardo", "LEONARDO_API_KEY", ("image2d",), "https://docs.leonardo.ai"),
+    _adapter("OpenAI Images", "OPENAI_API_KEY", ("image2d",), "https://platform.openai.com/docs/guides/images"),
+    _adapter("Meshy", "MESHY_API_KEY", ("mesh3d",), "https://docs.meshy.ai"),
+    _adapter("Tripo", "TRIPO_API_KEY", ("mesh3d",), "https://platform.tripo3d.ai/docs"),
+    _adapter("ElevenLabs Music", "ELEVENLABS_API_KEY", ("music",), "https://elevenlabs.io/docs"),
+    _adapter("Suno", "SUNO_API_KEY", ("music",), "https://suno.com"),
+    _adapter("ElevenLabs", "ELEVENLABS_API_KEY", ("voice",), "https://elevenlabs.io/docs"),
+]
 
 PROVIDERS = {   # for discussion; env var names are where a key WOULD be read from once approved
     "image2d": [("Scenario", "SCENARIO_API_KEY"), ("Leonardo", "LEONARDO_API_KEY"), ("OpenAI Images", "OPENAI_API_KEY")],
@@ -94,3 +128,105 @@ def cloud_generate(args):
     return {"status": "pending_provider" if rep.passed else "invalid", "job": str(path) if path else None,
             "configured_providers": configured, "check": rep.dict(), "check_text": rep.text(),
             "note": "未接入任何云服务：已写好任务单，等确定服务商后由适配器执行。"}
+
+
+def _jobs_dir(project):
+    return WORKSHOP / "projects" / project / "cloud_jobs"
+
+
+@tool("cloud_jobs", "List a project's cloud job files (cloud_jobs/<name>.json): kind, style, prompt, status, and the result "
+      "files waiting in cloud_jobs/<name>/ to be imported with cloud_import.", {"project": PROJ})
+def cloud_jobs(args):
+    d = _jobs_dir(args.get("project", "ember_crypt"))
+    out = []
+    for f in sorted(d.glob("*.json")) if d.exists() else []:
+        try:
+            j = json.loads(f.read_text())
+        except Exception:
+            continue
+        drop = d / f.stem
+        j["waiting"] = sorted(x.name for x in drop.iterdir() if x.is_file()) if drop.is_dir() else []
+        j["drop_folder"] = str(drop)
+        out.append(j)
+    return {"jobs": out, "adapters": [{"name": a.name, "env": a.env, "kinds": list(a.kinds), "configured": a.configured(),
+                                       "docs": a.docs} for a in ADAPTERS]}
+
+
+def _check_png(f, job, rep):
+    from PIL import Image
+    im = Image.open(f)
+    w, h = im.size
+    pw, ph = job["params"].get("width"), job["params"].get("height")
+    rep.check(f"{f.name} 尺寸", (not pw or w == pw) and (not ph or h == ph), f"{w}×{h}" + (f"，要 {pw}×{ph}" if pw else ""))
+    if job["params"].get("transparent"):
+        rep.check(f"{f.name} 有透明通道", im.mode in ("RGBA", "LA") or "transparency" in im.info, im.mode)
+
+
+def _check_glb(f, job, rep):
+    import struct
+    b = f.read_bytes()
+    ok = b[:4] == b"glTF"
+    rep.check(f"{f.name} 是 glb", ok, "")
+    if not ok:
+        return
+    n = struct.unpack_from("<I", b, 12)[0]
+    gl = json.loads(b[20:20 + n])
+    tris = 0
+    for m in gl.get("meshes", []):
+        for pr in m.get("primitives", []):
+            acc = gl["accessors"][pr["indices"]] if "indices" in pr else gl["accessors"][pr["attributes"]["POSITION"]]
+            tris += acc["count"] // 3
+    budget = job["params"].get("tri_budget")
+    rep.check(f"{f.name} 面数", not budget or tris <= budget, f"{tris} 个三角形" + (f"，上限 {budget}" if budget else ""))
+
+
+def _check_wav(f, job, rep):
+    import wave
+    import numpy as np
+    with wave.open(str(f)) as w:
+        sec = w.getnframes() / w.getframerate()
+        raw = w.readframes(w.getnframes())
+        width = w.getsampwidth()
+    want = job["params"].get("seconds")
+    rep.check(f"{f.name} 时长", not want or abs(sec - want) <= max(2, want * 0.1), f"{sec:.1f} 秒" + (f"，要 {want}" if want else ""))
+    if width == 2 and raw:
+        peak = float(np.abs(np.frombuffer(raw, "<i2")).max()) / 32768
+        rep.check(f"{f.name} 不削波", peak < 0.999, f"峰值 {peak:.2f}")
+
+
+@tool("cloud_import", "Finish a cloud job by hand: check the files dropped into projects/<p>/cloud_jobs/<name>/ against the "
+      "job's acceptance list (png size/alpha, glb triangle budget, wav length/clipping) and copy them into the project's "
+      "assets (assets/<name>/ for art and meshes, assets/sfx/ for music and voice). Marks the job done.",
+      {"project": PROJ, "name": {"type": "string"}}, ["name"])
+def cloud_import(args):
+    import shutil
+    project, name = args.get("project", "ember_crypt"), args["name"]
+    d = _jobs_dir(project)
+    jf = d / f"{name}.json"
+    rep = Report(f"cloud_import:{name}")
+    if not rep.check("任务单存在", re.fullmatch(r"[a-z0-9_]+", name or "") and jf.exists(), str(jf)):
+        return {"check": rep.dict(), "check_text": rep.text(), "imported": []}
+    job = json.loads(jf.read_text())
+    drop = d / name
+    exts = KINDS[job["kind"]]["out"]
+    files = sorted(f for f in drop.glob("*") if f.suffix.lstrip(".").lower() in exts) if drop.is_dir() else []
+    if not rep.check("有结果文件", bool(files), f"把 {'/'.join(exts)} 文件放进 {drop}"):
+        return {"check": rep.dict(), "check_text": rep.text(), "imported": [], "drop_folder": str(drop)}
+    for f in files:
+        try:
+            {"png": _check_png, "glb": _check_glb, "wav": _check_wav}.get(f.suffix.lstrip(".").lower(), lambda *a: None)(f, job, rep)
+        except Exception as e:
+            rep.check(f"{f.name} 能读", False, str(e))
+    imported = []
+    if rep.passed:
+        dest = WORKSHOP / "projects" / project / "assets" / ("sfx" if job["kind"] in ("music", "voice") else name)
+        dest.mkdir(parents=True, exist_ok=True)
+        for i, f in enumerate(files):
+            stem = name if len(files) == 1 else f"{name}_{i + 1}"
+            t = dest / f"{stem}{f.suffix.lower()}"
+            shutil.copy2(f, t)
+            imported.append(str(t))
+        job["status"], job["result_files"] = "done", imported
+        job["imported"] = time.strftime("%Y-%m-%d %H:%M")
+        write_json(jf, job)
+    return {"check": rep.dict(), "check_text": rep.text(), "imported": imported, "status": job["status"]}

@@ -22,6 +22,12 @@ style=realistic|anime name=<id> prompt="..."` validates the request and writes `
 (status `pending_provider`). No network calls, no keys: providers (Scenario, Meshy, Tripo, ElevenLabs, Suno…) are pending
 discussion with the user. Do not wire a provider or ask for keys without the user's go-ahead.
 
+Each provider has an `Adapter` stub in forge/cloud.py (`submit(job)`, `fetch(id, dest)`, env var, docs link) that raises
+until it is approved. Meanwhile a job can be finished by hand: put the file (made anywhere) into
+`projects/<p>/cloud_jobs/<name>/`, then `cloud_import project=<p> name=<name>` checks it against the job (png size and
+alpha, glb triangle budget, wav length and clipping) and copies it into `assets/<name>/` (music and voice go to
+`assets/sfx/`). `cloud_jobs project=<p>` lists jobs and files waiting. The studio panel has the same in 资产 → ☁️ 云端素材.
+
 ## toon_render (3D cartoon, local)
 `forge.sh toon_render project=<p>` renders the built-in set (chibi hero / mage / brawler, toon slime, tree, rock, chest,
 mushroom); `recipe=<file.json>` renders one. Character recipe: `{"name", "kind": "chibi", "hair": "bob|spiky|cap",

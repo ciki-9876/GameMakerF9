@@ -521,3 +521,47 @@ h2.sec small { font: 12px var(--sans); color: var(--faint); }
 .snapline button { background: none; border: 1px solid rgba(139, 155, 180, .25); color: var(--dim, #8b9bb4); border-radius: 999px; padding: 2px 9px; font-size: 11px; cursor: pointer; }
 .snapline button:hover { border-color: var(--gold, #feae34); color: var(--gold, #feae34); }
 .sessionline { width: 100%; } .sessionline::before, .sessionline::after { content: ""; flex: 1; height: 1px; background: rgba(139, 155, 180, .18); }
+
+/* asset workbench */
+.grouph .wbopen { margin-left: 12px; font-size: 11px; padding: 3px 10px; }
+.hbox.wb .hbody { display: grid; grid-template-columns: 170px 1fr 360px; min-height: 0; flex: 1; }
+.wblist { overflow: auto; padding: 8px; border-right: 1px solid rgba(139, 155, 180, .1); }
+.wblist .hitem { display: flex; gap: 8px; align-items: center; width: 100%; }
+.wblist .hitem img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.wbctl { overflow: auto; padding: 10px 14px; }
+.wbctl .slot { padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; }
+.wbctl .slot.changed { background: rgba(254, 174, 52, .08); box-shadow: inset 2px 0 0 var(--gold, #feae34); }
+.wbctl label { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 4px; }
+.wbctl label code { font-size: 10px; color: var(--faint); }
+.wbctl .ramps { display: flex; flex-wrap: wrap; gap: 4px; }
+.wbctl .ramp { display: flex; padding: 2px; border-radius: 4px; border: 1px solid transparent; background: rgba(0,0,0,.25); cursor: pointer; }
+.wbctl .ramp.on { border-color: #fee761; }
+.wbctl .ramp i { width: 6px; height: 12px; display: block; }
+.wbctl .levels { display: flex; gap: 4px; margin-top: 5px; }
+.wbctl .lv { width: 22px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,.5); cursor: pointer; }
+.wbctl .lv.on { outline: 2px solid #fee761; outline-offset: 1px; }
+.wbctl .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.wbctl .chip.on { background: #feae34; color: #181425; }
+.wbcmp { display: flex; flex-direction: column; padding: 12px; border-left: 1px solid rgba(139, 155, 180, .1); background: rgba(0,0,0,.18); }
+.wbcmp .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; }
+.wbcmp figure { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: repeating-conic-gradient(#221c33 0 25%, #1b1629 0 50%) 0 0 / 16px 16px; border-radius: 10px; padding: 8px; }
+.wbcmp figure img { width: 100%; max-height: 220px; object-fit: contain; image-rendering: pixelated; }
+.wbcmp figcaption { font-size: 11px; color: var(--faint); }
+.wbcmp .empty { font-size: 12px; color: var(--faint); text-align: center; padding: 20px 4px; }
+.wbact { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+
+/* cloud interfaces */
+.cloudbody { overflow: auto; padding: 10px 18px 18px; flex: 1; }
+.cloud .prov { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.cloud .pk { background: rgba(0,0,0,.2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+.cloud .pk small { color: var(--faint); font-size: 10px; }
+.cloud .tag.ok { color: #63c74d; }
+.cloud .form { display: grid; grid-template-columns: 200px 260px 1fr; gap: 8px; }
+.cloud .form textarea { grid-column: 1 / -1; }
+.cloud .form select, .cloud .form input, .cloud .form textarea { background: rgba(0,0,0,.3); color: inherit; border: 1px solid rgba(139,155,180,.2); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; }
+.cloud .jobs { display: flex; flex-direction: column; gap: 6px; }
+.cloud .job { background: rgba(0,0,0,.2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.cloud .job.done { opacity: .7; }
+.cloud .drop { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--faint); }
+.cloud .drop code { color: var(--text, #ead4aa); }
+.cloud .drop .btn { margin-left: auto; }
