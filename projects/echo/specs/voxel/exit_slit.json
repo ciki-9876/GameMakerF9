@@ -1,0 +1,9 @@
+{"name": "exit_slit", "style": "ember",
+ "materials": {"o": {"c": "fire:3", "glow": true}, "i": {"c": "fire:4", "glow": true}, "w": {"c": "fire:5", "glow": true}},
+ "parts": {"body": {"ops": [
+  {"box": [2, 0, 0, 5, 0, 30], "m": "o"},
+  {"box": [1, 0, 6, 1, 0, 12], "m": "o"}, {"box": [6, 0, 16, 6, 0, 24], "m": "o"}, {"box": [1, 0, 26, 1, 0, 28], "m": "o"},
+  {"box": [3, 0, 2, 4, 0, 28], "m": "i", "paint": true},
+  {"box": [3, 0, 8, 3, 0, 22], "m": "w", "paint": true}, {"box": [4, 0, 12, 4, 0, 18], "m": "w", "paint": true}]}},
+ "anims": {"idle": {"frames": 1}},
+ "render": {"dirs": 1, "outline": false, "projection": {"kind": "oblique", "ky": 0.3, "kz": 1.0}}}

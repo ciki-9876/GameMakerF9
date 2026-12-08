@@ -1,0 +1,25 @@
+{
+ "name": "floor_3",
+ "cell": [
+  16,
+  17
+ ],
+ "origin": [
+  8.0,
+  9.0
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

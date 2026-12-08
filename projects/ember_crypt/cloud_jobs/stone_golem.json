@@ -1,0 +1,18 @@
+{
+ "name": "stone_golem",
+ "kind": "mesh3d",
+ "style": "realistic",
+ "prompt": "a mossy stone golem guardian, game-ready",
+ "prompt_full": "a mossy stone golem guardian, game-ready, photorealistic, physically based materials, soft global illumination",
+ "negative": "cartoon, cel shading, pixel art",
+ "params": {},
+ "benchmark": "The Last of Us Part II / Red Dead Redemption 2 (key art, props)",
+ "acceptance": [
+  "tris ≤ budget",
+  "y-up, base at origin",
+  "imports into Godot with 0 errors"
+ ],
+ "created": "2026-12-07 04:18",
+ "status": "pending_provider",
+ "result_files": []
+}

@@ -1,0 +1,23 @@
+{
+ "name": "fx_lightning",
+ "cell": [
+  24,
+  24
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 4,
+   "fps": 16,
+   "loop": false
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_lightning",
+  "effect": "lightning",
+  "size": 24,
+  "frames": 4
+ }
+}

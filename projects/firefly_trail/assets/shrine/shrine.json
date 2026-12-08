@@ -1,0 +1,32 @@
+{
+ "name": "shrine",
+ "cell": [
+  24,
+  36
+ ],
+ "origin": [
+  12.0,
+  33.2
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "off",
+   "row": 0,
+   "count": 1,
+   "fps": 1,
+   "loop": true
+  },
+  {
+   "name": "on",
+   "row": 1,
+   "count": 4,
+   "fps": 10,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

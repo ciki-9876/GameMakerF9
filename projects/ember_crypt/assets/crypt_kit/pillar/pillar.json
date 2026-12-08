@@ -1,0 +1,25 @@
+{
+ "name": "pillar",
+ "cell": [
+  14,
+  38
+ ],
+ "origin": [
+  7.0,
+  31.0
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

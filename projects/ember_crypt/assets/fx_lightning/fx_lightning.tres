@@ -1,0 +1,22 @@
+[gd_resource type="SpriteFrames" load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/fx_lightning/fx_lightning.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="a0"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="a1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(24, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="a2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(48, 0, 24, 24)
+
+[sub_resource type="AtlasTexture" id="a3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(72, 0, 24, 24)
+
+[resource]
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("a0")}, {"duration": 1.0, "texture": SubResource("a1")}, {"duration": 1.0, "texture": SubResource("a2")}, {"duration": 1.0, "texture": SubResource("a3")}], "loop": false, "name": &"default", "speed": 16.0}]

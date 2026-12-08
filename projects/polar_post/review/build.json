@@ -1,0 +1,19 @@
+{
+ "check": {
+  "title": "build:polar_post",
+  "passed": true,
+  "items": [
+   {
+    "check": "资产全部自检通过",
+    "ok": true,
+    "detail": "14 组"
+   }
+  ]
+ },
+ "assets": {
+  "groups": 14,
+  "failed": [],
+  "board": "/Users/macbook/Applications/游戏工坊/projects/polar_post/review/assets_board.png"
+ },
+ "seconds": 0.9
+}

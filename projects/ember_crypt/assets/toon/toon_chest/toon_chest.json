@@ -1,0 +1,9 @@
+{
+ "name": "toon_chest",
+ "tris": 96,
+ "height_m": 0.43000000000000005,
+ "animations": [
+  "open"
+ ],
+ "nodes": 3
+}

@@ -1,0 +1,105 @@
+{
+ "name": "keeper",
+ "cell": [
+  25,
+  27
+ ],
+ "origin": [
+  12.5,
+  23.35
+ ],
+ "dirs": [
+  "s",
+  "e",
+  "n",
+  "w"
+ ],
+ "anims": [
+  {
+   "name": "idle_s",
+   "row": 0,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_e",
+   "row": 1,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_n",
+   "row": 2,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_w",
+   "row": 3,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "hurt_s",
+   "row": 4,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_e",
+   "row": 5,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_n",
+   "row": 6,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_w",
+   "row": 7,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "cast_s",
+   "row": 8,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "cast_e",
+   "row": 9,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "cast_n",
+   "row": 10,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "cast_w",
+   "row": 11,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

@@ -1,0 +1,71 @@
+{
+ "name": "rain_lighthouse",
+ "title": "雨夜灯塔",
+ "title_en": "Rain Lighthouse",
+ "genre": "platformer",
+ "style": "ember",
+ "brief": "暴雨夜，守塔的小机器人沿着悬崖一路点亮熄灭的航标灯，把迷航的渔船引回港口。",
+ "ui_kit": "grove_ui",
+ "ui_material": "wood",
+ "side_kit": "meadow_kit",
+ "side_theme": "storm",
+ "music": {
+  "title": "music_title",
+  "level": "music_trail"
+ },
+ "levels": [
+  {
+   "name": "level_1",
+   "title": "崖下码头",
+   "title_en": "Cliffside Pier",
+   "seed": 97,
+   "pacing": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3
+   ],
+   "intro": "keeper_intro",
+   "npc": {
+    "sprite": "keeper",
+    "dialogue": "keeper_intro"
+   }
+  },
+  {
+   "name": "level_2",
+   "title": "风暴栈桥",
+   "title_en": "Storm Jetty",
+   "seed": 22,
+   "pacing": [
+    1,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5
+   ]
+  },
+  {
+   "name": "level_3",
+   "title": "灯塔之巅",
+   "title_en": "Lighthouse Crown",
+   "seed": 49,
+   "pacing": [
+    3,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7
+   ]
+  }
+ ]
+}

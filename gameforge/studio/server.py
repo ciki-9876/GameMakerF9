@@ -1,0 +1,826 @@
+"""游戏工坊 Studio: the web face of the game-production agent. Standard library only.
+
+  ./gameforge/studio/start.sh            → http://localhost:8790
+
+Serves the single-page app (studio/web), the projects folder read-only (/files/...), and a small JSON API:
+  GET  /api/projects                      shelf: every project with cover, genre, QA seals, counts
+  GET  /api/project/<p>                   everything the forge view shows (assets, docs, levels, QA, review images)
+  GET  /api/state                         workshop level / XP / badges / recent jobs
+  POST /api/forge   {title, title_en?, genre, brief, project?}   one-line brief → new game (streams every step)
+  POST /api/rebuild {project, steps?}     rebuild a project (assets / levels / design / godot / qa)
+  POST /api/agent   {project, message}    ask the agent (Claude Code or OpenCode, headless) to change something; streams its work
+  POST /api/agent/stop                    stop the craftsman's current run
+  GET  /api/settings · POST /api/settings  which backend/model the craftsman runs on, provider keys (returned masked)
+  GET  /api/models                        providers and their tool-calling models (from OpenCode's catalog)
+  POST /api/settings/test {model}         one tiny real request through OpenCode
+  GET  /api/usage?project=p               tokens and cost: last run, per project, per model, total
+  GET  /api/events?since=N                Server-Sent Events: every job event with a sequence number
+Jobs run one at a time in a worker thread; every event is kept in memory so a reloaded page can catch up.
+"""
+import json
+import mimetypes
+import os
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlparse, parse_qs
+
+HERE = Path(__file__).resolve().parent
+GF = HERE.parent
+WORKSHOP = GF.parent
+PROJECTS = WORKSHOP / "projects"
+WEB = HERE / "web"
+STATE = HERE / "studio_state.json"
+sys.path.insert(0, str(GF))
+
+from forge import tools as forge_tools  # noqa: E402
+import agent_backends as AB  # noqa: E402
+
+forge_tools.load_all()
+
+# ---------------------------------------------------------------- events + state
+
+EVENTS, EV_LOCK, EV_COND = [], threading.Lock(), threading.Condition()
+JOBS = queue.Queue()
+CURRENT = {"job": None}
+
+XP = {"asset": 15, "doc": 5, "level": 40, "gate": 20, "qa_all": 150, "project": 100, "agent": 30}
+BADGES = {
+    "first_spark": ("第一缕火", "第一次开炉", "spark"),
+    "first_hero": ("主角登场", "第一个角色出炉", "hero"),
+    "composer": ("作曲家", "第一首曲子写好", "note"),
+    "level_smith": ("关卡匠", "第一关全程可通关", "flag"),
+    "all_seals": ("八印齐全", "验收八道关全部通过", "seal"),
+    "two_worlds": ("双界旅人", "做过两种题材的游戏", "worlds"),
+    "collaborator": ("搭档", "第一次让工匠帮你改东西", "chat"),
+    "prolific": ("多产", "工坊里有 3 款游戏", "shelf"),
+}
+
+
+def load_state():
+    if STATE.exists():
+        try:
+            return json.loads(STATE.read_text())
+        except json.JSONDecodeError:
+            pass
+    return {"xp": 0, "badges": [], "sessions": {}, "forged": 0}
+
+
+S = load_state()
+
+
+def save_state():
+    STATE.write_text(json.dumps(S, ensure_ascii=False, indent=1))
+
+
+def level_of(xp):
+    lv, need, left = 1, 200, xp
+    while left >= need:
+        left -= need
+        lv += 1
+        need = int(need * 1.35)
+    return {"level": lv, "into": left, "need": need}
+
+
+def emit(job, typ, **data):
+    with EV_LOCK:
+        ev = {"seq": len(EVENTS) + 1, "t": round(time.time(), 2), "job": job, "type": typ, **data}
+        EVENTS.append(ev)
+    with EV_COND:
+        EV_COND.notify_all()
+    return ev
+
+
+def gain(job, kind, n=1, why=""):
+    if job.startswith("rebuild") and kind != "qa_all":   # XP is for making new things, not for pressing rebuild again
+        return
+    S["xp"] += XP.get(kind, 0) * n
+    emit(job, "xp", amount=XP.get(kind, 0) * n, why=why, **level_of(S["xp"]))
+    save_state()
+
+
+def badge(job, key):
+    if key in S["badges"] or key not in BADGES:
+        return
+    S["badges"].append(key)
+    t, d, icon = BADGES[key]
+    emit(job, "badge", key=key, title=t, desc=d, icon=icon)
+    save_state()
+
+
+# ---------------------------------------------------------------- project views
+
+def rel(p):
+    return "/files/" + str(Path(p).relative_to(PROJECTS))
+
+
+def manifest(p):
+    from forge.godot_tools import manifest as m
+    return m(p)
+
+
+def project_card(p):
+    root = PROJECTS / p
+    m = manifest(p)
+    qa = json.loads((root / "review" / "qa.json").read_text()) if (root / "review" / "qa.json").exists() else None
+    cover = None
+    for c in ("review/shots/title.png", "review/s3_title_3x.png", "review/p1_scene_3x.png", "review/assets_board.png"):
+        if (root / c).exists():
+            cover = rel(root / c)
+            break
+    assets = [d for d in (root / "assets").iterdir() if d.is_dir()] if (root / "assets").exists() else []
+    docs = list((root / "design").rglob("*.md")) if (root / "design").exists() else []
+    return {"id": p, "title": m.get("title", p), "title_en": m.get("title_en", ""), "genre": m.get("genre"),
+            "brief": m.get("brief", ""), "cover": cover, "assets": len(assets), "docs": len(docs),
+            "qa": {"passed": qa["passed"], "ok": sum(g["ok"] for g in qa["gates"]), "total": len(qa["gates"])} if qa else None,
+            "updated": max((f.stat().st_mtime for f in root.rglob("*.json") if "godot" not in f.parts), default=0)}
+
+
+def sprite_info(folder):
+    folder = Path(folder)
+    meta = folder / f"{folder.name}.json"
+    png = folder / f"{folder.name}.png"
+    if not (meta.exists() and png.exists()):
+        return None
+    try:
+        m = json.loads(meta.read_text())
+    except json.JSONDecodeError:
+        return None
+    return {"png": rel(png), "cell": m.get("cell"), "origin": m.get("origin"), "anims": m.get("anims", []),
+            "dirs": m.get("dirs", [])}
+
+
+def asset_view(root, d):
+    kind = "sprite"
+    if d.name == "sfx":
+        sounds = sorted(f for f in d.glob("*.wav"))
+        return {"name": "sfx", "kind": "audio", "sounds": [{"name": f.stem, "url": rel(f), "music": f.stem.startswith("music")}
+                                                          for f in sounds]}
+    chk = next(iter(sorted(d.glob("*_check.txt"))), None)
+    ok = None
+    if chk:
+        txt = chk.read_text()
+        ok = "[FAIL]" not in txt
+    sp = sprite_info(d)
+    imgs = [rel(f) for f in sorted(d.glob("*.png")) if "_4x" not in f.name and "_8x" not in f.name][:24]
+    if d.name.startswith("fx_"):
+        kind = "vfx"
+    elif d.name.endswith("_ui"):
+        kind = "ui"
+    elif d.name.endswith("_kit"):
+        kind = "tiles"
+    elif sp and any(a["name"].startswith(("run", "walk", "attack", "idle_s", "idle_e")) for a in sp["anims"]) and len(sp["anims"]) > 2:
+        kind = "character"
+    else:
+        kind = "prop"
+    preview = next((rel(f) for f in (d / f"{d.name}_4x.png", d / f"{d.name}.png", d / "kit_board.png", d / "_mockup.png",
+                                     d / "parallax_mid.png", d / "terrain.png") if f.exists()), imgs[0] if imgs else None)
+    return {"name": d.name, "kind": kind, "ok": ok, "sprite": sp, "preview": preview, "images": imgs,
+            "check": chk.read_text()[:2000] if chk else ""}
+
+
+def project_view(p):
+    from forge.design import load_all
+    root = PROJECTS / p
+    if not root.exists():
+        return None
+    v = project_card(p)
+    v["manifest"] = manifest(p)
+    A = root / "assets"
+    v["asset_list"] = [asset_view(root, d) for d in sorted(A.iterdir()) if d.is_dir()] if A.exists() else []
+    docs = []
+    for d in load_all(p):
+        m = d["meta"]
+        docs.append({"id": m.get("id"), "title": m.get("title"), "type": m.get("type"), "status": m.get("status"),
+                     "links": d["links"], "chars": d["chars"], "tables": [t["table"] for t in d["data"]],
+                     "path": str(Path(d["path"]).relative_to(root)), "body": d["body"][:6000]})
+    v["design"] = docs
+    v["tasks"] = next((t["rows"] for d in load_all(p) for t in d["data"] if t["table"] == "tasks"), [])
+    gd = root / "godot" / "data"
+    lv = json.loads((gd / "levels.json").read_text()) if (gd / "levels.json").exists() else None
+    routes = json.loads((gd / "routes.json").read_text()) if (gd / "routes.json").exists() else {}
+    traces = {r["name"]: r.get("trace", []) for r in routes.get("levels", [])}
+    if lv and isinstance(lv, dict) and "levels" in lv:
+        v["levels"] = [{**l, "trace": traces.get(l["name"], [])} for l in lv["levels"]]
+    elif (gd / "rooms.json").exists():
+        rooms = json.loads((gd / "rooms.json").read_text())
+        v["rooms"] = rooms.get("rows") or rooms.get("rooms") or rooms if isinstance(rooms, dict) else rooms
+    for n in ("enemies", "player", "strings"):
+        f = gd / f"{n}.json"
+        if f.exists():
+            d = json.loads(f.read_text())
+            v[n] = d.get("rows", d) if isinstance(d, dict) else d
+    kit = v["manifest"].get("side_kit")
+    if kit and (A / kit / "side_kit.json").exists():
+        v["side_kit"] = {"meta": json.loads((A / kit / "side_kit.json").read_text()),
+                         "base": rel(A / kit)}
+    for f in ("qa.json", "build.json"):
+        if (root / "review" / f).exists():
+            v[f.split(".")[0]] = json.loads((root / "review" / f).read_text())
+    v["review"] = [rel(f) for f in sorted((root / "review").rglob("*.png"), key=lambda f: -f.stat().st_mtime)
+                   if "godot_frames" not in f.parts and "_4x" not in f.name][:40] if (root / "review").exists() else []
+    dlg = root / "godot" / "data" / "dialogue"
+    v["dialogue"] = [json.loads(f.read_text()) | {"id": f.stem} for f in sorted(dlg.glob("*.json"))] if dlg.exists() else []
+    v["session"] = S["sessions"].get(p)
+    v["oc_session"] = S.get("oc_sessions", {}).get(p)
+    return v
+
+
+# ---------------------------------------------------------------- jobs
+
+def call(name, **args):
+    return forge_tools.TOOLS[name]["handler"](args)
+
+
+def slug(title_en, title):
+    s = re.sub(r"[^a-z0-9]+", "_", (title_en or "").lower()).strip("_")
+    if not s or not s[0].isalpha():
+        s = "game_" + str(int(time.time()))[-6:]
+    base, i = s, 2
+    while (PROJECTS / s).exists():
+        s, i = f"{base}_{i}", i + 1
+    return s
+
+
+STAGES = [("concept", "构思", "愿景、系统与故事落成文稿"), ("art", "美术", "角色、道具、特效、界面、场景"),
+          ("audio", "声音", "音效与配乐"), ("levels", "关卡", "生成关卡并逐跳模拟验证"),
+          ("design", "文稿", "对白编译、数据导出、文稿检查"), ("engine", "工程", "组装 Godot 工程并导入资源"),
+          ("qa", "验收", "八道关：资产、引用、文稿、对白、关卡、数值、引擎、试玩")]
+
+
+def run_build(job, project, steps=("concept", "art", "audio", "levels", "design", "engine", "qa"), created=None, planned=False):
+    from forge import project as fp, qa
+    m = manifest(project)
+    plat = m.get("genre") == "platformer"
+    if not planned:
+        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps])
+    if "concept" in steps:
+        emit(job, "stage", stage="concept", state="run")
+        for c in created or [x["path"] for x in project_view(project)["design"]]:
+            emit(job, "item", stage="concept", kind="doc", name=Path(c).stem, path=str(c))
+            gain(job, "doc")
+            time.sleep(0.05)
+        emit(job, "stage", stage="concept", state="done")
+    if "art" in steps or "audio" in steps:
+        emit(job, "stage", stage="art", state="run")
+        root = PROJECTS / project
+
+        def on_item(kind, name, rep, folder):
+            st = "audio" if kind in ("sound", "music") else "art"
+            if st == "audio" and not CURRENT.get("audio_started"):
+                emit(job, "stage", stage="art", state="done")
+                emit(job, "stage", stage="audio", state="run")
+                CURRENT["audio_started"] = True
+            info = {"kind": kind, "name": name, "ok": rep.passed if rep else True}
+            if kind in ("sound", "music"):
+                info["url"] = rel(Path(folder) / f"{name}.wav")
+            else:
+                info["asset"] = asset_view(root, Path(folder))
+            emit(job, "item", stage=st, **info)
+            gain(job, "asset")
+            if kind == "character":
+                badge(job, "first_hero")
+            if kind == "music":
+                badge(job, "composer")
+        CURRENT["audio_started"] = False
+        r = fp.project_build({"project": project, "steps": ["assets"], "_on_item": on_item})
+        emit(job, "stage", stage="audio", state="done", check=r["check"]["passed"])
+        board = (root / "review" / "assets_board.png")
+        if board.exists():
+            emit(job, "item", stage="audio", kind="board", name="assets_board", url=rel(board) + f"?t={int(time.time())}")
+    if "levels" in steps:
+        emit(job, "stage", stage="levels", state="run")
+        if plat:
+            mv = call("movement_check", project=project)
+            emit(job, "item", stage="levels", kind="feel", name="手感对标", ok=mv["check"]["passed"],
+                 metrics={k: mv["metrics"][k] for k in ("full_jump_px", "full_jump_bodies", "run_jump_px", "coyote_frames", "buffer_frames", "max_step_tiles", "max_gap_tiles")})
+            specs = m.get("levels")
+            lv = call("platformer_levels", project=project, **({"levels": specs} if specs else {}))
+            for l in lv["levels"]:
+                emit(job, "item", stage="levels", kind="level", name=l["name"], par=l["par_s"], difficulty=l["difficulty"],
+                     coins=l["coins"], enemies=l["enemies"], ok=lv["check"]["passed"])
+                gain(job, "level")
+            if lv["check"]["passed"]:
+                badge(job, "level_smith")
+            emit(job, "item", stage="levels", kind="image", name="preview", url=rel(lv["preview"]) + f"?t={int(time.time())}")
+        else:
+            emit(job, "item", stage="levels", kind="note", name="房间由设计文稿 LEVEL-ROOMS 定义，验收时检查")
+        emit(job, "stage", stage="levels", state="done")
+    if "design" in steps:
+        emit(job, "stage", stage="design", state="run")
+        sc = call("story_compile", project=project)
+        emit(job, "item", stage="design", kind="story", name="对白", ok=sc["check"]["passed"], flags=sc.get("flags_set", []))
+        ex = call("design_export", project=project)
+        for t, n in ex["tables"].items():
+            emit(job, "item", stage="design", kind="table", name=t, rows=n)
+        call("design_index", project=project)
+        dl = call("design_lint", project=project)
+        emit(job, "item", stage="design", kind="lint", name="文稿检查", ok=dl["check"]["passed"], detail=dl["check_text"])
+        if plat:
+            call("platformer_levels", project=project, check_only=True)
+        emit(job, "stage", stage="design", state="done")
+    if "engine" in steps:
+        emit(job, "stage", stage="engine", state="run")
+        g = call("godot_new", project=project)
+        emit(job, "item", stage="engine", kind="engine", name="Godot 工程", files=g["copied"], genre=g["genre"])
+        imp = call("godot_import", project=project)
+        emit(job, "item", stage="engine", kind="import", name="导入资源", ok=imp["check"]["passed"], files=imp["copied"])
+        emit(job, "stage", stage="engine", state="done")
+    if "qa" in steps:
+        emit(job, "stage", stage="qa", state="run")
+
+        def on_gate(ev, data):
+            if ev == "gate_start":
+                emit(job, "gate_start", stage="qa", gate=data["gate"])
+            else:
+                emit(job, "gate", stage="qa", gate=data["gate"], ok=data["ok"], detail=data["detail"], seconds=data["seconds"],
+                     bots=data.get("bots"), skipped=data.get("skipped", False))
+                if data["ok"]:
+                    gain(job, "gate")
+        qa.LISTENERS.append(on_gate)
+        try:
+            r = call("qa_report", project=project)
+        finally:
+            qa.LISTENERS.remove(on_gate)
+        emit(job, "stage", stage="qa", state="done", passed=r["passed"])
+        if r["passed"]:
+            gain(job, "qa_all", why="八道关全过")
+            badge(job, "all_seals")
+        shots(job, project)
+
+
+def shots(job, project):
+    """Title + gameplay frames for the shelf cover (opens a small Godot window for a few seconds)."""
+    root = PROJECTS / project
+    out = root / "review" / "shots"
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        r = call("godot_screenshot", project=project, frames=90, every=89)
+        if r["frames"]:
+            shutil.copy2(r["frames"][-1], out / "title.png")
+        r = call("godot_screenshot", project=project, frames=300, every=100, bot=True)
+        for i, f in enumerate(r["frames"][1:], 1):
+            shutil.copy2(f, out / f"play_{i}.png")
+        emit(job, "item", stage="qa", kind="shots", name="截图", urls=[rel(f) + f"?t={int(time.time())}" for f in sorted(out.glob("*.png"))])
+    except Exception as e:
+        emit(job, "log", text=f"截图失败：{e}")
+
+
+def job_forge(job, req):
+    title = req.get("title") or "无名之作"
+    project = req.get("project") or slug(req.get("title_en"), title)
+    genre = req.get("genre", "platformer")
+    emit(job, "status", text=f"开炉：《{title}》", project=project)
+    r = call("project_new", project=project, title=title, title_en=req.get("title_en") or title, genre=genre,
+             brief=req.get("brief", ""), tagline=req.get("tagline") or req.get("brief", "")[:14],
+             tagline_en=req.get("tagline_en") or req.get("title_en") or title)
+    if genre == "platformer" and not manifest(project).get("levels"):
+        mp = PROJECTS / project / "project.json"
+        mm = json.loads(mp.read_text())
+        mm["levels"] = [
+            {"name": "level_1", "title": "第一段", "title_en": "Part One", "seed": int(time.time()) % 97 + 1,
+             "pacing": [0, 0, 1, 1, 2, 2, 2, 3], "intro": "keeper_intro", "npc": {"sprite": "keeper", "dialogue": "keeper_intro"}},
+            {"name": "level_2", "title": "第二段", "title_en": "Part Two", "seed": int(time.time()) % 89 + 2, "pacing": [1, 2, 3, 3, 4, 4, 5, 5]},
+            {"name": "level_3", "title": "第三段", "title_en": "Part Three", "seed": int(time.time()) % 83 + 3, "pacing": [3, 4, 5, 5, 6, 6, 7, 7]}]
+        mp.write_text(json.dumps(mm, ensure_ascii=False, indent=2))
+    badge(job, "first_spark")
+    S["forged"] = S.get("forged", 0) + 1
+    if req.get("brief"):
+        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES])
+        emit(job, "stage", stage="concept", state="run")
+        c = call("project_concept", project=project, brief=req["brief"])
+        emit(job, "item", stage="concept", kind="concept", name="离线构思", theme=c["theme"], levels=c["levels"], hero=c["hero"])
+        if req.get("custom", True):
+            emit(job, "status", text="工匠正按你的描述定制主角、场景、音乐和故事", project=project)
+            run_agent(job, project, f"按需求定制《{title}》：{req.get('brief')}",
+                       CONCEPT_PROMPT.format(p=project, title=title, brief=req.get("brief"), genre=genre,
+                                             theme_line=THEME_LINE.get(genre, "project.json 不动。")), remember=False)
+            m2 = manifest(project)
+            if m2.get("side_theme") != c["theme"] or [l.get("title") for l in m2.get("levels", [])] != c["levels"]:
+                emit(job, "item", stage="concept", kind="concept", name="工匠定制", theme=m2.get("side_theme"),
+                     levels=[l.get("title") for l in m2.get("levels", [])])
+    run_build(job, project, created=r["created"], planned=bool(req.get("brief")))
+    gain(job, "project", why="一款新游戏出炉")
+    genres = {manifest(p.name).get("genre") for p in PROJECTS.iterdir() if p.is_dir()}
+    if len(genres) >= 2:
+        badge(job, "two_worlds")
+    if sum(1 for p in PROJECTS.iterdir() if p.is_dir()) >= 3:
+        badge(job, "prolific")
+    return project
+
+
+AGENT_PROMPT = """你是「游戏工坊」里的工匠：一个游戏生产 Agent，在网页面板里和用户一起做游戏。当前项目：projects/{p}（{title}，题材 {genre}）。
+用 gameforge 工具（MCP 服务 gameforge）和 gameforge/skills 里的做法完成用户的修改：
+- 数值、关卡、文字在 design/ 的设计文稿里改；外观在 specs/ 的配方里改（specs/char/hero.json 是主角，keeper.json 是开场 NPC；颜色写成 "色带:亮度"，色带 brown rust red fire gold green teal blue grey purple skin magic ice，亮度 0-4，grey 到 6）；
+- 改了外观后用 steps ["assets","godot"] 重建，这样游戏里也会换上新资产；平台跳跃的关卡规格在 project.json 的 "levels"。
+- 改完用 project_build（只跑受影响的 steps，例如 ["assets"]、["levels","design"]）重建，最后跑 qa_report，确保 8/8。
+- 不删除文件，不装依赖，不访问网络。
+回答用中文，简短，像一位手艺人在旁边说话：先说做了什么，再说结果。"""
+
+
+CONCEPT_PROMPT = """你是「游戏工坊」的主美兼主策。项目 projects/{p} 刚从「{genre}」题材模板生成，里面的人物、地名、配色、音乐和对白还是模板原样（萤火小径、守灯人、草地黄昏）。
+把它改成这款游戏自己的样子。需求：《{title}》—— {brief}
+
+只改下面这些文件，用 Read/Edit 直接改，不要运行构建（改完流水线会自动构建和验收）：
+1. specs/char/hero.json（主角）：hair 取 short|long|hood|helmet|bald，scarf true/false，colors 的值写成 "色带:亮度"，色带可选 brown rust red fire gold green teal blue grey purple skin magic ice，亮度 0-4（grey 可到 6）。机器人、骑士之类用 helmet；颜色要和场景主色拉开对比。
+2. specs/char/keeper.json（开场 NPC）：外观改成故事里第一个遇到的角色。文件名和 name 字段不变。
+3. {theme_line}
+4. specs/music/*.json：bpm、key、mode(major|minor)、feel 贴合氛围，结构不动。
+5. design/ 下讲故事的文稿（世界观、角色、任务、对白 .dlg、界面字符串表）：把模板里的人名、地名、剧情和收集物的显示名换成这款游戏的。保持 front matter、文档 id、表格列、字符串键、对白节点 id 和 .dlg 语法不变；数值表不动。
+不删除文件，不装依赖，不联网。
+最后用两三句中文告诉用户你把它变成了什么样：主角、场景、开场角色、音乐。"""
+
+
+THEME_LINE = {"platformer": "project.json：side_theme 从 meadow(黄昏草地) ruins(青色遗迹) storm(雨夜海崖) snow(雪山清晨) desert(正午沙漠) "
+                            "cavern(紫色洞窟) 里选最贴切的一个；levels 里每关的 title / title_en 改成这个世界里的地名，其余字段不动。",
+              "topdown": "project.json 不动；房间名在 design/ 的关卡文稿里改显示名即可。"}
+
+
+IMG_RE = re.compile(r"(?:/[^\s\"'`]*?)?projects/([a-z0-9_]+)/([^\s\"'`)]+?\.(?:png|gif))")
+
+
+def _images(job, p, text):
+    """Pictures the agent made or mentions (asset previews, screenshots) go to the chat as image cards."""
+    seen = CURRENT.setdefault("seen_img", set())
+    urls = []
+    for proj, rest in IMG_RE.findall(text or ""):
+        f = PROJECTS / proj / rest
+        if proj == p and f.exists() and str(f) not in seen and "godot/" not in rest[:6]:
+            seen.add(str(f))
+            if "godot_frames" in rest:    # frames get overwritten by the next capture: keep this one for the chat
+                keep = PROJECTS / p / "review" / "chat" / f"{job}_{f.name}"
+                keep.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, keep)
+                f = keep
+            urls.append(rel(f) + f"?t={int(f.stat().st_mtime)}")
+    if urls:
+        emit(job, "agent_image", urls=urls[:8])
+
+
+def run_claude(job, p, msg, system, resume=None, remember=True):
+    """Run Claude Code headless in the workshop and stream what it does as agent_* events."""
+    exe = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    cmd = [exe, "-p", msg, "--output-format", "stream-json", "--verbose",
+           "--mcp-config", str(WORKSHOP / ".mcp.json"), "--permission-mode", "acceptEdits",
+           "--allowedTools", "mcp__gameforge", "Read", "Edit", "Write", "Glob", "Grep", "Bash(./gameforge/forge.sh:*)",
+           "--append-system-prompt", system]
+    if resume:
+        cmd += ["--resume", resume]
+    emit(job, "agent_start", project=p, message=msg if remember else "", backend="claude", model="Claude Code")
+    try:
+        proc = subprocess.Popen(cmd, cwd=WORKSHOP, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env={**os.environ, "CLAUDE_STUDIO": "1"})
+    except FileNotFoundError:
+        emit(job, "agent_text", text="找不到 claude 命令行。请先安装 Claude Code，面板里的其他功能不受影响。")
+        emit(job, "agent_done", text="", error=True)
+        return False
+    CURRENT["proc"] = proc
+    CURRENT["seen_img"] = set()
+    ok = False
+    for line in proc.stdout:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        t = ev.get("type")
+        if t == "assistant":
+            for c in ev.get("message", {}).get("content", []):
+                if c.get("type") == "text" and c["text"].strip():
+                    emit(job, "agent_text", text=c["text"])
+                    _images(job, p, c["text"])
+                elif c.get("type") == "tool_use":
+                    inp = c.get("input", {})
+                    emit(job, "agent_tool", name=c.get("name", "").replace("mcp__gameforge__", ""),
+                         file=str(inp.get("file_path", "")).replace(str(WORKSHOP) + "/", ""),
+                         input=json.dumps(inp, ensure_ascii=False)[:300])
+        elif t == "user":
+            for c in ev.get("message", {}).get("content", []) if isinstance(ev.get("message", {}).get("content"), list) else []:
+                if c.get("type") == "tool_result":
+                    body = c.get("content")
+                    text = body if isinstance(body, str) else " ".join(x.get("text", "") for x in body or [] if isinstance(x, dict))
+                    emit(job, "agent_result", ok=not c.get("is_error") and '"passed": false' not in text, text=text[:400])
+                    _images(job, p, text)
+        elif t == "result":
+            if ev.get("session_id") and remember:
+                S["sessions"][p] = ev["session_id"]
+                save_state()
+            ok = not ev.get("is_error", False)
+            res = str(ev.get("result", ""))
+            if ev.get("is_error") and any(k in res.lower() for k in ("authenticate", "login", "oauth", "api key")):
+                emit(job, "agent_text", text="工匠暂时连不上 Claude：这台电脑上的 Claude Code 登录过期了。在终端运行 claude，输入 /login 登录后就能用；"
+                                              "这次先按离线构思继续锻造。")
+            u = ev.get("usage") or {}
+            model = next(iter(ev.get("modelUsage") or {}), "claude")
+            tok = {"input": (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0),
+                   "output": u.get("output_tokens") or 0, "cache_read": u.get("cache_read_input_tokens") or 0,
+                   "cache_write": u.get("cache_creation_input_tokens") or 0}
+            AB.record({"job": job, "project": p, "backend": "claude", "model": model, "turns": ev.get("num_turns"),
+                       "cost": ev.get("total_cost_usd"), "error": bool(ev.get("is_error")), **tok})
+            emit(job, "agent_done", text=ev.get("result", ""), cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"),
+                 error=ev.get("is_error", False), backend="claude", model=model, tokens=tok)
+    proc.wait()
+    err = proc.stderr.read()
+    if proc.returncode and err:
+        emit(job, "agent_text", text="（工匠遇到问题）" + err[-600:])
+    CURRENT["proc"] = None
+    return ok
+
+
+def run_agent(job, p, msg, system, resume=False, remember=True, purpose="agent"):
+    """Run the craftsman on the backend chosen in Settings. Claude Code stays the default and behaves exactly as before."""
+    cfg = AB.load()
+    if cfg["backend"] == "opencode":
+        model = (purpose == "concept" and cfg.get("concept_model")) or cfg.get("model") or AB.DEFAULT_OC_MODEL
+        return run_opencode(job, p, msg, system, model, resume=S.get("oc_sessions", {}).get(p) if resume else None,
+                            remember=remember)
+    CURRENT.pop("stopped", None)
+    ok = run_claude(job, p, msg, system, resume=S["sessions"].get(p) if resume else None, remember=remember)
+    if CURRENT.pop("stopped", False):
+        emit(job, "agent_done", text="", error=True, stopped=True, backend="claude", model="Claude Code")
+    return ok
+
+
+def run_opencode(job, p, msg, system, model, resume=None, remember=True):
+    """Run OpenCode headless (`opencode run --format json`) and map its events onto the same agent_* events."""
+    CURRENT.pop("stopped", None)
+    emit(job, "agent_start", project=p, message=msg if remember else "", backend="opencode", model=model)
+    exe = AB.opencode_exe()
+    if not exe:
+        emit(job, "agent_text", text="找不到 opencode 命令行。在设置里切回 Claude Code，或先安装 OpenCode。")
+        emit(job, "agent_done", text="", error=True, backend="opencode", model=model)
+        return False
+    if AB.missing_key(model):
+        emit(job, "agent_text", text=AB.missing_key(model))
+        emit(job, "agent_done", text="", error=True, backend="opencode", model=model)
+        return False
+    info = AB.model_info(model)
+    if info and not info.get("vision"):
+        system += "\n（当前模型看不了图片：要检查美术时读 *_check.txt 和 qa_report 的文字结果，不要用 Read 打开 PNG。）"
+    sysfile = AB.system_file(job, system)
+    proc = subprocess.Popen(AB.oc_command(msg, model, resume), cwd=WORKSHOP, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, env=AB.oc_env(model, sysfile), start_new_session=True)
+    CURRENT["proc"] = proc
+    CURRENT["seen_img"] = set()
+    errbuf = []
+    threading.Thread(target=lambda: errbuf.extend(proc.stderr), daemon=True).start()   # keep stderr from filling up
+    sid, steps, last_text, err = None, 0, "", None
+    tok = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "reasoning": 0}
+    cost = 0.0
+    for line in proc.stdout:
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        sid = ev.get("sessionID") or sid
+        t, part = ev.get("type"), ev.get("part") or {}
+        if t == "text" and part.get("text", "").strip():
+            last_text = part["text"]
+            emit(job, "agent_text", text=part["text"])
+            _images(job, p, part["text"])
+        elif t == "tool_use":
+            st = part.get("state") or {}
+            inp = st.get("input") or {}
+            name = part.get("tool", "")
+            name = name[len("gameforge_"):] if name.startswith("gameforge_") else AB.OC_TOOL_NAMES.get(name, name)
+            emit(job, "agent_tool", name=name, file=str(inp.get("filePath") or inp.get("file_path") or "").replace(str(WORKSHOP) + "/", ""),
+                 input=json.dumps(inp, ensure_ascii=False)[:300])
+            out = str(st.get("output") or st.get("error") or "")
+            emit(job, "agent_result", ok=st.get("status") == "completed" and '"passed": false' not in out, text=out[:400])
+            _images(job, p, out)
+        elif t == "step_finish":
+            steps += 1
+            tk = part.get("tokens") or {}
+            c = tk.get("cache") or {}
+            tok["input"] += (tk.get("input") or 0) + (c.get("read") or 0) + (c.get("write") or 0)
+            tok["output"] += tk.get("output") or 0
+            tok["reasoning"] += tk.get("reasoning") or 0
+            tok["cache_read"] += c.get("read") or 0
+            tok["cache_write"] += c.get("write") or 0
+            cost += part.get("cost") or 0
+        elif t == "error":
+            e = ev.get("error") or {}
+            err = AB.friendly_error(json.dumps(e.get("data", e), ensure_ascii=False) if isinstance(e, dict) else str(e))
+            emit(job, "agent_text", text="（工匠遇到问题）" + err)
+    proc.wait()
+    proc.stdout.close()
+    stopped = CURRENT.pop("stopped", False)
+    if proc.returncode and not err and not stopped:
+        tail = "".join(errbuf)[-1500:]
+        err = AB.friendly_error(tail) if tail.strip() else f"opencode 退出码 {proc.returncode}"
+        emit(job, "agent_text", text="（工匠遇到问题）" + err)
+    if sid and remember and not err:
+        S.setdefault("oc_sessions", {})[p] = sid
+        save_state()
+    error = bool(err) or stopped or not steps
+    AB.record({"job": job, "project": p, "backend": "opencode", "model": model, "turns": steps, "cost": round(cost, 6),
+               "error": error, **tok})
+    emit(job, "agent_done", text=last_text, cost=round(cost, 6), turns=steps, error=error, stopped=stopped,
+         backend="opencode", model=model, tokens=tok)
+    CURRENT["proc"] = None
+    try:
+        sysfile.unlink()
+    except OSError:
+        pass
+    return not error
+
+
+def stop_agent():
+    proc = CURRENT.get("proc")
+    if not proc or proc.poll() is not None:
+        return False
+    CURRENT["stopped"] = True
+    try:
+        os.killpg(proc.pid, 15) if os.getpgid(proc.pid) == proc.pid else proc.terminate()
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
+    return True
+
+
+PRO_PROMPT = """你是「游戏工坊」的开发搭档（工匠），和一位有游戏开发基础的用户一起做一款原创游戏。项目 projects/{p}：《{title}》，自由创作，没有题材模板。
+像一位资深的主程兼美术总监那样合作：玩法由用户主导，你把它落成文稿、资产、代码和测试。
+
+工作方式
+1. 讨论：需求模糊时先给出具体方案（规则、数值、操作、反馈），最多问 3 个关键问题；用户定下的东西马上写进设计文稿。
+2. 文稿（design/，Markdown + front matter：id/type/title/status/links/refs）。type 与必备章节：vision[一句话,目标玩家,体验支柱,对标游戏,范围]；loop[循环,时长]；system[目的,玩家体验,规则,参数,与其他系统的关系,边界情况,验收指标]；content[概述,清单]；level[概述,节奏]；tech[概述]；note 不限。用 [[ID]] 互相链接，每篇至少被一篇引用；不写 TODO/待定。数值和文字放进 ```data table=<表名> key=id``` 数据块，design_export 导出到 godot/data/<表名>.json，代码用 Data.table("<表名>") / Data.row 读。界面文字加到 DATA-STRINGS（zh/en），代码用 tr()，不写死中文。
+3. 任务看板：design/plan/plan-tasks.md 的 tasks 表（id/area/title/status: todo|doing|done），每推进一步就更新，面板实时显示。
+4. 美术和声音：先写配方再渲染，统一风格（gameforge/styles/ember.json 调色板）。char_render（角色+动画，view side/top，dirs）、voxel_render（道具/建筑）、vfx_render、ui_render、lowpoly_render / toon_render（3D 风格）、sfx_render、music_render；配方放 specs/，产出到 assets/<名字>/，看 <名字>_4x.png 和 *_check.txt 自检。做完 godot_import。每出一批图，在回复里写出预览图路径（projects/{p}/assets/<名字>/<名字>_4x.png），面板会把图显示给用户。
+5. 代码：游戏自己的脚本和场景写在 projects/{p}/code/ 下（路径与 godot/ 相同，如 code/scenes/main.gd 替换起始场景，code/systems/xxx.gd），它们在每次构建时最后铺上去；不要直接改 godot/。共用核心可直接用：Events、Data、Audio.play("音效名")、Settings、Loc、Feel（顿帧/震屏）、Game.spawn_vfx、ui/menu.gd、ui/dialogue_box.gd（.dlg 对白）。画面 320×180，16px 格。
+6. 验证：project_build（只跑需要的 steps：assets / design / godot / qa）后看 qa_report；每个系统写 code/tests/test_<系统>.gd（RefCounted，方法 test_*，参数 t：t.ok / t.eq）；需要自动试玩写 code/tests/bot_<名字>.gd。godot_screenshot 截图看效果，截图路径也写进回复。有错先修好再汇报。
+不删除文件，不装依赖，不访问网络。回复用中文，简洁：先说做了什么和结果，再列出需要用户拍板的点。"""
+
+
+def job_agent(job, req):
+    p = req["project"]
+    m = manifest(p)
+    badge(job, "collaborator")
+    prompt = PRO_PROMPT if m.get("genre") == "custom" else AGENT_PROMPT
+    run_agent(job, p, req["message"], prompt.format(p=p, title=m.get("title"), genre=m.get("genre")), resume=True)
+    gain(job, "agent")
+
+
+def job_create(job, req):
+    """Free creation: a blank project (shared core, starter scene, blank design set, task board), built and checked."""
+    title = req.get("title") or "未命名"
+    project = req.get("project") or slug(req.get("title_en"), title)
+    emit(job, "status", text=f"新建创作项目：《{title}》", project=project)
+    r = call("project_new", project=project, title=title, title_en=req.get("title_en") or title, genre="custom",
+             brief=req.get("brief", ""), tagline=req.get("brief", "")[:14], tagline_en=req.get("title_en") or title)
+    badge(job, "first_spark")
+    run_build(job, project, created=r["created"])
+    gain(job, "project", why="新的创作项目")
+    return project
+
+
+def worker():
+    while True:
+        kind, job, req = JOBS.get()
+        CURRENT["job"] = job
+        emit(job, "job_start", kind=kind, req=req)
+        t0 = time.time()
+        try:
+            out = {"forge": job_forge, "agent": job_agent, "create": job_create,
+                   "rebuild": lambda j, r: run_build(j, r["project"], tuple(r.get("steps") or
+                                                                           ("art", "audio", "levels", "design", "engine", "qa")))}[kind](job, req)
+            emit(job, "job_done", kind=kind, project=out if isinstance(out, str) else req.get("project"),
+                 seconds=round(time.time() - t0, 1))
+        except Exception as e:
+            emit(job, "job_error", kind=kind, text=f"{type(e).__name__}: {e}", trace=traceback.format_exc()[-1500:])
+        CURRENT["job"] = None
+
+
+# ---------------------------------------------------------------- http
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False, default=str).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _file(self, path):
+        if not path.exists() or not path.is_file():
+            return self.send_error(404)
+        ct = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        if path.suffix == ".woff2":
+            ct = "font/woff2"
+        b = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ct + ("; charset=utf-8" if ct.startswith("text/") or ct.endswith("javascript") else ""))
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "max-age=86400" if path.suffix in (".woff2",) else "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        path = unquote(u.path)
+        if path == "/" or path == "/index.html":
+            return self._file(WEB / "index.html")
+        if path.startswith("/web/"):
+            return self._safe(WEB, path[5:])
+        if path.startswith("/font/"):
+            return self._safe(WORKSHOP / "vendor" / "fusion-pixel", path[6:])
+        if path.startswith("/files/"):
+            return self._safe(PROJECTS, path[7:])
+        if path == "/api/projects":
+            ps = sorted((d.name for d in PROJECTS.iterdir() if d.is_dir() and not d.name.startswith(".")),
+                        key=lambda p: -project_card(p)["updated"])
+            return self._json([project_card(p) for p in ps])
+        if path.startswith("/api/project/"):
+            v = project_view(path.split("/")[3])
+            return self._json(v) if v else self._json({"error": "no such project"}, 404)
+        if path == "/api/state":
+            return self._json({**level_of(S["xp"]), "xp": S["xp"], "badges": [{"key": k, "title": BADGES[k][0], "desc": BADGES[k][1],
+                                                                                 "icon": BADGES[k][2]} for k in S["badges"] if k in BADGES],
+                               "all_badges": [{"key": k, "title": v[0], "desc": v[1], "icon": v[2]} for k, v in BADGES.items()],
+                               "busy": CURRENT["job"], "queued": JOBS.qsize(), "last_seq": len(EVENTS)})
+        if path == "/api/settings":
+            return self._json(AB.public())
+        if path == "/api/models":
+            return self._json({"providers": AB.catalog(), "settings": AB.public()})
+        if path == "/api/usage":
+            return self._json(AB.usage(parse_qs(u.query).get("project", [None])[0]))
+        if path == "/api/events":
+            return self._sse(int(parse_qs(u.query).get("since", ["0"])[0]))
+        self.send_error(404)
+
+    def _safe(self, base, sub):
+        p = (base / sub).resolve()
+        if base.resolve() not in p.parents and p != base.resolve():
+            return self.send_error(403)
+        return self._file(p)
+
+    def _sse(self, since):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            while True:
+                with EV_LOCK:
+                    new = EVENTS[since:]
+                for ev in new:
+                    self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n".encode())
+                    since = ev["seq"]
+                if not new:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+                with EV_COND:
+                    EV_COND.wait(timeout=15)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            req = json.loads(self.rfile.read(n) or b"{}")
+        except json.JSONDecodeError:
+            return self._json({"error": "bad json"}, 400)
+        path = urlparse(self.path).path
+        if path == "/api/settings":
+            s = AB.update(req)
+            AB._CAT["t"] = 0
+            emit("settings", "settings", backend=s["backend"], model=s["model"])
+            return self._json(s)
+        if path == "/api/settings/test":
+            return self._json(AB.test_connection(req.get("model") or AB.load()["model"]))
+        if path == "/api/agent/stop":
+            return self._json({"stopped": stop_agent()})
+        kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create"}.get(path)
+        if not kind:
+            return self.send_error(404)
+        if kind in ("agent", "rebuild") and not (PROJECTS / str(req.get("project", ""))).is_dir():
+            return self._json({"error": "no such project"}, 404)
+        job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
+        JOBS.put((kind, job, req))
+        emit(job, "queued", kind=kind, position=JOBS.qsize())
+        return self._json({"job": job})
+
+
+def main():
+    port = int(os.environ.get("STUDIO_PORT", "8790"))
+    threading.Thread(target=worker, daemon=True).start()
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    srv.daemon_threads = True
+    print(f"游戏工坊 Studio → http://localhost:{port}")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

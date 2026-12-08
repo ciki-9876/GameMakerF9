@@ -1,0 +1,7 @@
+{"id": "keeper_intro", "start": "n1", "nodes": {
+ "n1": {"speaker": "Old Keeper", "text": "The crypt wakes again.", "next": "n2"},
+ "n2": {"speaker": "Old Keeper", "text": "Will you carry the ember down?", "choices": [
+   {"text": "I will.", "next": "n3", "set": {"quest_ember": true}},
+   {"text": "Not yet.", "next": "n4"}]},
+ "n3": {"speaker": "Old Keeper", "text": "Clear the rooms. The portal opens when the dead rest.", "end": true},
+ "n4": {"speaker": "Old Keeper", "text": "Then I will wait. I always do.", "end": true}}}

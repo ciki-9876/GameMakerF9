@@ -1,0 +1,32 @@
+{
+ "name": "newt",
+ "cell": [
+  21,
+  11
+ ],
+ "origin": [
+  11.0,
+  7.8
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "sleep",
+   "row": 0,
+   "count": 4,
+   "fps": 3,
+   "loop": true
+  },
+  {
+   "name": "crawl",
+   "row": 1,
+   "count": 4,
+   "fps": 10,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

@@ -1,0 +1,222 @@
+"""QA: one command that runs every module's self-check on a project and writes a single acceptance report.
+
+Gates (each pass/fail, with detail):
+  assets   every assets/*/*_check.txt has no FAIL line (palette, frame sizes, silhouettes, audio clipping/length)
+  refs     every Godot data reference resolves (enemy sprites, room legend ids, dialogue ids)
+  design   design_lint (front matter, sections, links, orphans, data tables, TODOs)
+  story    story_compile lint (reachability, endings, dead ends, flags)
+  level    room checks (connectivity, exit reachable, spawn distance, difficulty curve); platformer genre: every jump
+           simulated (goal reachable, no softlock, fireflies collectable, no pixel-perfect jumps, rising difficulty)
+  balance  balance_sim targets (TTK bands, win rate per skill profile); platformer genre: movement_check (Celeste bands)
+  engine   godot_run headless: 0 script/runtime errors
+  tests    godot_test: unit tests + playtest bot clears the whole run without softlock
+Writes review/QA_REPORT.md + review/qa.json.
+"""
+import json
+import re
+import time
+from pathlib import Path
+
+from .core import WORKSHOP, Report, write_json
+from .tools import tool, PROJ
+
+
+LISTENERS = []   # callables(event, data) — the studio streams gates as they finish
+
+
+def _emit(ev, data):
+    for f in LISTENERS:
+        try:
+            f(ev, data)
+        except Exception:
+            pass
+
+
+def _gate(name, fn):
+    t0 = time.time()
+    _emit("gate_start", {"gate": name})
+    try:
+        ok, detail, extra = fn()
+    except Exception as e:  # a crashing gate is a failed gate, not a crashed report
+        ok, detail, extra = False, f"异常：{type(e).__name__}: {e}", {}
+    g = {"gate": name, "ok": bool(ok), "detail": detail, "seconds": round(time.time() - t0, 1), **extra}
+    _emit("gate", g)
+    return g
+
+
+def _fails(check):
+    return [f"{i['check']}：{i.get('detail', '')}" for i in (check or {}).get("items", []) if not i["ok"]]
+
+
+@tool("qa_report", "Run every self-check on a project (asset checks, data references, design lint, dialogue lint, level "
+      "checks, balance targets, Godot headless run, unit tests + playtest bot) and write one acceptance report "
+      "(review/QA_REPORT.md). Use before calling anything done.",
+      {"project": PROJ, "engine": {"type": "boolean", "default": True, "description": "also run the Godot gates"}})
+def qa_report(args):
+    from .godot_tools import manifest
+    project = args.get("project", "ember_crypt")
+    root = WORKSHOP / "projects" / project
+    gd = root / "godot"
+    genre = manifest(project).get("genre", "topdown")
+    plat = genre == "platformer"
+    free = genre == "custom"       # free creation: no template gameplay, gates that have nothing to check are skipped
+    gates = []
+
+    def assets():
+        bad, n = [], 0
+        for f in sorted((root / "assets").glob("**/*_check.txt")):
+            n += 1
+            bad += [f"{f.parent.name}: {l.strip()}" for l in f.read_text().splitlines() if "[FAIL]" in l]
+        return n > 0 and not bad, f"{n} 份资产检查，{len(bad)} 项失败" + ("；" + "；".join(bad[:6]) if bad else ""), {}
+    gates.append(_gate("资产", assets))
+
+    def refs():
+        data = gd / "data"
+        load = lambda n: json.loads((data / n).read_text()) if (data / n).exists() else {}
+        rows = lambda d: (d.get("rows") or d.get("rooms") or []) if isinstance(d, dict) else d
+        enemies = {e["id"]: e for e in rows(load("enemies.json"))}
+        rooms = load("levels.json").get("levels", []) if plat else rows(load("rooms.json"))
+        unit = "关" if plat else "个房间"
+        bad = []
+        has_sprite = lambda n: (gd / "assets" / n / f"{n}.tres").exists()
+        for e in enemies.values():
+            if not has_sprite(e.get("sprite", e["id"])):
+                bad.append(f"敌人 {e['id']} 缺精灵 {e.get('sprite')}")
+        dlg = {p.stem for p in (data / "dialogue").glob("*.json")}
+        for r in rooms:
+            for ch, eid in r.get("legend", {}).items():
+                if isinstance(eid, dict):      # platformer NPC {"npc": sprite, "dialogue": id}
+                    if not has_sprite(eid.get("npc", "")):
+                        bad.append(f"关卡 {r.get('name')} NPC {ch} 缺精灵 {eid.get('npc')}")
+                    if eid.get("dialogue") and eid["dialogue"] not in dlg:
+                        bad.append(f"关卡 {r.get('name')} NPC {ch} 的对白 {eid['dialogue']} 不存在")
+                elif eid not in enemies:
+                    bad.append(f"{'关卡' if plat else '房间'} {r.get('name')} 图例 {ch}={eid} 不存在")
+            if plat and r.get("intro") and r["intro"] not in dlg:
+                bad.append(f"关卡 {r.get('name')} 开场对白 {r['intro']} 不存在")
+        if plat:
+            pj = load("project.json")
+            kit = pj.get("side_kit", "meadow_kit")
+            for f in ("terrain.png", "side_kit.json", "parallax_sky.png", "decor.png"):
+                if not (gd / "assets" / kit / f).exists():
+                    bad.append(f"横版套件 {kit} 缺 {f}")
+            hero = (rows(load("player.json")) or [{}])[0].get("sprite", "hero") if isinstance(load("player.json"), dict) else "hero"
+            for n in (hero, "lantern", "shrine", "firefly"):
+                if not has_sprite(n):
+                    bad.append(f"缺精灵 {n}")
+        # UI text (SYS-UI): every string key used in code exists in strings.json with every language; no hard-coded CJK UI text
+        strings = {r["id"]: r for r in rows(load("strings.json"))}
+        n_keys = 0
+        if strings:
+            prefixes = {k.split(".")[0] for k in strings}
+            langs = [k for k in next(iter(strings.values())) if k != "id"]
+            key_re = re.compile(r'"((?:%s)\.[a-z0-9_.]+)"' % "|".join(map(re.escape, sorted(prefixes))))
+            used = set()
+            for f in sorted(gd.glob("**/*.gd")):
+                if "/tests/" in str(f) or "/addons/" in str(f):
+                    continue
+                for ln, line in enumerate(f.read_text().splitlines(), 1):
+                    code = line.split("#")[0] if not line.lstrip().startswith("##") else ""
+                    used |= set(key_re.findall(code))
+                    if re.search(r'"[^"]*[\u4e00-\u9fff][^"]*"', code):
+                        bad.append(f"{f.relative_to(gd)}:{ln} 写死了中文界面文字")
+            used |= {"lang." + l for l in langs}
+            n_keys = len(used)
+            bad += [f"字符串键 {k} 不在字符串表" for k in sorted(used - set(strings))]
+            bad += [f"字符串 {k} 缺 {l}" for k, r in strings.items() for l in langs if not str(r.get(l, "")).strip()]
+        if free:
+            n_data = len(list(data.glob("*.json")))
+            return not bad, f"{n_data} 张数据表、{len(enemies)} 种敌人、{len(dlg)} 段对白" + \
+                (f"、{n_keys} 个界面字符串键" if strings else "") + ("；" + "；".join(bad[:8]) if bad else "，引用全部有效"), {}
+        return not bad and bool(rooms) and bool(enemies), f"{len(enemies)} 种敌人、{len(rooms)} {unit}、{len(dlg)} 段对白" + \
+            (f"、{n_keys} 个界面字符串键" if strings else "") + ("；" + "；".join(bad[:8]) if bad else "，引用全部有效"), {}
+    gates.append(_gate("数据引用", refs))
+
+    from . import level
+    def d_lint():
+        r = _call("design_lint", project)
+        return r["check"]["passed"], "；".join(_fails(r["check"])) or "8 项规则全部通过", {}
+    gates.append(_gate("设计文档", d_lint))
+
+    def s_lint():
+        if free and not list((root / "design").rglob("*.dlg")):
+            return True, "不适用：还没有对白脚本", {"skipped": True}
+        r = _call("story_compile", project)
+        return r["check"]["passed"], "；".join(_fails(r["check"])) or f"{len(r['dialogues'])} 段对白，旗标 {', '.join(r['flags_set'])}", {}
+    gates.append(_gate("剧情对白", s_lint))
+
+    def l_check():
+        if plat:
+            r = _call("platformer_levels", project, check_only=True)
+            lv = r["levels"]
+            return r["check"]["passed"], "；".join(_fails(r["check"])) or \
+                f"{len(lv)} 关全部可通关，无卡死，萤火全可收集，路线上没有像素级跳跃；标准用时 {[x['par_s'] for x in lv]} 秒，难度 {[x['difficulty'] for x in lv]}", {}
+        if not (gd / "data" / "rooms.json").exists():
+            return True, "不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）", {"skipped": True}
+        d = json.loads((gd / "data" / "rooms.json").read_text())
+        rooms = (d.get("rows") or d.get("rooms") or []) if isinstance(d, dict) else d
+        rep = Report("level")
+        level.check_rooms(rooms, rep)
+        return rep.passed, "；".join(_fails(rep.dict())) or f"{len(rooms)} 个房间，预算 {[r['metrics']['budget'] for r in rooms]}", {}
+    gates.append(_gate("关卡", l_check))
+
+    def b_check():
+        if plat:
+            r = _call("movement_check", project)
+            m = r["metrics"]
+            return r["check"]["passed"], ("；".join(_fails(r["check"])) or "手感指标全部落在 Celeste 对标区间") + \
+                f"（满跳 {m['full_jump_px']} 像素 = {m['full_jump_bodies']} 个身高，助跑跳远 {m['run_jump_px']} 像素，土狼 {m['coyote_frames']} 帧，缓冲 {m['buffer_frames']} 帧）", {}
+        if free and not (gd / "data" / "enemies.json").exists():
+            return True, "不适用：还没有可模拟的数值表", {"skipped": True}
+        r = _call("balance_sim", project, n=1000)
+        runs = r.get("runs") or {}
+        win = "，".join(f"{k} {v['win']:.0%}" for k, v in runs.items()) if runs else ""
+        return r["check"]["passed"], ("；".join(_fails(r["check"])) or "目标全部命中") + (f"（胜率 {win}）" if win else ""), {}
+    gates.append(_gate("数值", b_check))
+
+    if args.get("engine", True):
+        def eng():
+            r = _call("godot_run", project)["run"]
+            return r["error_count"] == 0, f"{r['error_count']} 个错误" + ("：" + "；".join(r["errors"][:4]) if r["errors"] else ""), {}
+        gates.append(_gate("引擎运行", eng))
+
+        def tests():
+            r = _call("godot_test", project)
+            res = r["results"]
+            unit = res.get("unit", [])
+            bots = res.get("bots", [])
+            u_ok = sum(1 for u in unit if u["ok"])
+            def bot_text(b):
+                if "rooms_cleared" not in b:   # platformer bot, or a free-creation project's own bot: show the fields it reports
+                    parts = [(k, f) for k, f in (("deaths", "倒下 {} 次"), ("hits", "受伤 {} 次"), ("fireflies", "萤火 {}"),
+                                                 ("stomps", "踩怪 {} 次"), ("waits", "等敌人让路 {} 次"), ("time", "用时 {} 秒"))
+                             if b.get(k) is not None]
+                    extra = [f"{k} {v}" for k, v in b.items() if k not in ("won", "levels", "events", "name", "deaths", "hits", "fireflies", "stomps", "waits", "time")
+                             and isinstance(v, (int, float, str)) and not isinstance(v, bool)][:5]
+                    return (f"机器人 {'通关' if b.get('won') else '未通关'}" + (f"（{b.get('levels')} 关）" if b.get("levels") is not None else "")
+                            + "".join("，" + f.format(b[k]) for k, f in parts) + "".join("，" + e for e in extra)
+                            + (f"，事件 {b['events'][:6]}" if b.get("events") else ""))
+                return (f"机器人 {'通关' if b.get('won') else '未通关'}，清 {b.get('rooms_cleared')} 间，剩 {b.get('hp_left')} 血，"
+                        f"{b.get('game_time')} 秒" + (f"，买了 {'、'.join(b['bought'])}" if b.get("bought") else "") + (f"，事件 {b['events']}" if b.get("events") else ""))
+            bt = "；".join(bot_text(b) for b in bots)
+            ok = u_ok == len(unit) and all(b.get("ok") for b in bots) and not r.get("engine_errors")
+            return ok, f"单元测试 {u_ok}/{len(unit)}" + (f"；{bt}" if bt else "；还没有试玩机器人"), {"bots": bots}
+        gates.append(_gate("测试与试玩", tests))
+
+    passed = all(g["ok"] for g in gates)
+    md = [f"# QA 验收报告：{project}", "", f"生成时间 {time.strftime('%Y-%m-%d %H:%M')}，结论：**{'全部通过' if passed else '有未通过项'}**"
+          f"（{sum(g['ok'] for g in gates)}/{len(gates)}）", "", "| 关卡 | 结果 | 说明 | 用时 |", "|---|---|---|---|"]
+    md += [f"| {g['gate']} | {'通过' if g['ok'] else '未通过'} | {g['detail'].replace('|', '/')} | {g['seconds']}s |" for g in gates]
+    out = root / "review" / "QA_REPORT.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(md) + "\n")
+    write_json(root / "review" / "qa.json", {"passed": passed, "gates": gates})
+    rep = Report(f"qa:{project}")
+    for g in gates:
+        rep.check(g["gate"], g["ok"], g["detail"])
+    return {"passed": passed, "report": str(out), "check": rep.dict(), "check_text": rep.text()}
+
+
+def _call(name, project, **kw):
+    from .tools import TOOLS
+    return TOOLS[name]["handler"]({"project": project, **kw})

@@ -1,0 +1,25 @@
+{
+ "name": "barrel",
+ "cell": [
+  13,
+  25
+ ],
+ "origin": [
+  6.5,
+  18.5
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

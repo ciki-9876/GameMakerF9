@@ -1,0 +1,5 @@
+{"name": "music_crypt", "bpm": 104, "key": "A", "mode": "minor", "seed": 11, "feel": "explore",
+ "sections": {
+   "A": {"chords": ["i", "VI", "III", "VII", "i", "VI", "iv", "V"], "bass": "pulse", "drums": "walk", "arp": false},
+   "B": {"chords": ["iv", "i", "VI", "III", "iv", "VI", "V", "V"], "bass": "walk", "drums": "drive", "arp": true}},
+ "form": ["A", "B", "A'"]}

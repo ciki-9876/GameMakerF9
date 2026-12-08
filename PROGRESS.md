@@ -1,0 +1,78 @@
+# 游戏工坊 Agent 开发进度
+
+计划文档：https://claude.ai/artifact/McvTeH8WjtzC95BKC4gcL4 （架构、功能全景、路线图）
+Python：`~/PixelWorkbench/.venv/bin/python`（3.12，numpy/Pillow/scipy，不新装依赖）
+Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
+入口：`gameforge/forge.sh list`（命令行）；`.mcp.json` 注册 MCP 服务 `gameforge`；`.claude/skills` → `gameforge/skills`（9 个 skill，总入口 gameforge-studio）；网页面板 `gameforge/studio/start.sh` → http://localhost:8790
+
+## 目录
+- `gameforge/forge/`：能力层（命令行优先，30 个工具）
+  - 资产：core 风格/调色板/导出；voxel 体素建模+渲染+.vox/.gltf；char 角色骨架+动画；vfx 程序化特效；ui UI 套件+Godot 主题+位图字体；env 地牢瓦片/道具+场景合成；sfx 音效合成+芯片音乐
+  - 引擎：godot_tools（godot_new/import/run/test/screenshot）；模板在 `gameforge/templates/godot_forge/`
+  - 设计：design（文稿脚手架/检查/导出/索引/变更记录）；story（.dlg 对白脚本编译+检查）；level（关卡生成+检查）；balance（蒙特卡洛数值模型）
+  - 验收：qa（一键跑全部检查，写 review/QA_REPORT.md；按题材切换关卡与数值检查）
+  - 整体：project（project_new 一句话按题材包建项目；project_build 一键构建资产→关卡→文稿→Godot→QA）
+  - 横版：platformer（Celeste 式整数像素物理、手感对标 movement_check、按节奏生成关卡并逐跳模拟 platformer_levels、机器人路线）；side_kit（自动拼接地形、四层视差、装饰、萤火、灯笼、神龛）
+- `gameforge/studio/`：网页面板「炉火工坊」（Agent 产品本身）。`studio/start.sh` → http://localhost:8790。server.py 只用标准库（任务队列、事件流 SSE、经验/等级/徽章、读项目数据）；web/ 是无构建步骤的单页应用（index.html、style.css、app.js）
+- `gameforge/forge/concept.py`：离线构思 project_concept，按一句话需求选场景主题、给主角和开场 NPC 配色换造型、定音乐调式速度、给关卡起名
+- `gameforge/templates/genres/`：题材包（topdown、platformer）：genre.json（替换哪些共用文件）、files/ 覆盖层、design/ 文稿模板、specs/ 资产配方
+  - 其他风格：toon（3D 卡通角色/道具 + 动画 glTF + Godot 卡通材质）；lowpoly（程序低模 → glTF + 预览 + 像素化版本）；cloud（写实/二次元/AI 3D/AI 音乐/配音的任务单接口，未接服务商）
+- `gameforge/styles/ember.json`：统一风格档案（Endesga-32、色阶、光照、投影）
+- `projects/firefly_trail/`：第二个 Demo《萤火小径》（横版平台跳跃），由 project_new + project_build 从一句话生成
+- `projects/ember_crypt/`：贯穿 Demo《余烬地窟》。specs/ 配方，assets/ 产出，design/ 设计文稿（唯一数据源），godot/ 可玩工程，review/ 验收图与报告，`build_assets.py` 一键重建资产
+
+## 阶段
+- [x] 调研与架构（2026-12-07）
+- [x] P0 地基：风格档案、核心库、forge 命令行、MCP 服务（stdio）、skills
+- [x] P1 统一像素资产：体素渲染器、角色 6 个（8 方向，idle/walk/attack/hurt/death/roll/cast）、12 种特效、UI 套件、地牢场景件 14 个；自检 20/20
+- [x] P2 Godot 框架：自动加载（Events/Data/Game/Audio/Save）、Actor 状态机、受击/伤害盒、数据驱动敌人/房间、HUD、对白运行器、无头测试运行器 + 试玩机器人
+- [x] P3 设计文稿管理（13 篇，检查 8/8）+ .dlg 对白（分支/旗标/条件）
+- [x] P4 音效 16 个 + 循环音乐（69/69）；关卡生成（难度预算+节奏曲线）；数值模型 7/7（新手 6%/普通 78%/熟练 100%）
+- [x] P5 整合验收：`qa_report` 8/8 全部通过；机器人从入口打到 Boss 房通关（剩 3 血，55 秒）；Boss 房录屏 review/p5_warden_3x.png
+- [x] P6a lowpoly：6 个户外件（松树、橡树、石头、小屋、水晶、蘑菇），自检 36/36，Godot 导入 0 错误，引擎内截图 review/p6_lowpoly_godot.png；还能转成像素图
+- [x] P6b 云服务接口框架：cloud_providers / cloud_generate 写任务单（projects/<p>/cloud_jobs/），服务商待讨论
+- [x] P6c 外壳：用户选定继续用 Claude Code（2026-12-08），不做 pi 移植
+- [x] P7 美术打磨（2026-12-08）：giant 体型 Boss（更高更宽、肩甲、长剑，碰撞与攻击范围走数据表）；攻击动画加蓄力/前冲/收势，走路前倾；HUD 石质底板；地面纹理减噪。前后对比 review/p6_polish_before_after.png、review/p6_anim_attack_before_after.png；QA 8/8
+- [x] P8 中文（2026-12-08）：下载开源像素字体 Fusion Pixel 10px（2.9MB，SIL OFL，放在 vendor/fusion-pixel/）；UI 工具自动接入并生成 Godot 主题，HUD、横幅、守墓人对白改为中文；对白按像素宽度检查；实机截图 review/p7_cjk_dialog_3x.png；QA 8/8
+- [x] P9 3D 卡通风格（2026-12-08）：toon_render 生成 Q 版角色（勇者/法师/拳手，三种发型，剑/法杖）、卡通史莱姆和 4 个道具；待机/走/攻击/开箱动画；预览为三段色阶+轮廓光+粗描边；导出带层级和动画的 glTF；Godot 端 core/toon.gd 一键上卡通材质和描边，展示场景截图 review/p9_toon_godot.png；自检全过，QA 8/8
+- [x] S1 道具与商店（2026-12-08）：SYS-ITEMS + DATA-ITEMS（6 件：磨刀石、余烬护符、疾风靴、心之容器、铁圆盾、回复药）；Boss 前加商店房（图例 $）；Game.player_cfg()/add_item()/buy()；HUD 显示已有道具和提示；新图标靴子、护符；单元测试 9/9，机器人在商店买了道具并通关；截图 review/p10_shop_3x.png
+- [x] S2 局外成长与存档（2026-12-08）：SYS-META + DATA-UPGRADES（体魄、锋刃、步法、钱袋，共 9 级 235 碎片）；Meta 自动加载（碎片、等级、局数、通关数、最远房间，存 user://meta.json）；死亡或通关结算碎片并显示，按 E 进“余烬祭坛”购买升级；升级先于道具叠加到主角参数；数值模型加局外成长模拟：新手买满中位 12 局，买满后新手通关率 6% → 24%；单元测试 12/12；截图 review/s2_altar_3x.png；QA 8/8
+- [x] S3 菜单、设置与多语言（2026-12-08）：SYS-UI + DATA-STRINGS（30 条中英文）；Settings 自动加载（音乐/音效音量走独立音频总线、屏幕震动、全屏、语言，存 user://settings.json）；Loc 自动加载用 Godot 翻译系统，道具和升级名字有 name_en；标题画面（勇者站在两盏火盆之间）、暂停菜单（继续/设置/回到标题）、通用菜单组件 ui/menu.gd（键盘 W/S/A/D/E 和鼠标）；验收新增扫描：代码用到的字符串键都在表里、代码里没有写死的中文；单元测试 16/16；截图 review/s3_title_3x.png、s3_menus_board.png；QA 8/8
+- [x] S4 打击手感（2026-12-08）：SYS-FEEL（参数表在文稿里）；Feel 自动加载只监听事件总线：命中顿帧（敌人 45 毫秒、主角受伤 90 毫秒、击杀 70 毫秒、Boss 300 毫秒）、创伤值屏幕震动（整像素，设置里可关）、清房慢动作 0.4 秒；角色闪白改为着色器纯白淡出，主角无敌期间半透明闪烁；顿帧结束恢复原时间倍率（测试的 4 倍速不受影响）；单元测试 19/19；连续帧 review/s4_feel_strip.png；QA 8/8
+- [x] D1 打磨（2026-12-08）：攻击刀光拖影帧、地面大块装饰（裂缝/地毯/积水等贴花）、受击挤压拉伸与方向火花、音乐重写为分段编曲、对白中英双语（.dlg 的 @en 行）；QA 8/8
+- [x] G1 题材包机制（2026-12-08）：共用核心与题材分离；projects/<p>/project.json 清单（题材、UI 套件、场景套件、音乐表）；godot_new 按 genre.json 排除/覆盖文件并写 data/project.json；QA 按题材切换；《余烬地窟》复检 8/8
+- [x] G2 横版平台题材包（2026-12-08）：侧视角色（侧脸、鼻子、腮红、飘动围巾，run/jump/fall 动画）；Celeste 式物理（Python 规划器与 GDScript 逐运算一致）手感对标 12/12；关卡按节奏生成并逐跳模拟（可达、无卡死、萤火全可收集、无像素级跳跃、灯笼间距、难度递增）；side_kit 美术套件；踩踏/击退/无敌、灯笼复活、神龛过关、HUD、结算；机器人按规划路线并预判敌人轨迹通关；新音效 4 个、图标 3 个
+- [x] G3 整体工具 + 第二个 Demo（2026-12-08）：project_new / project_build；《萤火小径》一句话建项目、一键构建：3 关（林口、暮色栈道、神龛坡），守灯人开场对白；QA 8/8，单元测试 19/19，机器人 3 关零倒下通关（78 秒，萤火 33/50）；截图 projects/firefly_trail/review/shots/
+
+- [x] W1 网页面板「炉火工坊」（2026-12-08）：首页“炉口”一句话开炉（题材卡带、灵感按钮、打字机提示）、游戏货架（封面、8 枚验收印章、悬停倾斜）；项目页左侧 7 盏锻造灯笼逐级点亮、中间 6 个分页（现场卡片流、会动的资产与试听、关卡缩略图、浏览器内重放机器人通关、文稿关系星图与阅读器、8 枚蜡封验收）、右侧“工匠”对话（本机 Claude Code 无头运行，工具调用以小锤子卡片实时显示）；正反馈：每出一个资产弹一张卡并奏一个五声音阶音符（整个构建像一段旋律）、每个阶段完成一个和弦、每道验收盖章声、经验值飘字、升级全屏烟花、8 枚徽章
+- [x] W2 盲测与补短板（2026-12-08）：用陌生需求《雨夜灯塔》《极地来信》开炉，均 1–2 分钟出游戏、QA 8/8；发现最大短板是新游戏只换名字、外观和音乐全是模板 → 新增离线构思 project_concept 与开炉时的“工匠定制”（Claude Code 改主角、NPC、场景、音乐、故事文稿），新增 4 套横版场景主题（雨夜海崖 storm、雪山清晨 snow、正午沙漠 desert、紫色洞窟 cavern，装饰花色随主题）
+
+- [x] W3 自由创作模式（2026-12-08）：给有开发基础的用户，不绑题材模板。新增 custom 题材包（共用核心 + 可动的起始场景 + 空白文稿 + 任务看板 plan-tasks）；游戏自己的代码写在 projects/<p>/code/，每次构建最后铺进 Godot 工程；QA 对没有的内容（关卡、敌人、对白）记“免检”而不是失败。工匠换成“开发搭档”提示词：先讨论再落文稿，美术、音效、代码、测试、截图一条龙，每步更新看板。面板：首页“一句话开炉 / 自由创作”切换；项目页变成创作台（左任务看板实时打勾、中间对话支持 Markdown 和图片卡片、右侧画廊/文稿/资产/验收，点图放大）。验收：原创玩法《回声》（黑暗里的蝙蝠，只有发出声波时才看见墙）全程在面板对话里完成，3 轮对话、9 项任务全部完成：3 个洞穴、2 种沉睡者、晶簇检查点、出口和“静默之翼”结算、9 种音效、5 套美术；单元测试 32/32，机器人通关第 1 洞，QA 8/8（3 道免检）
+
+- [x] W4 工匠可换引擎：Claude Code / OpenCode（2026-12-08）：用户拍板用 OpenCode 当开源外壳。
+  - 版本：OpenCode 1.19.6（npm `opencode-ai@1.19.6`，约 176MB，装在 ~/.nvm/versions/node/v24.15.0/bin/opencode）。没选 2.0：官方文档仍把 2.0 标为 beta（后台服务 + 新的 HTTP/插件 API 还在变，数据可能被清）；1.x 的 `opencode run --format json` 稳定，和现在调 claude 一样是一次一个子进程，好接、好中止。
+  - 配置：工作区新增 opencode.json。gameforge MCP（local，forge.sh mcp）；权限对应原 allowedTools：读写编辑、gameforge 工具放行，skill 只放行 gameforge-*，bash 只允许 forge.sh，其余 bash、联网、工作区外目录一律拒绝。OpenCode 直接认出 .claude/skills 下 9 个 skill。
+  - 面板后端：server.py 加 run_agent() 按设置分派，Claude Code 路径原样不动（只多记一笔用量）；新增 studio/agent_backends.py（设置、模型目录、用量、OpenCode 运行）。OpenCode 事件映射成同样的 agent_* 事件；会话按项目、按后端分开续接（studio_state.json 的 oc_sessions）；追加系统提示用 OPENCODE_CONFIG_CONTENT 的 instructions 注入；新增中止（POST /api/agent/stop，对话框红色 ■）。模型不识图时自动提醒工匠改读文字自检结果。
+  - 设置面板（顶栏引擎胶囊和 ⚙）：选后端；选提供方（OpenCode Zen 免费模型 / Anthropic / OpenAI / OpenRouter / DeepSeek / Ollama 本地）；模型卡片标出免费、识图、上下文、价格（读 OpenCode 自己的 models.dev 缓存）；填 Key（存 ~/.config/gameforge/studio.json，权限 600，接口只回显末 4 位，只作为环境变量交给 opencode 进程）；测试连接；可给“开炉定制”单独选模型。用量页：累计、按模型、按项目的 token 与花费（studio/usage.jsonl）；每次对话结束显示本次 token 和花费。
+  - Ollama：本机没装，没有下载任何模型。验证用 OpenCode Zen 免 Key 的 opencode/deepseek-v4.1-flash-free。
+  - 验收：a) Claude 后端对《回声》加一条看板任务，行为与原来一致（3 步，design_lint 8/8）。b) OpenCode 后端在面板里对《回声》：读 skill、改看板文件、调 gameforge 的 design_lint、project_build(design)、qa_report，事件实时显示；QA 8/8（Godot 单元测试 32/32、机器人通关）；“把你刚才加的那条改成 doing”续接会话成功；中止键 2 秒内停下且没有残留进程；用量正确记录（免费模型记 0）。新增 gameforge/tests/test_agent_backends.py 3/3（用假 opencode 脚本，不联网）。验收时加的两条测试任务已从《回声》看板撤回，验收后设置切回 Claude Code。截图 projects/echo/review/w4_opencode/。
+  - 已知问题：Claude Code 续接长会话时单次折算花费很高（这次《回声》一轮约 49 万输入 token，折算 $8.6；订阅账号不另扣费）。OpenCode 1.x 只在工具调用完成后才发事件，长工具（如 qa_report）进行中对话里只有“正在输入”的点。免费模型的工具调用稳定性不如 Claude，复杂任务建议填 Key 用强模型。
+
+## 对标差距（留给用户后续调）
+- 角色表现力仍低于《挺进地牢 Enter the Gungeon》：动作已加蓄力和前冲，但面部细节少、没有刀光拖影帧；Boss 已放大，侧面看仍偏薄
+- 地面已减噪、HUD 已加底板；地面仍缺大块变化（裂缝、地毯、积水），不如《Moonlighter》有层次
+- 音乐远低于《Celeste》《铲子骑士》，只到 game jam 水平
+- 手感已有顿帧、震动、闪白、慢动作、挤压拉伸和方向火花；还缺手柄震动
+- 数值模型是抽象模拟，只覆盖 4 种敌人与 5 个房间；机器人是“普通玩家”强度，不能代替真人手感测试
+- 《萤火小径》离《Celeste》还差：没有冲刺、蹬墙、攀爬，关卡只有 15–26 秒标准用时、偏短；侧视角色是体素块面，表情和动作幅度不如手绘；蝙蝠用正面图；守灯人造型偏方
+- 3D 卡通角色是基本体拼的 Q 版：没有蒙皮骨骼，关节处是球体衔接；面部是贴上去的椭球，表情不能变；离《风之杖》《胡闹厨房》的造型精度还差一截
+
+- 面板网页回放只支持横版；俯视角项目在“试玩”页只显示引擎截图
+- 离线构思只改外观、音乐和关卡名；故事和对白要靠工匠（需本机 Claude Code 已登录）改
+- 横版场景 6 套都共用松树剪影和同一种地形纹理，雪地、沙漠的远景还不够有辨识度（没有雪粒、沙丘、雨丝等天气层）
+
+## 下一步
+0. 面板：卡牌、塔防题材包；自由创作项目的网页试玩（目前看截图）；《回声》第 2、3 洞的机器人
+1. 与用户讨论云服务商（写实/二次元/AI 3D/音乐）；Godot 导出模板约 1GB，未下载，打包发布留接口
+2. 横版：冲刺/蹬墙跳、更长的关卡与第二套场景主题（ruins 已有配色）
+3. 系统模块候选：手柄支持与按键重绑、对白多语言、更多房间与第二区域、成就与统计页

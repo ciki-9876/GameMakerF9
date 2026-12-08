@@ -1,0 +1,17 @@
+{
+  "id": "custom",
+  "title": "自由创作",
+  "title_en": "Free creation",
+  "summary": "No gameplay template: the shared core (autoloads for data, events, audio, save, settings, localisation, game feel), the UI kit, title and settings menus, the dialogue runner and the test runner, plus a small starter scene to grow from. Rules, data, art and code are made with the agent from the user's own design.",
+  "benchmark": "Whatever the design names in VISION",
+  "exclude": [
+    "world/room.gd", "entities/player.gd", "entities/enemy.gd", "entities/chest.gd", "entities/shop_item.gd",
+    "entities/pickup.gd", "entities/npc.gd", "ui/meta_screen.gd", "ui/hud.gd", "scenes/main.gd", "scenes/main.tscn",
+    "scenes/title_backdrop.gd", "tests/bot_clear_rooms.gd", "tests/test_items.gd", "tests/test_meta.gd",
+    "tests/test_data.gd", "tests/test_feel.gd", "tests/test_ui.gd", "data/rooms.json", "data/enemies.json",
+    "data/player.json", "data/dialogue/keeper_intro.json"
+  ],
+  "level_tool": null,
+  "balance_tool": null,
+  "bots": []
+}

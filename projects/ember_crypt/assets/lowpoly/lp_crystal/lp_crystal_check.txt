@@ -1,0 +1,7 @@
+== lowpoly:lp_crystal: 6/6 通过
+  [PASS] lp_crystal: 面数在预算内（≤3000）：30 面
+  [PASS] lp_crystal: 没有退化三角形：0 个
+  [PASS] lp_crystal: 法线朝外（体积为正）：0.026 m³
+  [PASS] lp_crystal: 底部贴地（y 最小≈0）：-0.035
+  [PASS] lp_crystal: 颜色数克制（≤ 12）：3 色
+  [PASS] lp_crystal: 各视角都有画面（覆盖 8%–85%）：23%, 28%, 22%, 27%

@@ -1,0 +1,10 @@
+{
+ "name": "lp_house",
+ "tris": 56,
+ "height_m": 1.4,
+ "files": [
+  "lp_house.gltf",
+  "lp_house_views.png",
+  "lp_house_pixel.png"
+ ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "ember",
+  "label": "余烬地窟：暖色地牢像素风",
+  "summary": "俯视 3/4 斜投影，16px 瓦片，1 体素 = 1 像素。Endesga-32 调色板，所有颜色走色阶（ramp），光从左上方来；角色与道具外描边用最深色 #181425，场景不描边。对标 Enter the Gungeon（角色、UI）、Dead Cells（3D 转像素的明暗分层）、Crossy Road（体素造型）。",
+  "palette": ["be4a2f","d77643","ead4aa","e4a672","b86f50","733e39","3e2731","a22633","e43b44","f77622","feae34","fee761","63c74d","3e8948","265c42","193c3e","124e89","0099db","2ce8f5","ffffff","c0cbdc","8b9bb4","5a6988","3a4466","262b44","181425","ff0044","68386c","b55088","f6757a","e8b796","c28569"],
+  "ramps": {
+    "brown":  ["3e2731","733e39","b86f50","e4a672","ead4aa"],
+    "rust":   ["3e2731","733e39","be4a2f","d77643","e4a672"],
+    "red":    ["3e2731","a22633","e43b44","f6757a","e8b796"],
+    "fire":   ["a22633","e43b44","f77622","feae34","fee761","ffffff"],
+    "gold":   ["733e39","b86f50","f77622","feae34","fee761"],
+    "green":  ["193c3e","265c42","3e8948","63c74d","fee761"],
+    "teal":   ["181425","193c3e","124e89","0099db","2ce8f5"],
+    "blue":   ["181425","262b44","124e89","0099db","2ce8f5","ffffff"],
+    "grey":   ["181425","262b44","3a4466","5a6988","8b9bb4","c0cbdc","ffffff"],
+    "purple": ["181425","3e2731","68386c","b55088","f6757a"],
+    "skin":   ["3e2731","733e39","c28569","e8b796","ead4aa"],
+    "magic":  ["68386c","b55088","f6757a","e8b796","ffffff"],
+    "ice":    ["262b44","124e89","0099db","2ce8f5","ffffff"]
+  },
+  "outline": "181425",
+  "shadow": "181425",
+  "tile": 16,
+  "projection": {"kind": "oblique", "ky": 1.0, "kz": 1.0},
+  "light": {"top": 1, "front": 0, "lit_side": 0, "dark_side": -1, "bottom": -2},
+  "ui": {"panel": "grey", "accent": "gold", "danger": "red", "mana": "blue", "font_color": "ead4aa"},
+  "sizes": {"hero": [16, 24], "enemy_small": [16, 16], "enemy_big": [32, 32], "prop": [16, 32], "icon": [16, 16]}
+}

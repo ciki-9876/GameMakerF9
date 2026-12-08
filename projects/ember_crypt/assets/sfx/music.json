@@ -1,0 +1,22 @@
+{
+ "songs": [
+  {
+   "name": "music_boss",
+   "file": "/Users/macbook/Applications/游戏工坊/projects/ember_crypt/assets/sfx/music_boss.wav",
+   "seconds": 40.0,
+   "bars": 24
+  },
+  {
+   "name": "music_crypt",
+   "file": "/Users/macbook/Applications/游戏工坊/projects/ember_crypt/assets/sfx/music_crypt.wav",
+   "seconds": 55.4,
+   "bars": 24
+  },
+  {
+   "name": "music_title",
+   "file": "/Users/macbook/Applications/游戏工坊/projects/ember_crypt/assets/sfx/music_title.wav",
+   "seconds": 72.0,
+   "bars": 24
+  }
+ ]
+}

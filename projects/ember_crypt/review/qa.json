@@ -1,0 +1,86 @@
+{
+ "passed": true,
+ "gates": [
+  {
+   "gate": "资产",
+   "ok": true,
+   "detail": "51 份资产检查，0 项失败",
+   "seconds": 0.0
+  },
+  {
+   "gate": "数据引用",
+   "ok": true,
+   "detail": "4 种敌人、6 个房间、1 段对白、30 个界面字符串键，引用全部有效",
+   "seconds": 0.0
+  },
+  {
+   "gate": "设计文档",
+   "ok": true,
+   "detail": "8 项规则全部通过",
+   "seconds": 0.0
+  },
+  {
+   "gate": "剧情对白",
+   "ok": true,
+   "detail": "1 段对白，旗标 met_keeper, quest_ember, refused_once",
+   "seconds": 0.0
+  },
+  {
+   "gate": "关卡",
+   "ok": true,
+   "detail": "6 个房间，预算 [1, 4, 4, 5, 0, 8]",
+   "seconds": 0.0
+  },
+  {
+   "gate": "数值",
+   "ok": true,
+   "detail": "目标全部命中（胜率 新手 6%，普通 78%，熟练 100%）",
+   "seconds": 0.6
+  },
+  {
+   "gate": "引擎运行",
+   "ok": true,
+   "detail": "0 个错误",
+   "seconds": 2.4
+  },
+  {
+   "gate": "测试与试玩",
+   "ok": true,
+   "detail": "单元测试 21/21；机器人 通关，清 6 间，剩 5 血，56.0 秒，买了 iron_buckler、potion",
+   "seconds": 18.5,
+   "bots": [
+    {
+     "bought": [
+      "iron_buckler",
+      "potion"
+     ],
+     "coins": 21,
+     "deaths": 0,
+     "died": false,
+     "events": [],
+     "file": "bot_clear_rooms.gd",
+     "game_time": 56.0,
+     "hp_left": 5,
+     "hurt_by": {
+      "slime@r0": 1,
+      "slime@r1": 1,
+      "slime@r2": 2,
+      "slime@r3": 1,
+      "slime@r5": 1
+     },
+     "ok": true,
+     "rooms_cleared": 6,
+     "stats": {
+      "damage_taken": 6,
+      "kills": 13,
+      "rooms": 6,
+      "time": 54.6607677888298
+     },
+     "stuck": false,
+     "timeouts": 0,
+     "won": true
+    }
+   ]
+  }
+ ]
+}

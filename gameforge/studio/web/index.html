@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏工坊 · Studio</title>
+<link rel="preload" href="/font/fusion-pixel-10px-proportional-zh_hans.otf.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="embers"></canvas>
+<header class="bar">
+  <div class="logo" id="logo"><canvas id="logoFlame" class="px" width="15" height="15"></canvas>游戏工坊<small>GAME FORGE</small></div>
+  <div class="grow"></div>
+  <div class="busy" id="busy"><span class="flame"></span><span id="busyText">炉火正旺</span></div>
+  <div class="lvl" id="lvl" title="工坊等级与徽章">
+    <div class="num" id="lvlNum">1</div>
+    <div class="xp"><i><b id="xpBar"></b></i><span id="xpText">0 / 200</span></div>
+  </div>
+  <button class="engine" id="engineBtn" title="工匠用哪个模型：点开设置"><i class="dot"></i><span id="engineText">Claude Code</span></button>
+  <button class="iconbtn" id="gearBtn" title="模型与用量设置">⚙</button>
+  <button class="iconbtn" id="soundBtn" title="声音">♪</button>
+</header>
+<main id="app"></main>
+<div class="toasts" id="toasts"></div>
+<canvas id="fx"></canvas>
+<script src="/web/app.js"></script>
+</body>
+</html>

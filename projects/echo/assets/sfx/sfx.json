@@ -1,0 +1,15 @@
+{
+ "sounds": [
+  "ping_short",
+  "ping_long",
+  "bump",
+  "wake_moth",
+  "wake_newt",
+  "caught",
+  "crystal",
+  "exit_wind",
+  "victory",
+  "ui_click",
+  "ui_confirm"
+ ]
+}

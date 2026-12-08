@@ -1,0 +1,11 @@
+{
+  "name": "ember_crypt",
+  "title": "余烬地窟",
+  "title_en": "Ember Crypt",
+  "genre": "topdown",
+  "style": "ember",
+  "ui_kit": "ember_ui",
+  "env_kit": "crypt_kit",
+  "music": {"title": "music_title", "level": "music_crypt", "boss": "music_boss"},
+  "brief": "俯视角像素动作肉鸽：守墓人请你把余烬带下地窟，清空房间、开宝箱、在祭坛强化，击败深处的首领。"
+}

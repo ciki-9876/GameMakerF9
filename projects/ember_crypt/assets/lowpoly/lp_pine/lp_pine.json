@@ -1,0 +1,10 @@
+{
+ "name": "lp_pine",
+ "tris": 66,
+ "height_m": 1.6613063010765317,
+ "files": [
+  "lp_pine.gltf",
+  "lp_pine_views.png",
+  "lp_pine_pixel.png"
+ ]
+}

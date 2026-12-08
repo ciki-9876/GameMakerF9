@@ -1,0 +1,21 @@
+{
+ "sounds": [
+  "hit",
+  "slash",
+  "roll",
+  "pickup",
+  "coin",
+  "chest",
+  "death",
+  "enemy_swing",
+  "enemy_die",
+  "explosion",
+  "laser",
+  "jump",
+  "powerup",
+  "ui_click",
+  "ui_confirm",
+  "hurt",
+  "music_crypt"
+ ]
+}

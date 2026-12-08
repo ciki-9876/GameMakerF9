@@ -1,0 +1,13 @@
+{
+ "name": "game_726406",
+ "title": "地牢肉鸽",
+ "title_en": "地牢肉鸽",
+ "genre": "custom",
+ "style": "ember",
+ "brief": "参考《吸血鬼爬行者》，做一款第一人称视角的设计肉鸽割草游戏",
+ "ui_kit": "forge_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title"
+ }
+}

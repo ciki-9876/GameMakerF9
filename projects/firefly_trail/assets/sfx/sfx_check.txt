@@ -1,0 +1,45 @@
+== sfx:firefly_trail: 44/44 通过
+  [PASS] jump: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] jump: 无直流偏移：-0.0039
+  [PASS] jump: 时长合理：0.16s
+  [PASS] jump: 首尾无爆音
+  [PASS] land: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] land: 无直流偏移：-0.0034
+  [PASS] land: 时长合理：0.09s
+  [PASS] land: 首尾无爆音
+  [PASS] stomp: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] stomp: 无直流偏移：-0.0082
+  [PASS] stomp: 时长合理：0.16s
+  [PASS] stomp: 首尾无爆音
+  [PASS] coin: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] coin: 无直流偏移：-0.0008
+  [PASS] coin: 时长合理：0.24s
+  [PASS] coin: 首尾无爆音
+  [PASS] hurt: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] hurt: 无直流偏移：-0.0035
+  [PASS] hurt: 时长合理：0.19s
+  [PASS] hurt: 首尾无爆音
+  [PASS] death: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] death: 无直流偏移：-0.0009
+  [PASS] death: 时长合理：0.70s
+  [PASS] death: 首尾无爆音
+  [PASS] checkpoint: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] checkpoint: 无直流偏移：0.0000
+  [PASS] checkpoint: 时长合理：0.51s
+  [PASS] checkpoint: 首尾无爆音
+  [PASS] fanfare: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] fanfare: 无直流偏移：-0.0005
+  [PASS] fanfare: 时长合理：1.05s
+  [PASS] fanfare: 首尾无爆音
+  [PASS] hit: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] hit: 无直流偏移：-0.0018
+  [PASS] hit: 时长合理：0.15s
+  [PASS] hit: 首尾无爆音
+  [PASS] ui_click: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_click: 无直流偏移：-0.0035
+  [PASS] ui_click: 时长合理：0.04s
+  [PASS] ui_click: 首尾无爆音
+  [PASS] ui_confirm: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_confirm: 无直流偏移：-0.0026
+  [PASS] ui_confirm: 时长合理：0.12s
+  [PASS] ui_confirm: 首尾无爆音

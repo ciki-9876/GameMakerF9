@@ -1,0 +1,9 @@
+== toon:toon_mage: 8/8 通过
+  [PASS] toon_mage: 面数在预算内（≤8000）：6616 面
+  [PASS] toon_mage: 底部贴地（y 最小≈0）：-0.005
+  [PASS] toon_mage: 画面饱满（覆盖 10%–80%）：31%
+  [PASS] toon_mage: 有描边（墨线占剪影 4%–30%）：15%
+  [PASS] toon_mage: 明暗分层清楚（亮暗差 ≥ 60）：224
+  [PASS] toon_mage: 动画 idle 有明显动作：0.030 m
+  [PASS] toon_mage: 动画 walk 有明显动作：0.397 m
+  [PASS] toon_mage: 动画 attack 有明显动作：0.454 m

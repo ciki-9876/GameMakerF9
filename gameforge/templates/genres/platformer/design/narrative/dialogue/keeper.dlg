@@ -1,0 +1,26 @@
+# 守灯人：第一关开场对白。旗标 met_keeper / asked_woods。每句下面的 @en 是英文版。
+=== keeper_intro
+<<if met_keeper>>
+    守灯人：灯还在等你。往右走，一路点过去。
+    @en Lampkeeper: The lanterns are still waiting. Head right and light them as you go.
+    <<end>>
+<<endif>>
+<<set met_keeper=true>>
+守灯人：天要黑了，林子里的灯一盏都没亮。
+@en Lampkeeper: Night is coming, and not one lantern in the woods is lit.
+守灯人：我这双腿走不动那条小径了。你替我去，好吗？
+@en Lampkeeper: These legs can't climb the trail anymore. Will you go for me?
+-> 交给我。
+@en Leave it to me.
+    守灯人：碰一下灯笼它就会亮。摔下去也别怕，你会在最近那盏灯下醒来。
+    @en Lampkeeper: Touch a lantern and it lights. If you fall, don't be afraid. You'll wake under the nearest light.
+    守灯人：跟着萤火走，它们总飞在该跳的地方。
+    @en Lampkeeper: Follow the fireflies. They always hover where you should jump.
+    <<end>>
+-> 林子里有什么？ [set asked_woods=true]
+@en What's in the woods?
+    守灯人：史莱姆，还有天黑才出来的蝙蝠。从上面踩它们，别迎面撞上去。
+    @en Lampkeeper: Slimes, and bats that come out after dark. Stomp them from above. Don't run into them.
+    守灯人：去吧。小径尽头的神龛会为你亮起来。
+    @en Lampkeeper: Go on. The shrine at the end of the trail will light up for you.
+    <<end>>

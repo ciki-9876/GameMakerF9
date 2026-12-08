@@ -1,0 +1,61 @@
+{
+ "name": "slime",
+ "cell": [
+  13,
+  22
+ ],
+ "origin": [
+  6.5,
+  13.35
+ ],
+ "dirs": [
+  "e",
+  "w"
+ ],
+ "anims": [
+  {
+   "name": "idle_e",
+   "row": 0,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_w",
+   "row": 1,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "walk_e",
+   "row": 2,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_w",
+   "row": 3,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "death_e",
+   "row": 4,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_w",
+   "row": 5,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

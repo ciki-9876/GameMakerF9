@@ -1,0 +1,7 @@
+{
+ "name": "bat",
+ "rig": "bat",
+ "colors": {"body": "teal:3", "wing": "teal:2", "eye": "gold:4", "fang": "grey:6"},
+ "anims": ["idle"],
+ "render": {"dirs": 1, "projection": {"kind": "oblique", "ky": 0.3, "kz": 1.0}}
+}

@@ -1,0 +1,38 @@
+# 守墓人：入口对白。旗标 met_keeper / quest_ember / refused_once。每句下面的 @en 是英文版。
+=== keeper_intro
+<<if quest_ember>>
+    守墓人：还在这儿？传送门等的是你，不是我。
+    @en Keeper: Still here? The portal is waiting for you, not me.
+    <<end>>
+<<endif>>
+<<if refused_once>>
+    守墓人：又回来了。冷就是这样，会把人推回来。
+    @en Keeper: Back again. The cold does that. It pushes people back.
+    <<jump ask>>
+<<endif>>
+<<set met_keeper=true>>
+守墓人：地窟又醒了。它总会醒。
+@en Keeper: The crypt is awake again. It always wakes.
+守墓人：我也曾带着余烬下去，停在了第三道门前。
+@en Keeper: I carried the ember down once. I stopped at the third door.
+== ask
+守墓人：你愿意把它带下去吗？
+@en Keeper: Will you carry it down?
+-> 我去。 [set quest_ember=true]
+@en I'll go.
+    守墓人：清空房间，亡者安息，路就会开。
+    @en Keeper: Clear the rooms. When the dead rest, the way opens.
+    守墓人：还有，它们举剑的时候，翻滚。
+    @en Keeper: And when they raise their swords, roll.
+    <<end>>
+-> 你为什么停下？
+@en Why did you stop?
+    守墓人：先是害怕，后来是习惯。等你准备好了再问我。
+    @en Keeper: Fear, at first. Then habit. Ask me when you are ready.
+    <<set refused_once=true>>
+    <<end>>
+-> 还没准备好。 [set refused_once=true]
+@en Not yet.
+    守墓人：那我就等着。等，我最拿手。
+    @en Keeper: Then I will wait. Waiting is what I do best.
+    <<end>>

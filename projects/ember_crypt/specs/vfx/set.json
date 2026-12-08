@@ -1,0 +1,12 @@
+[{"name":"fx_slash","effect":"slash","size":32,"frames":5},
+ {"name":"fx_hit","effect":"hit","size":20,"frames":5},
+ {"name":"fx_explosion","effect":"explosion","size":40,"frames":8},
+ {"name":"fx_smoke","effect":"smoke","size":24,"frames":6},
+ {"name":"fx_dust","effect":"dust","size":16,"frames":5},
+ {"name":"fx_sparkle","effect":"sparkle","size":12,"frames":5},
+ {"name":"fx_flame","effect":"flame","size":16,"frames":6},
+ {"name":"fx_orb","effect":"orb","size":16,"frames":6},
+ {"name":"fx_portal","effect":"ring","size":32,"frames":8},
+ {"name":"fx_heal","effect":"heal","size":20,"frames":6},
+ {"name":"fx_muzzle","effect":"muzzle","size":16,"frames":3},
+ {"name":"fx_lightning","effect":"lightning","size":24,"frames":4}]

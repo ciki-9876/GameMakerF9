@@ -1,0 +1,7 @@
+== lowpoly:lp_mushroom: 6/6 通过
+  [PASS] lp_mushroom: 面数在预算内（≤3000）：104 面
+  [PASS] lp_mushroom: 没有退化三角形：0 个
+  [PASS] lp_mushroom: 法线朝外（体积为正）：0.050 m³
+  [PASS] lp_mushroom: 底部贴地（y 最小≈0）：0.000
+  [PASS] lp_mushroom: 颜色数克制（≤ 12）：2 色
+  [PASS] lp_mushroom: 各视角都有画面（覆盖 8%–85%）：57%, 57%, 57%, 57%

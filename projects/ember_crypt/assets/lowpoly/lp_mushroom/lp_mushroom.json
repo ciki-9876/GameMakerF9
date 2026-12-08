@@ -1,0 +1,10 @@
+{
+ "name": "lp_mushroom",
+ "tris": 104,
+ "height_m": 0.508,
+ "files": [
+  "lp_mushroom.gltf",
+  "lp_mushroom_views.png",
+  "lp_mushroom_pixel.png"
+ ]
+}

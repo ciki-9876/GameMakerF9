@@ -1,0 +1,5 @@
+{"name": "music_title", "bpm": 80, "key": "D", "mode": "minor", "seed": 5, "feel": "calm",
+ "sections": {
+   "A": {"chords": ["i", "iv", "VII", "III", "VI", "iv", "V", "V"], "bass": "half", "drums": "none", "arp": true},
+   "B": {"chords": ["VI", "VII", "i", "i", "iv", "VI", "V", "V"], "bass": "hold", "drums": "soft", "arp": true}},
+ "form": ["A", "B", "A'"]}

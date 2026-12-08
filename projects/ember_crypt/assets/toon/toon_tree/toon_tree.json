@@ -1,0 +1,9 @@
+{
+ "name": "toon_tree",
+ "tris": 1960,
+ "height_m": 1.09,
+ "animations": [
+  "idle"
+ ],
+ "nodes": 2
+}

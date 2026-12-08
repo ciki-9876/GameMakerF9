@@ -1,0 +1,51 @@
+{
+ "check": {
+  "title": "build:echo_test",
+  "passed": false,
+  "items": [
+   {
+    "check": "资产全部自检通过",
+    "ok": true,
+    "detail": "3 组"
+   },
+   {
+    "check": "设计文稿规范",
+    "ok": true,
+    "detail": "== design:echo_test: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 2, 'draft': 5}"
+   },
+   {
+    "check": "Godot 导入无错误",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "check": "QA 全部通过",
+    "ok": false,
+    "detail": "== qa:echo_test: 7/8 通过\n  [PASS] 资产：3 份资产检查，0 项失败\n  [PASS] 数据引用：3 张数据表、0 种敌人、0 段对白、18 个界面字符串键，引用全部有效\n  [PASS] 设计文档：8 项规则全部通过\n  [FAIL] 剧情对白：至少有一段对白：0 段\n  [PASS] 关卡：不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）\n  [PASS] 数值：不适用：还没有可模拟的数值表\n  [PASS] 引擎运行：0 个错误\n  [PASS] 测试与试玩：单元测试 5/5；"
+   }
+  ]
+ },
+ "assets": {
+  "groups": 3,
+  "failed": [],
+  "board": "/Users/macbook/Applications/游戏工坊/projects/echo_test/review/assets_board.png"
+ },
+ "story": false,
+ "export": {
+  "strings": 21,
+  "tasks": 5
+ },
+ "godot_new": {
+  "project": "/Users/macbook/Applications/游戏工坊/projects/echo_test/godot",
+  "genre": "custom",
+  "copied": 31,
+  "excluded": 22,
+  "stale_files_from_other_genre": [
+   "scenes/title_backdrop.gd",
+   "scenes/main.tscn",
+   "scenes/main.gd"
+  ]
+ },
+ "qa": "/Users/macbook/Applications/游戏工坊/projects/echo_test/review/QA_REPORT.md",
+ "seconds": 6.6
+}

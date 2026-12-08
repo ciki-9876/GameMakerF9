@@ -1,0 +1,11 @@
+{
+ "name": "toon_brawler",
+ "tris": 5320,
+ "height_m": 1.0159461680554975,
+ "animations": [
+  "idle",
+  "walk",
+  "attack"
+ ],
+ "nodes": 8
+}

@@ -1,0 +1,25 @@
+{
+ "name": "crystal",
+ "cell": [
+  15,
+  18
+ ],
+ "origin": [
+  7.5,
+  15.05
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

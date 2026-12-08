@@ -1,0 +1,11 @@
+{
+  "id": "topdown",
+  "title": "俯视角动作肉鸽",
+  "title_en": "Top-down action roguelite",
+  "summary": "The base template as it is: rooms that lock until cleared, melee with wind-up/strike/recover enemies, dodge roll, chests, shop, keys, meta upgrades at the altar. Rooms are generated and checked by forge/level.py; numbers by forge/balance.py.",
+  "benchmark": "Hades / Enter the Gungeon (room flow, readable wind-ups), Moonlighter (pixel look)",
+  "exclude": [],
+  "level_tool": "level_generate",
+  "balance_tool": "balance_sim",
+  "bots": ["bot_clear_rooms.gd"]
+}

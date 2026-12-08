@@ -1,0 +1,71 @@
+{
+  "name": "firefly_trail",
+  "title": "萤火小径",
+  "title_en": "Firefly Trail",
+  "genre": "platformer",
+  "style": "ember",
+  "brief": "黄昏的林间小径上，替走不动的守灯人一路点亮灯笼：跑、跳、踩，收集萤火，赶在天黑前点亮尽头的神龛。",
+  "ui_kit": "grove_ui",
+  "ui_material": "wood",
+  "side_kit": "meadow_kit",
+  "side_theme": "meadow",
+  "music": {
+    "title": "music_title",
+    "level": "music_trail"
+  },
+  "levels": [
+    {
+      "name": "woods_edge",
+      "title": "林口",
+      "title_en": "Woods' Edge",
+      "seed": 1,
+      "pacing": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "intro": "keeper_intro",
+      "npc": {
+        "sprite": "keeper",
+        "dialogue": "keeper_intro"
+      }
+    },
+    {
+      "name": "dusk_boardwalk",
+      "title": "暮色栈道",
+      "title_en": "Dusk Boardwalk",
+      "seed": 2,
+      "pacing": [
+        1,
+        2,
+        3,
+        3,
+        4,
+        4,
+        5,
+        5
+      ]
+    },
+    {
+      "name": "shrine_hill",
+      "title": "神龛坡",
+      "title_en": "Shrine Hill",
+      "seed": 3,
+      "pacing": [
+        3,
+        4,
+        5,
+        5,
+        6,
+        6,
+        7,
+        7
+      ]
+    }
+  ]
+}

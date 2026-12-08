@@ -1,0 +1,25 @@
+{
+ "name": "crate",
+ "cell": [
+  14,
+  26
+ ],
+ "origin": [
+  7.0,
+  19.0
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

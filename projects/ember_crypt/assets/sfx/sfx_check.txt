@@ -1,0 +1,70 @@
+== sfx:ember_crypt: 69/69 通过
+  [PASS] hit: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] hit: 无直流偏移：-0.0018
+  [PASS] hit: 时长合理：0.15s
+  [PASS] hit: 首尾无爆音
+  [PASS] slash: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] slash: 无直流偏移：-0.0003
+  [PASS] slash: 时长合理：0.15s
+  [PASS] slash: 首尾无爆音
+  [PASS] roll: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] roll: 无直流偏移：0.0001
+  [PASS] roll: 时长合理：0.21s
+  [PASS] roll: 首尾无爆音
+  [PASS] pickup: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] pickup: 无直流偏移：-0.0011
+  [PASS] pickup: 时长合理：0.17s
+  [PASS] pickup: 首尾无爆音
+  [PASS] coin: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] coin: 无直流偏移：-0.0008
+  [PASS] coin: 时长合理：0.24s
+  [PASS] coin: 首尾无爆音
+  [PASS] chest: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] chest: 无直流偏移：-0.0001
+  [PASS] chest: 时长合理：0.55s
+  [PASS] chest: 首尾无爆音
+  [PASS] death: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] death: 无直流偏移：-0.0009
+  [PASS] death: 时长合理：0.70s
+  [PASS] death: 首尾无爆音
+  [PASS] enemy_swing: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] enemy_swing: 无直流偏移：-0.0004
+  [PASS] enemy_swing: 时长合理：0.16s
+  [PASS] enemy_swing: 首尾无爆音
+  [PASS] enemy_die: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] enemy_die: 无直流偏移：0.0024
+  [PASS] enemy_die: 时长合理：0.30s
+  [PASS] enemy_die: 首尾无爆音
+  [PASS] explosion: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] explosion: 无直流偏移：-0.0007
+  [PASS] explosion: 时长合理：0.70s
+  [PASS] explosion: 首尾无爆音
+  [PASS] laser: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] laser: 无直流偏移：0.0006
+  [PASS] laser: 时长合理：0.15s
+  [PASS] laser: 首尾无爆音
+  [PASS] jump: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] jump: 无直流偏移：-0.0039
+  [PASS] jump: 时长合理：0.16s
+  [PASS] jump: 首尾无爆音
+  [PASS] powerup: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] powerup: 无直流偏移：-0.0011
+  [PASS] powerup: 时长合理：0.50s
+  [PASS] powerup: 首尾无爆音
+  [PASS] ui_click: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_click: 无直流偏移：-0.0035
+  [PASS] ui_click: 时长合理：0.04s
+  [PASS] ui_click: 首尾无爆音
+  [PASS] ui_confirm: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_confirm: 无直流偏移：-0.0026
+  [PASS] ui_confirm: 时长合理：0.12s
+  [PASS] ui_confirm: 首尾无爆音
+  [PASS] hurt: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] hurt: 无直流偏移：-0.0035
+  [PASS] hurt: 时长合理：0.19s
+  [PASS] hurt: 首尾无爆音
+  [PASS] music: 不削波（峰值 ≤ -0.5 dBFS）：-1.4 dBFS
+  [PASS] music: 无直流偏移：-0.0000
+  [PASS] music: 时长合理：20.00s
+  [PASS] music: 首尾无爆音
+  [PASS] music: 循环点无爆音（首尾样本接近）

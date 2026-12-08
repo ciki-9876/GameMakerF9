@@ -1,0 +1,118 @@
+[gd_resource type="Theme" load_steps=21 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/grove_ui/panel.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/button_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/button_hover.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/button_pressed.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/button_disabled.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/bar_frame.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/bar_hp.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/slot.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/grove_ui/dialog.png" id="9"]
+[ext_resource type="FontFile" path="res://assets/grove_ui/font.fnt" id="10"]
+[ext_resource type="FontFile" path="res://assets/grove_ui/font_cjk.woff2" id="11"]
+
+[sub_resource type="StyleBoxTexture" id="panel"]
+texture = ExtResource("1")
+texture_margin_left = 6
+texture_margin_top = 6
+texture_margin_right = 6
+texture_margin_bottom = 6
+content_margin_left = 8
+content_margin_top = 8
+content_margin_right = 8
+content_margin_bottom = 8
+
+[sub_resource type="StyleBoxTexture" id="btn_normal"]
+texture = ExtResource("2")
+texture_margin_left = 4
+texture_margin_top = 4
+texture_margin_right = 4
+texture_margin_bottom = 4
+content_margin_left = 4
+content_margin_top = 4
+content_margin_right = 4
+content_margin_bottom = 4
+
+[sub_resource type="StyleBoxTexture" id="btn_hover"]
+texture = ExtResource("3")
+texture_margin_left = 4
+texture_margin_top = 4
+texture_margin_right = 4
+texture_margin_bottom = 4
+content_margin_left = 4
+content_margin_top = 4
+content_margin_right = 4
+content_margin_bottom = 4
+
+[sub_resource type="StyleBoxTexture" id="btn_pressed"]
+texture = ExtResource("4")
+texture_margin_left = 4
+texture_margin_top = 4
+texture_margin_right = 4
+texture_margin_bottom = 4
+content_margin_left = 4
+content_margin_top = 4
+content_margin_right = 4
+content_margin_bottom = 4
+
+[sub_resource type="StyleBoxTexture" id="btn_disabled"]
+texture = ExtResource("5")
+texture_margin_left = 4
+texture_margin_top = 4
+texture_margin_right = 4
+texture_margin_bottom = 4
+content_margin_left = 4
+content_margin_top = 4
+content_margin_right = 4
+content_margin_bottom = 4
+
+[sub_resource type="StyleBoxTexture" id="bar_bg"]
+texture = ExtResource("6")
+texture_margin_left = 2
+texture_margin_top = 2
+texture_margin_right = 2
+texture_margin_bottom = 2
+content_margin_left = 0
+content_margin_top = 0
+content_margin_right = 0
+content_margin_bottom = 0
+
+[sub_resource type="StyleBoxTexture" id="bar_fill"]
+texture = ExtResource("7")
+texture_margin_left = 1
+texture_margin_top = 1
+texture_margin_right = 1
+texture_margin_bottom = 1
+content_margin_left = 0
+content_margin_top = 0
+content_margin_right = 0
+content_margin_bottom = 0
+
+[sub_resource type="StyleBoxTexture" id="dialog"]
+texture = ExtResource("9")
+texture_margin_left = 8
+texture_margin_top = 8
+texture_margin_right = 8
+texture_margin_bottom = 8
+content_margin_left = 10
+content_margin_top = 10
+content_margin_right = 10
+content_margin_bottom = 10
+
+[resource]
+default_font = ExtResource("11")
+default_font_size = 10
+PixelSmall/base_type = &"Label"
+PixelSmall/fonts/font = ExtResource("10")
+PixelSmall/font_sizes/font_size = 8
+Panel/styles/panel = SubResource("panel")
+PanelContainer/styles/panel = SubResource("dialog")
+Button/styles/normal = SubResource("btn_normal")
+Button/styles/hover = SubResource("btn_hover")
+Button/styles/pressed = SubResource("btn_pressed")
+Button/styles/disabled = SubResource("btn_disabled")
+Button/styles/focus = SubResource("btn_hover")
+ProgressBar/styles/background = SubResource("bar_bg")
+ProgressBar/styles/fill = SubResource("bar_fill")
+ProgressBar/constants/show_percentage = 0

@@ -1,0 +1,12 @@
+== side_kit:meadow: 11/11 通过
+  [PASS] 无半透明像素：0 个半透明
+  [PASS] 颜色全在调色板内：用色 15，越界 0
+  [PASS] parallax_sky 像素规范
+  [PASS] parallax_far 像素规范
+  [PASS] parallax_far 左右无缝（接缝落差 1 ≤ 内部最大落差 1）
+  [PASS] parallax_mid 像素规范
+  [PASS] parallax_mid 左右无缝（接缝落差 4 ≤ 内部最大落差 7）
+  [PASS] parallax_near 像素规范
+  [PASS] parallax_near 左右无缝（接缝落差 0 ≤ 内部最大落差 7）
+  [PASS] 装饰物像素规范：8 种
+  [PASS] 16 种拼接瓦片互不相同

@@ -1,0 +1,4 @@
+{"name": "music_trail", "bpm": 116, "key": "D", "mode": "major", "seed": 33, "feel": "explore",
+ "sections": {"A": {"chords": ["I", "V", "vi", "IV", "I", "V", "IV", "V"], "bass": "pulse", "drums": "walk", "arp": false},
+              "B": {"chords": ["vi", "IV", "I", "V", "vi", "IV", "ii", "V"], "bass": "walk", "drums": "drive", "arp": true}},
+ "form": ["A", "B", "A'"]}

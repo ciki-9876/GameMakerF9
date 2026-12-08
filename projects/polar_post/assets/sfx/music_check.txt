@@ -1,0 +1,24 @@
+== music:music_title: 11/11 通过
+  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] music_title: 无直流偏移：0.0001
+  [PASS] music_title: 时长 20–120 秒：72.0s
+  [PASS] music_title: 循环接缝无断层（首尾响度比 0.4–2.5）：1.52
+  [PASS] music_title: 旋律音都在调内或和弦内：0 个越界
+  [PASS] music_title: 旋律音域 ≤ 1.5 个八度：15 个半音
+  [PASS] music_title: 主动机反复出现（占 30%–70% 小节）：33%
+  [PASS] music_title: 不单调（完全相同的小节 ≤ 50%）：33%
+  [PASS] music_title: 段落结构 A-B-A'
+  [PASS] music_title: 以主和弦开始（循环回到家）：I
+  [PASS] music_title: 速度符合情绪（calm 60–100 bpm）：80 bpm
+== music:music_trail: 11/11 通过
+  [PASS] music_trail: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] music_trail: 无直流偏移：0.0002
+  [PASS] music_trail: 时长 20–120 秒：48.0s
+  [PASS] music_trail: 循环接缝无断层（首尾响度比 0.4–2.5）：1.50
+  [PASS] music_trail: 旋律音都在调内或和弦内：0 个越界
+  [PASS] music_trail: 旋律音域 ≤ 1.5 个八度：15 个半音
+  [PASS] music_trail: 主动机反复出现（占 30%–70% 小节）：33%
+  [PASS] music_trail: 不单调（完全相同的小节 ≤ 50%）：33%
+  [PASS] music_trail: 段落结构 A-B-A'
+  [PASS] music_trail: 以主和弦开始（循环回到家）：I
+  [PASS] music_trail: 速度符合情绪（explore 85–125 bpm）：120 bpm

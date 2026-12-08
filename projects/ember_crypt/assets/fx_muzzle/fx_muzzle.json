@@ -1,0 +1,23 @@
+{
+ "name": "fx_muzzle",
+ "cell": [
+  16,
+  16
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 3,
+   "fps": 16,
+   "loop": false
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_muzzle",
+  "effect": "muzzle",
+  "size": 16,
+  "frames": 3
+ }
+}

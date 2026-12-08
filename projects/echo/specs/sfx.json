@@ -1,0 +1,13 @@
+[
+ {"name": "ping_short", "wave": "sine", "freq": 1900, "slide": -1.2, "attack": 0, "sustain": 0.03, "decay": 0.14},
+ {"name": "ping_long", "wave": "sine", "freq": 1500, "slide": -0.9, "attack": 0.01, "sustain": 0.12, "decay": 0.5, "vib_depth": 0.015, "vib_rate": 28},
+ {"name": "bump", "wave": "noise", "freq": 520, "slide": -2, "attack": 0, "sustain": 0.01, "decay": 0.07, "lowpass": 0.2},
+ {"name": "wake_moth", "wave": "saw", "freq": 210, "slide": 0.6, "attack": 0.02, "sustain": 0.18, "decay": 0.3, "vib_depth": 0.2, "vib_rate": 26, "lowpass": 0.3},
+ {"name": "wake_newt", "wave": "saw", "freq": 85, "slide": -0.3, "attack": 0.05, "sustain": 0.3, "decay": 0.4, "vib_depth": 0.1, "vib_rate": 8, "crush": 5, "lowpass": 0.25},
+ {"name": "caught", "preset": "death", "sustain": 0.12, "decay": 0.35},
+ {"name": "crystal", "wave": "triangle", "freq": 784, "attack": 0, "sustain": 0.2, "decay": 0.6, "arp": [0, 7, 12, 19], "arp_speed": 0.06},
+ {"name": "exit_wind", "wave": "noise", "freq": 320, "attack": 0.85, "sustain": 0.25, "decay": 0.85, "lowpass": 0.05, "vib_depth": 0.3, "vib_rate": 1.5},
+ {"name": "victory", "preset": "fanfare"},
+ {"name": "ui_click", "preset": "ui_click"},
+ {"name": "ui_confirm", "preset": "ui_confirm"}
+]

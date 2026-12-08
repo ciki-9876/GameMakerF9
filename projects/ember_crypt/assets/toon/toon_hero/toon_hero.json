@@ -1,0 +1,11 @@
+{
+ "name": "toon_hero",
+ "tris": 6264,
+ "height_m": 0.9600000000000001,
+ "animations": [
+  "idle",
+  "walk",
+  "attack"
+ ],
+ "nodes": 9
+}

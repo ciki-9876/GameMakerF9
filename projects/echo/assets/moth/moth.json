@@ -1,0 +1,32 @@
+{
+ "name": "moth",
+ "cell": [
+  20,
+  17
+ ],
+ "origin": [
+  10.5,
+  16.05
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "sleep",
+   "row": 0,
+   "count": 4,
+   "fps": 4,
+   "loop": true
+  },
+  {
+   "name": "fly",
+   "row": 1,
+   "count": 4,
+   "fps": 14,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

@@ -1,0 +1,10 @@
+{
+ "name": "lp_rock",
+ "tris": 100,
+ "height_m": 0.6179344415729947,
+ "files": [
+  "lp_rock.gltf",
+  "lp_rock_views.png",
+  "lp_rock_pixel.png"
+ ]
+}

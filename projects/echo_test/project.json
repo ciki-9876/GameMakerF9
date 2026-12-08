@@ -1,0 +1,13 @@
+{
+ "name": "echo_test",
+ "title": "回声测试",
+ "title_en": "Echo Test",
+ "genre": "custom",
+ "style": "ember",
+ "brief": "测试用的自由创作项目",
+ "ui_kit": "forge_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title"
+ }
+}

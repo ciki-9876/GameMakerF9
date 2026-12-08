@@ -1,0 +1,32 @@
+{
+ "name": "chest",
+ "cell": [
+  16,
+  34
+ ],
+ "origin": [
+  8.0,
+  28.5
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "closed",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  },
+  {
+   "name": "open",
+   "row": 1,
+   "count": 6,
+   "fps": 12,
+   "loop": false
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

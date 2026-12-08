@@ -1,0 +1,7 @@
+== toon:toon_tree: 6/6 通过
+  [PASS] toon_tree: 面数在预算内（≤8000）：1960 面
+  [PASS] toon_tree: 底部贴地（y 最小≈0）：0.000
+  [PASS] toon_tree: 画面饱满（覆盖 10%–80%）：40%
+  [PASS] toon_tree: 有描边（墨线占剪影 4%–30%）：7%
+  [PASS] toon_tree: 明暗分层清楚（亮暗差 ≥ 60）：159
+  [PASS] toon_tree: 动画 idle 有明显动作：0.038 m

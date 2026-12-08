@@ -1,0 +1,23 @@
+{
+ "name": "fx_portal",
+ "cell": [
+  32,
+  32
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 8,
+   "fps": 10,
+   "loop": true
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_portal",
+  "effect": "ring",
+  "size": 32,
+  "frames": 8
+ }
+}

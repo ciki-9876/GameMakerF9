@@ -1,0 +1,13 @@
+{
+ "name": "echo",
+ "title": "回声",
+ "title_en": "Echo",
+ "genre": "custom",
+ "style": "ember",
+ "brief": "一只看不见的小蝙蝠在漆黑的洞穴里飞。按键发出声波，声波碰到的墙壁会亮起来再慢慢暗下去；声波也会惊醒沉睡的东西。找到出口。",
+ "ui_kit": "forge_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title"
+ }
+}

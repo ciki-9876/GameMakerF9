@@ -1,0 +1,29 @@
+{
+  "id": "platformer",
+  "title": "横版平台跳跃",
+  "title_en": "Side-view platformer",
+  "summary": "Celeste-style integer-pixel physics (coyote time, jump buffer, variable jump, corner correction), stomp enemies, collectibles, checkpoint lanterns, a goal shrine per level, parallax sky. Levels are generated and checked by forge/platformer.py, which also writes the route plan the playtest bot follows.",
+  "benchmark": "Celeste (movement numbers, assists), Shovel Knight (stomp/knockback), classic Mario (stomp, coin arcs)",
+  "exclude": [
+    "world/room.gd",
+    "entities/player.gd",
+    "entities/enemy.gd",
+    "entities/chest.gd",
+    "entities/shop_item.gd",
+    "entities/pickup.gd",
+    "entities/npc.gd",
+    "ui/meta_screen.gd",
+    "tests/bot_clear_rooms.gd",
+    "tests/test_items.gd",
+    "tests/test_meta.gd",
+    "tests/test_data.gd",
+    "data/rooms.json",
+    "data/enemies.json",
+    "data/player.json",
+    "data/dialogue/keeper_intro.json"
+  ],
+  "level_tool": "platformer_levels",
+  "balance_tool": "movement_check",
+  "bots": ["bot_platformer.gd"],
+  "side_kit": true
+}

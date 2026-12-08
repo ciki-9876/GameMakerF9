@@ -1,0 +1,18 @@
+{
+ "name": "keeper",
+ "rig": "humanoid",
+ "view": "side",
+ "hair": "long",
+ "weapon": "staff",
+ "colors": {
+  "shirt": "red:2",
+  "hair": "grey:5",
+  "pants": "grey:2",
+  "boots": "brown:1",
+  "accent": "ice:3",
+  "skin": "skin:2"
+ },
+ "anims": [
+  "idle"
+ ]
+}

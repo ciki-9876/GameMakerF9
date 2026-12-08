@@ -1,0 +1,198 @@
+[gd_resource type="SpriteFrames" load_steps=50 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/hero/hero.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="a0"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 0, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 0, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 0, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(93, 0, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a4"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 37, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a5"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 37, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a6"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 37, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a7"]
+atlas = ExtResource("1_sheet")
+region = Rect2(93, 37, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a8"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 74, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a9"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 74, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a10"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 74, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a11"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 111, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a12"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 111, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a13"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 111, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a14"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a15"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a16"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a17"]
+atlas = ExtResource("1_sheet")
+region = Rect2(93, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a18"]
+atlas = ExtResource("1_sheet")
+region = Rect2(124, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a19"]
+atlas = ExtResource("1_sheet")
+region = Rect2(155, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a20"]
+atlas = ExtResource("1_sheet")
+region = Rect2(186, 148, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a21"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a22"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a23"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a24"]
+atlas = ExtResource("1_sheet")
+region = Rect2(93, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a25"]
+atlas = ExtResource("1_sheet")
+region = Rect2(124, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a26"]
+atlas = ExtResource("1_sheet")
+region = Rect2(155, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a27"]
+atlas = ExtResource("1_sheet")
+region = Rect2(186, 185, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a28"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 222, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a29"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 222, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a30"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 222, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a31"]
+atlas = ExtResource("1_sheet")
+region = Rect2(93, 222, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a32"]
+atlas = ExtResource("1_sheet")
+region = Rect2(124, 222, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a33"]
+atlas = ExtResource("1_sheet")
+region = Rect2(155, 222, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a34"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 259, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a35"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 259, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a36"]
+atlas = ExtResource("1_sheet")
+region = Rect2(62, 259, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a37"]
+atlas = ExtResource("1_sheet")
+region = Rect2(93, 259, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a38"]
+atlas = ExtResource("1_sheet")
+region = Rect2(124, 259, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a39"]
+atlas = ExtResource("1_sheet")
+region = Rect2(155, 259, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a40"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 296, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a41"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 296, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a42"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 333, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a43"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 333, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a44"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 370, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a45"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 370, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a46"]
+atlas = ExtResource("1_sheet")
+region = Rect2(0, 407, 31, 37)
+
+[sub_resource type="AtlasTexture" id="a47"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 407, 31, 37)
+
+[resource]
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("a0")}, {"duration": 1.0, "texture": SubResource("a1")}, {"duration": 1.0, "texture": SubResource("a2")}, {"duration": 1.0, "texture": SubResource("a3")}], "loop": true, "name": &"idle_e", "speed": 6.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a4")}, {"duration": 1.0, "texture": SubResource("a5")}, {"duration": 1.0, "texture": SubResource("a6")}, {"duration": 1.0, "texture": SubResource("a7")}], "loop": true, "name": &"idle_w", "speed": 6.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a8")}, {"duration": 1.0, "texture": SubResource("a9")}, {"duration": 1.0, "texture": SubResource("a10")}], "loop": false, "name": &"hurt_e", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a11")}, {"duration": 1.0, "texture": SubResource("a12")}, {"duration": 1.0, "texture": SubResource("a13")}], "loop": false, "name": &"hurt_w", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a14")}, {"duration": 1.0, "texture": SubResource("a15")}, {"duration": 1.0, "texture": SubResource("a16")}, {"duration": 1.0, "texture": SubResource("a17")}, {"duration": 1.0, "texture": SubResource("a18")}, {"duration": 1.0, "texture": SubResource("a19")}, {"duration": 1.0, "texture": SubResource("a20")}], "loop": false, "name": &"death_e", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a21")}, {"duration": 1.0, "texture": SubResource("a22")}, {"duration": 1.0, "texture": SubResource("a23")}, {"duration": 1.0, "texture": SubResource("a24")}, {"duration": 1.0, "texture": SubResource("a25")}, {"duration": 1.0, "texture": SubResource("a26")}, {"duration": 1.0, "texture": SubResource("a27")}], "loop": false, "name": &"death_w", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a28")}, {"duration": 1.0, "texture": SubResource("a29")}, {"duration": 1.0, "texture": SubResource("a30")}, {"duration": 1.0, "texture": SubResource("a31")}, {"duration": 1.0, "texture": SubResource("a32")}, {"duration": 1.0, "texture": SubResource("a33")}], "loop": true, "name": &"run_e", "speed": 14.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a34")}, {"duration": 1.0, "texture": SubResource("a35")}, {"duration": 1.0, "texture": SubResource("a36")}, {"duration": 1.0, "texture": SubResource("a37")}, {"duration": 1.0, "texture": SubResource("a38")}, {"duration": 1.0, "texture": SubResource("a39")}], "loop": true, "name": &"run_w", "speed": 14.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a40")}, {"duration": 1.0, "texture": SubResource("a41")}], "loop": false, "name": &"jump_e", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a42")}, {"duration": 1.0, "texture": SubResource("a43")}], "loop": false, "name": &"jump_w", "speed": 8.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a44")}, {"duration": 1.0, "texture": SubResource("a45")}], "loop": true, "name": &"fall_e", "speed": 10.0}, {"frames": [{"duration": 1.0, "texture": SubResource("a46")}, {"duration": 1.0, "texture": SubResource("a47")}], "loop": true, "name": &"fall_w", "speed": 10.0}]

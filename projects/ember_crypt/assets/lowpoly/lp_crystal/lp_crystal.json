@@ -1,0 +1,10 @@
+{
+ "name": "lp_crystal",
+ "tris": 30,
+ "height_m": 0.9,
+ "files": [
+  "lp_crystal.gltf",
+  "lp_crystal_views.png",
+  "lp_crystal_pixel.png"
+ ]
+}

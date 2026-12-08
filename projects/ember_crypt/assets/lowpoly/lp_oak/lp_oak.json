@@ -1,0 +1,10 @@
+{
+ "name": "lp_oak",
+ "tris": 184,
+ "height_m": 1.4428505802544584,
+ "files": [
+  "lp_oak.gltf",
+  "lp_oak_views.png",
+  "lp_oak_pixel.png"
+ ]
+}

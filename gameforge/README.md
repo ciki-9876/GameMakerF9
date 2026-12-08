@@ -1,0 +1,52 @@
+# gameforge：游戏工坊 Agent 的能力层
+
+在 Claude Code 里用（skills 在 `skills/`，MCP 服务 `gameforge`），或者命令行 `./forge.sh <工具> key=value`，`./forge.sh list` 看全部 30 个工具。
+
+## 从一句话到可玩的游戏
+
+```bash
+./forge.sh project_new project=my_game title=我的游戏 title_en="My Game" genre=platformer brief="一句话简介"
+./forge.sh project_build project=my_game
+```
+
+`project_new` 按题材包（`templates/genres/topdown` 俯视角动作肉鸽、`templates/genres/platformer` 横版平台跳跃）写出项目清单、整套设计文稿和资产配方；`project_build` 依次生成资产、关卡、导出设计数据、组装 Godot 4.7 工程、导入，并跑 8 道 QA（资产、数据引用、文稿、对白、关卡、数值/手感、引擎运行、单元测试与试玩机器人），报告在 `projects/<p>/review/QA_REPORT.md`。
+
+## 网页面板「炉火工坊」
+
+```bash
+./studio/start.sh      # 然后打开 http://localhost:8790
+```
+
+一句话开炉，看着工坊把角色、音乐、关卡、文稿、工程一件件做出来并通过 8 道验收；在项目页里看会动的资产、试听音乐、在浏览器里重放机器人通关，在右侧对“工匠”说想改什么。
+
+首页切到「自由创作」是给有开发基础的人的：没有题材模板，写下自己的原创玩法，工匠先把它整理成愿景、核心循环和任务看板，然后在对话里一项项出美术、写文稿、写 Godot 代码（`projects/<p>/code/`）和测试；项目页变成创作台（左侧任务看板实时更新、中间对话、右侧画廊收集工匠做出的每张图和截图）。工匠用本机的 Claude Code（`claude -p` 无头模式），不需要 API Key；未登录时开炉仍可用，只做离线构思（`project_concept`）。
+
+### 切换模型（工匠的引擎）
+
+面板右上角的引擎胶囊或 ⚙ 打开设置：
+
+- **Claude Code**（默认）：调本机 `claude` 命令行，用你登录的账号，行为和以前一样。
+- **OpenCode**：开源 Agent 外壳（本机装的是 1.19.6），可接 75+ 家模型。选提供方和模型，填 Key 后点“测试连接”，再点“换上这个引擎”。
+  - OpenCode Zen 里带 free 的模型不用 Key，可以直接试；Anthropic、OpenAI、OpenRouter、DeepSeek 要填各自的 API Key。
+  - Ollama 本地模型：装好 Ollama 并 `ollama pull <模型>` 后会出现在列表里。
+  - Key 只存在本机 `~/.config/gameforge/studio.json`（权限 600），面板只显示末 4 位。
+  - 可以给“开炉定制”单独选一个（比如便宜的）模型。
+- 两个引擎读同一套 skill（`.claude/skills`）和同一个 gameforge MCP；OpenCode 的配置在工作区的 `opencode.json`（只允许 gameforge 工具、读写文件和 `forge.sh`）。
+- “用量”页显示每次运行的 token 和花费，按模型、按项目累计（记录在 `studio/usage.jsonl`）。对话框里的红色 ■ 可以让工匠中途停下。
+- 命令行也能直接用：在工作区运行 `opencode`（交互界面）或 `opencode run -m opencode/deepseek-v4.1-flash-free "…"`。
+
+## 模块
+
+| 方向 | 工具 |
+| --- | --- |
+| 像素资产 | voxel_render、char_render、vfx_render、ui_render、env_kit、style_show |
+| 其他风格 | toon_render（3D 卡通）、lowpoly_render、cloud_generate / cloud_providers（写实、二次元、AI 3D、配音的任务单接口） |
+| 音频 | sfx_render、music_render |
+| 设计 | design_init / lint / export / index / changelog、story_compile |
+| 关卡与数值 | level_generate、balance_sim（俯视角）；platformer_levels、movement_check（横版） |
+| 引擎 | godot_new、godot_import、godot_run、godot_test、godot_screenshot |
+| 整体 | project_new、project_concept（按需求选场景、配色、音乐、关卡名）、project_build、qa_report |
+
+设计文稿是数值和关卡的唯一来源；横版的关卡规划器（Python）和引擎物理（GDScript）逐运算一致，规划出的路线在游戏里逐帧重放。
+
+示例项目：`../projects/ember_crypt`《余烬地窟》、`../projects/firefly_trail`《萤火小径》。

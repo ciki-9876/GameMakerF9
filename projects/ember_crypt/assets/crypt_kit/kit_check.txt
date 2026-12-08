@@ -1,0 +1,24 @@
+== env:crypt_kit: 23/23 通过
+  [PASS] floor_0 像素规范
+  [PASS] floor_1 像素规范
+  [PASS] floor_2 像素规范
+  [PASS] floor_3 像素规范
+  [PASS] wall 像素规范
+  [PASS] wall_torch 像素规范
+  [PASS] wall_banner 像素规范
+  [PASS] pillar 像素规范
+  [PASS] barrel 像素规范
+  [PASS] crate 像素规范
+  [PASS] pot 像素规范
+  [PASS] bones 像素规范
+  [PASS] door 像素规范
+  [PASS] brazier 像素规范
+  [PASS] decal_crack_0 像素规范
+  [PASS] decal_crack_1 像素规范
+  [PASS] decal_rug 像素规范
+  [PASS] decal_puddle 像素规范
+  [PASS] decal_moss 像素规范
+  [PASS] decal_rune 像素规范
+  [PASS] decal_rubble 像素规范
+  [PASS] 地砖正好 16x16：{(16, 16)}
+  [PASS] 墙块正好 16x32（顶面 + 正面）：(16, 32)

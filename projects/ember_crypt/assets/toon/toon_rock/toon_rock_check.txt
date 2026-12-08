@@ -1,0 +1,6 @@
+== toon:toon_rock: 5/5 通过
+  [PASS] toon_rock: 面数在预算内（≤8000）：640 面
+  [PASS] toon_rock: 底部贴地（y 最小≈0）：0.000
+  [PASS] toon_rock: 画面饱满（覆盖 10%–80%）：47%
+  [PASS] toon_rock: 有描边（墨线占剪影 4%–30%）：5%
+  [PASS] toon_rock: 明暗分层清楚（亮暗差 ≥ 60）：135

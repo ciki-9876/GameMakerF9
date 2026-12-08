@@ -1,0 +1,24 @@
+{
+ "check": {
+  "title": "build:echo",
+  "passed": true,
+  "items": [
+   {
+    "check": "设计文稿规范",
+    "ok": true,
+    "detail": "== design:echo: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 2, 'draft': 11}"
+   }
+  ]
+ },
+ "story": false,
+ "export": {
+  "strings": 31,
+  "caves": 4,
+  "tasks": 11,
+  "crystal_exit": 5,
+  "echo": 10,
+  "flight": 7,
+  "sleepers": 2
+ },
+ "seconds": 0.0
+}

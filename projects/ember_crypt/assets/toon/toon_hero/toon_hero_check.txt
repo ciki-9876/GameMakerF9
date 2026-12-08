@@ -1,0 +1,9 @@
+== toon:toon_hero: 8/8 通过
+  [PASS] toon_hero: 面数在预算内（≤8000）：6264 面
+  [PASS] toon_hero: 底部贴地（y 最小≈0）：-0.005
+  [PASS] toon_hero: 画面饱满（覆盖 10%–80%）：30%
+  [PASS] toon_hero: 有描边（墨线占剪影 4%–30%）：14%
+  [PASS] toon_hero: 明暗分层清楚（亮暗差 ≥ 60）：183
+  [PASS] toon_hero: 动画 idle 有明显动作：0.025 m
+  [PASS] toon_hero: 动画 walk 有明显动作：0.319 m
+  [PASS] toon_hero: 动画 attack 有明显动作：0.441 m

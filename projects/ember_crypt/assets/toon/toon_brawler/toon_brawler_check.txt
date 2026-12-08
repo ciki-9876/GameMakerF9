@@ -1,0 +1,9 @@
+== toon:toon_brawler: 8/8 通过
+  [PASS] toon_brawler: 面数在预算内（≤8000）：5320 面
+  [PASS] toon_brawler: 底部贴地（y 最小≈0）：-0.005
+  [PASS] toon_brawler: 画面饱满（覆盖 10%–80%）：27%
+  [PASS] toon_brawler: 有描边（墨线占剪影 4%–30%）：15%
+  [PASS] toon_brawler: 明暗分层清楚（亮暗差 ≥ 60）：213
+  [PASS] toon_brawler: 动画 idle 有明显动作：0.025 m
+  [PASS] toon_brawler: 动画 walk 有明显动作：0.319 m
+  [PASS] toon_brawler: 动画 attack 有明显动作：0.328 m

@@ -1,0 +1,45 @@
+== sfx:echo: 44/44 通过
+  [PASS] ping_short: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ping_short: 无直流偏移：-0.0004
+  [PASS] ping_short: 时长合理：0.17s
+  [PASS] ping_short: 首尾无爆音
+  [PASS] ping_long: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ping_long: 无直流偏移：0.0000
+  [PASS] ping_long: 时长合理：0.63s
+  [PASS] ping_long: 首尾无爆音
+  [PASS] bump: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] bump: 无直流偏移：-0.0037
+  [PASS] bump: 时长合理：0.08s
+  [PASS] bump: 首尾无爆音
+  [PASS] wake_moth: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] wake_moth: 无直流偏移：0.0000
+  [PASS] wake_moth: 时长合理：0.50s
+  [PASS] wake_moth: 首尾无爆音
+  [PASS] wake_newt: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] wake_newt: 无直流偏移：0.0000
+  [PASS] wake_newt: 时长合理：0.75s
+  [PASS] wake_newt: 首尾无爆音
+  [PASS] caught: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] caught: 无直流偏移：-0.0013
+  [PASS] caught: 时长合理：0.47s
+  [PASS] caught: 首尾无爆音
+  [PASS] crystal: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] crystal: 无直流偏移：0.0000
+  [PASS] crystal: 时长合理：0.80s
+  [PASS] crystal: 首尾无爆音
+  [PASS] exit_wind: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] exit_wind: 无直流偏移：0.0000
+  [PASS] exit_wind: 时长合理：1.95s
+  [PASS] exit_wind: 首尾无爆音
+  [PASS] victory: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] victory: 无直流偏移：-0.0005
+  [PASS] victory: 时长合理：1.05s
+  [PASS] victory: 首尾无爆音
+  [PASS] ui_click: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_click: 无直流偏移：-0.0035
+  [PASS] ui_click: 时长合理：0.04s
+  [PASS] ui_click: 首尾无爆音
+  [PASS] ui_confirm: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_confirm: 无直流偏移：-0.0026
+  [PASS] ui_confirm: 时长合理：0.12s
+  [PASS] ui_confirm: 首尾无爆音

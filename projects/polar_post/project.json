@@ -1,0 +1,71 @@
+{
+ "name": "polar_post",
+ "title": "极地来信",
+ "title_en": "Polar Post",
+ "genre": "platformer",
+ "style": "ember",
+ "brief": "冰原上的企鹅邮差，要在暴风雪来临前，把最后一封信送到山顶的天文台。",
+ "ui_kit": "grove_ui",
+ "ui_material": "wood",
+ "side_kit": "meadow_kit",
+ "side_theme": "snow",
+ "music": {
+  "title": "music_title",
+  "level": "music_trail"
+ },
+ "levels": [
+  {
+   "name": "level_1",
+   "title": "冰原驿站",
+   "title_en": "Frost Station",
+   "seed": 43,
+   "pacing": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3
+   ],
+   "intro": "keeper_intro",
+   "npc": {
+    "sprite": "keeper",
+    "dialogue": "keeper_intro"
+   }
+  },
+  {
+   "name": "level_2",
+   "title": "风雪山径",
+   "title_en": "Blizzard Trail",
+   "seed": 81,
+   "pacing": [
+    1,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5
+   ]
+  },
+  {
+   "name": "level_3",
+   "title": "星空天文台",
+   "title_en": "Starlit Observatory",
+   "seed": 37,
+   "pacing": [
+    3,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7
+   ]
+  }
+ ]
+}

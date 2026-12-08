@@ -1,0 +1,361 @@
+{
+ "name": "hero",
+ "cell": [
+  39,
+  45
+ ],
+ "origin": [
+  19.5,
+  27.9
+ ],
+ "dirs": [
+  "s",
+  "se",
+  "e",
+  "ne",
+  "n",
+  "nw",
+  "w",
+  "sw"
+ ],
+ "anims": [
+  {
+   "name": "idle_s",
+   "row": 0,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_se",
+   "row": 1,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_e",
+   "row": 2,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_ne",
+   "row": 3,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_n",
+   "row": 4,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_nw",
+   "row": 5,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_w",
+   "row": 6,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_sw",
+   "row": 7,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "walk_s",
+   "row": 8,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_se",
+   "row": 9,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_e",
+   "row": 10,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_ne",
+   "row": 11,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_n",
+   "row": 12,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_nw",
+   "row": 13,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_w",
+   "row": 14,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "walk_sw",
+   "row": 15,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "attack_s",
+   "row": 16,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_se",
+   "row": 17,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_e",
+   "row": 18,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_ne",
+   "row": 19,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_n",
+   "row": 20,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_nw",
+   "row": 21,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_w",
+   "row": 22,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_sw",
+   "row": 23,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "hurt_s",
+   "row": 24,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_se",
+   "row": 25,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_e",
+   "row": 26,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_ne",
+   "row": 27,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_n",
+   "row": 28,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_nw",
+   "row": 29,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_w",
+   "row": 30,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_sw",
+   "row": 31,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_s",
+   "row": 32,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_se",
+   "row": 33,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_e",
+   "row": 34,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_ne",
+   "row": 35,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_n",
+   "row": 36,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_nw",
+   "row": 37,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_w",
+   "row": 38,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_sw",
+   "row": 39,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "roll_s",
+   "row": 40,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_se",
+   "row": 41,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_e",
+   "row": 42,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_ne",
+   "row": 43,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_n",
+   "row": 44,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_nw",
+   "row": 45,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_w",
+   "row": 46,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "roll_sw",
+   "row": 47,
+   "count": 6,
+   "fps": 14,
+   "loop": false
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

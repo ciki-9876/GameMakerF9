@@ -1,0 +1,11 @@
+{
+ "name": "toon_mage",
+ "tris": 6616,
+ "height_m": 0.95,
+ "animations": [
+  "idle",
+  "walk",
+  "attack"
+ ],
+ "nodes": 9
+}

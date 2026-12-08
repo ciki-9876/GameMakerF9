@@ -1,0 +1,37 @@
+# 密钥与本机配置（studio 的 API Key 存在 ~/.config/gameforge/，本来就不在工作区）
+.env
+.env.*
+*.key
+*.pem
+auth.json
+
+# 面板运行时状态（会话 id、用量记录、临时系统提示）
+gameforge/studio/studio_state.json
+gameforge/studio/usage.jsonl
+gameforge/studio/.runtime/
+
+# 缓存与环境
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.godot/
+.import/
+*.pck
+*.apk
+*.ipa
+*.dmg
+export/
+.DS_Store
+
+# 生成物：Godot 工程由 project_build（godot_new + godot_import）从模板、code/ 和资产重新组装
+projects/*/godot/
+projects/*/review/shots/
+projects/*/review/chat/
+**/godot_frames/
+
+# 第三方参考图（版权不明，不再分发）
+pixel-refs/
+
+# 字体压缩包（已解出的 woff2 与 OFL 许可证保留）
+vendor/fusion-pixel/fp.zip

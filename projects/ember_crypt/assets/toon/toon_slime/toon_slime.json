@@ -1,0 +1,9 @@
+{
+ "name": "toon_slime",
+ "tris": 1520,
+ "height_m": 0.34,
+ "animations": [
+  "idle"
+ ],
+ "nodes": 2
+}
