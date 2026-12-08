@@ -257,6 +257,21 @@ const FREE_IDEAS = [
   { title: "影子桥", en: "Shadow Bridge", brief: "把灯笼放在不同位置，物体投下的影子会变成可以行走的平台。用光造路。" },
   { title: "镜像双生", en: "Mirror Twins", brief: "两个角色共用一套按键，一个在镜子的这边，一个在那边，方向相反。让两人同时踩上各自的出口。" },
 ];
+/* where the game runs: Godot project, or a web build you play right in the panel */
+const PLATFORMS = [["web", "网页", "浏览器里直接玩"], ["godot", "Godot", "Godot 4.7 工程"]];
+function platformPick(getGenre) {
+  const el = h("div", { class: "plat" }, h("span", {}, "运行平台"));
+  const sync = () => {
+    const g = getGenre(), webOk = g !== "topdown";
+    let cur = localStorage.getItem("studio.platform") || "web";
+    if (!webOk && cur === "web") cur = "godot";
+    $$("button", el).forEach((b) => { b.classList.toggle("on", b.dataset.p === cur); b.disabled = b.dataset.p === "web" && !webOk; b.title = b.disabled ? "俯视角题材暂时只有 Godot 版" : ""; });
+    el.value = cur;
+  };
+  for (const [id, nm, ds] of PLATFORMS) el.append(h("button", { "data-p": id, onclick: () => { localStorage.setItem("studio.platform", id); sync(); Sound.click(); } }, h("b", {}, nm), h("small", {}, ds)));
+  el.sync = sync; sync();
+  return el;
+}
 const Home = {
   genre: "platformer",
   mode: localStorage.getItem("studio.mode") || "forge",
@@ -267,23 +282,24 @@ const Home = {
     const titleEn = h("input", { id: "titleEn", placeholder: "English title", maxlength: 40 });
     const go = h("button", { class: "ignite", id: "ignite" }, "开 炉");
     const custom = h("input", { type: "checkbox", id: "custom", checked: localStorage.getItem("studio.custom") !== "off", onchange: (e) => localStorage.setItem("studio.custom", e.target.checked ? "on" : "off") });
+    const plat = platformPick(() => this.genre);
     const customRow = h("label", { class: "custom" }, custom, h("span", {}, "让工匠按描述定制主角、场景、音乐和故事"), h("small", {}, "用本机 Claude Code，约多 2 分钟"));
     const cards = h("div", { class: "genres" }, GENRES.map((g) => {
       const cv = h("canvas", { class: "px", width: 120, height: 54 });
       const el = h("button", { class: "genre" + (g.locked ? " locked" : "") + (g.id === this.genre ? " on" : ""), "data-g": g.id,
-        onclick: () => { if (g.locked) { Sound.fail(); return; } this.genre = g.id; $$(".genre").forEach((x) => x.classList.toggle("on", x.dataset.g === g.id)); Sound.click(); } },
+        onclick: () => { if (g.locked) { Sound.fail(); return; } this.genre = g.id; $$(".genre").forEach((x) => x.classList.toggle("on", x.dataset.g === g.id)); plat.sync(); Sound.click(); } },
         cv, h("b", {}, g.name), h("span", {}, g.sub), g.locked ? h("i", { class: "lock" }, "🔒") : null);
       miniLoop(cv, g.draw);
       return el;
     }));
     const ideas = h("div", { class: "ideas" }, h("span", { class: "chip", style: { background: "none", boxShadow: "none", color: "var(--faint)" } }, "没灵感？试试 →"),
-      IDEAS.map((i) => h("button", { class: "chip", onclick: () => { brief.value = i.brief; title.value = i.title; titleEn.value = i.en; this.genre = i.genre; $$(".genre").forEach((x) => x.classList.toggle("on", x.dataset.g === i.genre)); Sound.note(); brief.focus(); } }, i.title)));
+      IDEAS.map((i) => h("button", { class: "chip", onclick: () => { brief.value = i.brief; title.value = i.title; titleEn.value = i.en; this.genre = i.genre; $$(".genre").forEach((x) => x.classList.toggle("on", x.dataset.g === i.genre)); plat.sync(); Sound.note(); brief.focus(); } }, i.title)));
     go.onclick = async () => {
       if (!brief.value.trim()) { brief.focus(); brief.placeholder = "先说一句：这是个什么样的游戏？"; Sound.fail(); return; }
       Sound.init(); Sound.whoosh(); setTimeout(() => Sound.chord(60), 200); burstAt(go, 90); Embers.heat(1.2);
       go.disabled = true; go.textContent = "点火中…";
       const t = title.value.trim() || brief.value.trim().slice(0, 6);
-      const r = await api.post("/api/forge", { title: t, title_en: titleEn.value.trim(), genre: this.genre, brief: brief.value.trim(), custom: custom.checked });
+      const r = await api.post("/api/forge", { title: t, title_en: titleEn.value.trim(), genre: this.genre, brief: brief.value.trim(), custom: custom.checked, platform: plat.value });
       W.mine.add(r.job);
       if (W.planned?.[r.job]) location.hash = "#/p/" + W.planned[r.job];
     };
@@ -297,18 +313,19 @@ const Home = {
       Sound.init(); Sound.whoosh(); setTimeout(() => Sound.chord(64), 200); burstAt(fGo, 90, [PAL.sky, PAL.blue, PAL.fly]); Embers.heat(1);
       fGo.disabled = true; fGo.textContent = "备料中…";
       const t = fTitle.value.trim() || fPitch.value.trim().slice(0, 6);
-      const r = await api.post("/api/create", { title: t, title_en: fEn.value.trim(), brief: fPitch.value.trim() });
+      const r = await api.post("/api/create", { title: t, title_en: fEn.value.trim(), brief: fPitch.value.trim(), platform: fPlat.value });
       W.mine.add(r.job);
       if (fSeed.checked && fPitch.value.trim()) (W.seed ||= {})[r.job] = `这是我的玩法构想：${fPitch.value.trim()}\n先和我把玩法框架定下来：写进愿景和核心循环文稿，把第一批任务排上看板，再告诉我需要我拍板的点。`;
       if (W.planned?.[r.job]) location.hash = "#/p/" + W.planned[r.job];
     };
-    const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo),
+    const fPlat = platformPick(() => "custom");
+    const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo), fPlat,
       h("label", { class: "custom" }, fSeed, h("span", {}, "开工后让工匠先把构想整理成愿景、核心循环和任务看板"), h("small", {}, "之后美术、文稿、代码、测试都在对话里推进")));
     const freeIdeas = h("div", { class: "ideas" }, h("span", { class: "chip", style: { background: "none", boxShadow: "none", color: "var(--faint)" } }, "原创玩法种子 →"),
       FREE_IDEAS.map((i) => h("button", { class: "chip", onclick: () => { fPitch.value = i.brief; fTitle.value = i.title; fEn.value = i.en; Sound.note(); fPitch.focus(); } }, i.title)));
-    const perks = h("div", { class: "perks" }, [["🎨", "美术", "角色动画、道具、特效、界面、低多边形，统一调色板"], ["📜", "文稿", "愿景、循环、系统、数据表，互相链接、自动检查"], ["⌨️", "开发", "Godot 代码写进 code/，共用核心直接调用"], ["🏵️", "验证", "单元测试、截图、八道关验收，免检项自动跳过"]]
+    const perks = h("div", { class: "perks" }, [["🎨", "美术", "角色动画、道具、特效、界面、低多边形，统一调色板"], ["📜", "文稿", "愿景、循环、系统、数据表，互相链接、自动检查"], ["⌨️", "开发", "网页版或 Godot 版，代码写进 code/，共用核心直接调用"], ["🏵️", "验证", "单元测试、截图、八道关验收，免检项自动跳过"]]
       .map(([i, t, d]) => h("div", {}, h("i", {}, i), h("b", {}, t), h("span", {}, d))));
-    const forgePane = h("div", { class: "pane" }, h("div", { class: "mouth" }, brief, h("div", { class: "row" }, title, titleEn, go), customRow), cards, ideas);
+    const forgePane = h("div", { class: "pane" }, h("div", { class: "mouth" }, brief, h("div", { class: "row" }, title, titleEn, go), plat, customRow), cards, ideas);
     const freePane = h("div", { class: "pane" }, freeMouth, perks, freeIdeas);
     const sub = h("p", { class: "sub" });
     const h1 = h("h1", {});
@@ -349,7 +366,7 @@ const Home = {
         p.cover ? h("img", { class: "cover", src: p.cover, loading: "lazy" }) : h("div", { class: "cover" }),
         h("div", { class: "shine" }),
         h("div", { class: "info" }, h("h3", {}, p.title, h("small", {}, p.title_en)), h("p", {}, p.brief || "—"),
-          h("div", { class: "tagrow" }, h("span", { class: "tag genre-" + p.genre }, GENRES.find((g) => g.id === p.genre)?.name || p.genre), h("span", { class: "tag" }, `${p.assets} 资产`), h("span", { class: "tag" }, `${p.docs} 文稿`), seals)));
+          h("div", { class: "tagrow" }, h("span", { class: "tag genre-" + p.genre }, GENRES.find((g) => g.id === p.genre)?.name || (p.genre === "custom" ? "自由创作" : p.genre)), p.platform === "web" ? h("span", { class: "tag web" }, "网页") : null, h("span", { class: "tag" }, `${p.assets} 资产`), h("span", { class: "tag" }, `${p.docs} 文稿`), seals)));
       c.addEventListener("mousemove", (e) => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; c.style.transform = `rotateY(${(x - 0.5) * 10}deg) rotateX(${(0.5 - y) * 8}deg) translateY(-4px)`; c.style.setProperty("--mx", x * 100 + "%"); c.style.setProperty("--my", y * 100 + "%"); });
       c.addEventListener("mouseleave", () => { c.style.transform = ""; });
       return c;
@@ -385,7 +402,7 @@ function drawAnime(x, t, w, hh) { const g = x.createLinearGradient(0, 0, w, hh);
 const TABS = [["live", "现场"], ["assets", "资产"], ["levels", "关卡"], ["play", "试玩"], ["docs", "文稿"], ["qa", "验收"]];
 const THEMES = { meadow: "黄昏草地", ruins: "青色遗迹", storm: "雨夜海崖", snow: "雪山清晨", desert: "正午沙漠", cavern: "紫色洞窟" };
 const KIND = { character: "角色", prop: "道具", vfx: "特效", ui: "界面", tiles: "场景", audio: "声音", sprite: "精灵" };
-const STUDIO_TABS = [["gallery", "画廊"], ["docs", "文稿"], ["assets", "资产"], ["qa", "验收"], ["live", "现场"]];
+const STUDIO_TABS = [["gallery", "画廊"], ["play", "试玩"], ["docs", "文稿"], ["assets", "资产"], ["qa", "验收"], ["live", "现场"]];
 const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码", test: "测试", qa: "验收", level: "关卡", ui: "界面" };
 const SUGGEST = {
   custom: ["把玩法写成核心循环文稿", "给主角画一套动作", "实现第一个系统并写测试", "截一张图看看现在的样子", "做一组音效", "下一步该做什么？"],
@@ -489,9 +506,38 @@ class ProjectView {
       h("div", {}, h("h1", {}, v.title, h("small", {}, v.title_en || "")), h("p", {}, v.brief || "")),
       h("div", { class: "acts" },
         this.studio ? h("span", { class: "tag free" }, "自由创作") : null,
+        v.platform === "web" ? h("span", { class: "tag web" }, "网页") : null,
+        this.v ? h("button", { class: "btn", title: v.platform === "web" ? "在默认浏览器里打开" : "用 Godot 在本机窗口里运行", onclick: () => this.runLocal() }, "▶ 在本机运行") : null,
         h("button", { class: "btn", onclick: () => this.rebuild(["qa"]) }, "重新验收"),
         this.studio ? h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(["assets", "design", "godot", "qa"]); } }, "⚙ 构建并验收")
           : h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(); } }, "🔥 重新锻造")));
+  }
+  async runLocal(bot) {
+    Sound.click();
+    const r = await api.post("/api/run_local", { project: this.id, bot: !!bot });
+    if (r.error) toast("⚠️", "没能运行", r.error);
+    else toast("▶", r.platform === "web" ? "已在浏览器打开" : "游戏窗口启动中", r.platform === "web" ? r.opened : "Godot 窗口几秒后出现");
+  }
+  async exportBuild(targets) {
+    Sound.whoosh();
+    const r = await api.post("/api/export", { project: this.id, targets });
+    W.jobs[r.job] = this.id; W.mine.add(r.job);
+    this.exporting = true; if (this.cur === "qa") this.tab("qa", true);
+  }
+  /* 发布: run here, export builds, download what was exported */
+  releaseView() {
+    const v = this.v, web = v.platform === "web", tp = v.templates;
+    const files = (v.exports || []).map((f) => h("a", { class: "expfile", href: f.url, download: f.name },
+      h("b", {}, { mac: "🍎 Mac", windows: "🪟 Windows", web: "🌐 网页" }[f.target] || (f.name.endsWith("_web.zip") ? "🌐 网页" : "📦")), h("span", {}, f.name), h("small", {}, `${f.mb} MB`)));
+    const ready = web || tp?.installed;
+    return h("div", { class: "release" },
+      h("div", { class: "grouph" }, "运行与发布"),
+      h("div", { class: "row" },
+        h("button", { class: "btn hot", onclick: () => this.runLocal() }, "▶ 在本机运行"),
+        v.levels ? h("button", { class: "btn", onclick: () => this.runLocal(true) }, "🤖 本机看机器人玩") : null,
+        h("button", { class: "btn", disabled: !ready || this.exporting, onclick: () => this.exportBuild() }, this.exporting ? "导出中…" : web ? "📦 打包网页版（zip）" : "📦 导出 Mac / Windows / 网页"),
+        !web && !tp?.installed ? h("span", { class: "k" }, `还没装 Godot ${tp?.version || ""} 导出模板（约 1.3 GB）`) : null),
+      files.length ? h("div", { class: "expfiles" }, files) : h("div", { class: "k" }, web ? "打包后的 zip 可以直接传到 itch.io（HTML 游戏）或任何静态网站。" : "导出的文件会出现在这里，点一下下载。"));
   }
   async rebuild(steps) { Sound.whoosh(); const r = await api.post("/api/rebuild", { project: this.id, steps }); W.jobs[r.job] = this.id; W.mine.add(r.job); this.resetPipe(steps); this.tab("live"); }
   counts() {
@@ -515,13 +561,13 @@ class ProjectView {
 
   tab(id, force) {
     if (!force && id === this.cur && this.box.childElementCount) return;
-    if (this.studio && id === "play") id = "gallery";
+    if (this.studio && id === "play" && !this.v?.play_url) id = "gallery";
     this.cur = id; $$("button", this.tabsEl).forEach((b) => b.classList.toggle("on", b.dataset.t === id));
     if (this.player && id !== "play") { this.player.stop(); this.player = null; }
     const v = this.v;
     if (id === "live") return this.box.replaceChildren(this.liveView());
     if (!v) return this.box.replaceChildren(h("div", { class: "empty" }, h("div", {}, h("b", {}, "还在锻造"), "完成后这里就有东西了。")));
-    if (id === "play" && this.studio) id = "gallery";
+    if (id === "play" && this.studio && !v.play_url) id = "gallery";
     this.box.replaceChildren({ gallery: () => this.galleryView(), assets: () => this.assetsView(), levels: () => this.levelsView(), play: () => this.playView(), docs: () => this.docsView(), qa: () => this.qaView() }[id]());
   }
 
@@ -564,11 +610,15 @@ class ProjectView {
         live(h("div", { class: "card" + (ev.ok ? "" : " doc") }, h("div", { class: "seal " + (ev.ok ? "ok" : "no"), style: { background: "none", boxShadow: "none", minHeight: 0, padding: "6px 0 0" } }, h("div", { class: "wax" }, ev.skipped ? "免" : ev.ok ? "印" : "✕")), h("div", { class: "t" }, "验收 · " + ev.gate), h("div", { class: "k" }, (ev.detail || "").slice(0, 40))));
         if (this.cur === "qa") this.drawSeals();
         break;
-      case "job_done": this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
+      case "job_done": if (ev.kind === "export") { this.exporting = false; this.refresh().then(() => this.cur === "qa" && this.tab("qa", true)); break; }
+        this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
       case "job_error": this.setLive("出错了：" + ev.text); for (const s of Object.keys(STAGE_NAMES)) { const el = $(`.stage[data-s="${s}"]`, this.pipeEl); if (el?.classList.contains("run")) this.setStage(s, "fail", true); } break;
       case "log": this.setLive(ev.text); break;
+      case "export":
+        if (!quiet) ev.ok ? toast("📦", `${{ mac: "Mac", windows: "Windows", web: "网页" }[ev.target] || ""} 版导出好了`, `${ev.mb} MB`) : toast("⚠️", "导出没成功", (ev.text || "").slice(0, 100));
+        break;
     }
-    if (ev.type.startsWith("agent")) this.chat.onEvent(ev, quiet);
+    if (ev.type.startsWith("agent") || ev.type === "snapshot" || ev.type === "rolled_back") this.chat?.onEvent(ev, quiet);
   }
   /* the cartridge comes out of the forge: cover, seals, and the two things you want to do next */
   reveal(seconds) {
@@ -664,10 +714,31 @@ class ProjectView {
   /* ---- 试玩 */
   playView() {
     const v = this.v;
+    if (v.play_url) return this.webPlay(v);
     if (v.levels && v.side_kit) { this.player = new Replay(v, this.playLevel || 0); return this.player.el; }
     if (v.rooms && v.manifest?.env_kit) { this.player = new Tour(v); return this.player.el; }
     const shots = v.review.filter((u) => /shots|scene|title|altar|warden|shop/.test(u)).slice(0, 12);
     return h("div", {}, h("div", { class: "grouph" }, "这个题材的网页回放还没做，先看引擎里的实机截图"), h("div", { class: "shots" }, shots.map((u) => h("img", { src: u }))));
+  }
+
+  /* ---- 网页版: the real game, in the page. Watch the route bot, or play it yourself. */
+  webPlay(v) {
+    const frame = h("iframe", { class: "gameframe", allow: "autoplay; fullscreen; gamepad", title: v.title });
+    const load = (q) => { frame.src = v.play_url + "?" + q + "&t=" + Date.now(); setTimeout(() => frame.focus(), 300); Sound.click(); };
+    const btn = (label, q, hot) => h("button", { class: "btn" + (hot ? " hot" : ""), onclick: () => { $$(".playbar .btn", wrap).forEach((b) => b.classList.remove("on")); load(q); } }, label);
+    const hasBot = !!(v.levels || this.studio === false);
+    const wrap = h("div", { class: "webplay" },
+      h("div", { class: "playbar" },
+        btn("▶ 自己玩", "", true),
+        v.levels ? btn("🤖 看机器人通关", "bot=1&mute=0") : null,
+        v.levels ? h("select", { onchange: (e) => load("level=" + e.target.value) }, h("option", { value: "", disabled: true, selected: true }, "从某一关开始…"), v.levels.map((l, i) => h("option", { value: i }, `${i + 1}. ${l.title}`))) : null,
+        h("span", { class: "grow" }),
+        h("a", { class: "btn", href: v.play_url, target: "_blank" }, "↗ 新窗口"),
+        h("button", { class: "btn", onclick: () => frame.requestFullscreen?.() }, "⛶ 全屏")),
+      frame,
+      h("div", { class: "k", style: { color: "var(--faint)", fontSize: "11px", marginTop: "8px" } }, "WASD / 方向键移动 · 空格跳 · E 交互 · Esc 暂停。点一下画面再操作。"));
+    load(hasBot && !this.studio ? "bot=1" : "");
+    return wrap;
   }
 
   /* ---- 文稿 */
@@ -682,7 +753,7 @@ class ProjectView {
   }
 
   /* ---- 验收 */
-  qaView() { this.qaEl = h("div", {}); this.drawSeals(); return this.qaEl; }
+  qaView() { this.qaEl = h("div", {}); this.drawSeals(); return h("div", {}, this.qaEl, this.releaseView()); }
   drawSeals() {
     if (!this.qaEl) return;
     const order = ["资产", "数据引用", "设计文档", "剧情对白", "关卡", "数值", "引擎运行", "测试与试玩"];
@@ -706,6 +777,8 @@ class Chat {
     this.sugg = h("div", { class: "sugg" });
     this.el = h("div", { class: "panel chat" },
       h("div", { class: "hd" }, avatar, h("div", { class: "grow" }, h("b", {}, pro ? "工匠 · 开发搭档" : "工匠"), h("span", {}, pro ? "你定玩法，我出美术、写文稿和代码，每步都验证" : "说出你想改的地方，我来动手，改完再验收一遍")),
+        h("button", { class: "iconbtn small", title: "改动历史：每轮对话一个快照，可看差异、一键回滚", onclick: () => History.open(this.pv) }, "🕘"),
+        h("button", { class: "iconbtn small", title: "新会话：工匠忘掉之前的对话从头开始（文件不变）。对话越长每轮越贵", onclick: () => this.newSession() }, "🆕"),
         this.engine = h("button", { class: "engine mini" + (Engine.s?.backend === "opencode" ? " oc" : ""), title: "换模型", onclick: () => Settings.open() }, h("i", { class: "dot" }), h("span", {}, engineLabel(true)))),
       this.msgs, this.sugg, h("div", { class: "compose" }, this.input,
         this.stopBtn = h("button", { class: "stop", title: "让工匠停下", onclick: () => this.stop() }, "■"),
@@ -714,7 +787,7 @@ class Chat {
     loadImg(`/files/${pv.id}/assets/keeper/keeper.png`).catch(() => null);
     this.avatar(avatar);
     this.say("sys", "工匠在炉边等你");
-    if (pro) this.say("ai", `《${pv.v.title}》的工作台搭好了：Godot 工程、共用核心、空白文稿和任务看板都在。\n先跟我说说玩法：玩家按什么、为了什么、怕什么？我会把它写成文稿，再一项项做出来。`);
+    if (pro) this.say("ai", `《${pv.v.title}》的工作台搭好了：${pv.v.platform === "web" ? "网页版（浏览器里直接玩）" : "Godot 工程"}、共用核心、空白文稿和任务看板都在。\n先跟我说说玩法：玩家按什么、为了什么、怕什么？我会把它写成文稿，再一项项做出来。`);
     else this.say("ai", pv.v ? `《${pv.v.title}》在这儿了。想改角色、关卡、数值、对白，直接告诉我。` : "炉子正热着，做好后可以在这儿让我改任何地方。");
     this.renderSugg();
     this.cur = null;
@@ -738,6 +811,13 @@ class Chat {
     const r = await api.post("/api/agent", { project: this.pv.id, message: t });
     W.jobs[r.job] = this.pv.id; W.mine.add(r.job);
     if (W.busy && W.busy !== r.job) this.say("sys", "前面还有活儿，排队中…");
+  }
+  async newSession() {
+    if (this.stopBtn.classList.contains("on")) { this.say("sys", "工匠正在干活，等这轮做完再开新会话"); return; }
+    Sound.click();
+    const r = await api.post("/api/agent/new_session", { project: this.pv.id });
+    this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, r.reset ? "新会话 · 工匠从这里重新开始，项目文件都还在" : "新会话 · 本来就是新的")));
+    this.msgs.scrollTop = 1e9;
   }
   async stop() { Sound.click(); const r = await api.post("/api/agent/stop", {}); if (!r.stopped) this.say("sys", "工匠现在没在干活"); }
   setRunning(on) { this.stopBtn.classList.toggle("on", !!on); }
@@ -773,10 +853,66 @@ class Chat {
         // docs and the task board update live while the craftsman works
         if (!quiet && this.pv.studio && /design\/|project_build|design_export|qa_report/.test(this.lastToolKey || "")) { clearTimeout(this.rt); this.rt = setTimeout(() => this.pv.refresh(), 400); }
         break;
+      case "snapshot": {
+        if (!ev.changed) break;
+        const row = h("div", { class: "snapline" }, h("span", {}, "📸 已存快照"),
+          h("button", { onclick: () => History.open(this.pv, ev.id) }, "看改动"),
+          ev.before ? h("button", { onclick: () => History.rollback(this.pv, ev.before, "撤回这一轮的全部改动？当前状态会先存成快照，随时能再回来。") }, "↶ 撤回这一轮") : null);
+        this.msgs.append(row); this.msgs.scrollTop = 1e9;
+        break;
+      }
+      case "rolled_back": this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, `↶ 已回到快照 ${ev.id.slice(0, 7)}，正在重新构建`))); this.msgs.scrollTop = 1e9; break;
       case "agent_done": stopTyping(); this.setRunning(false); if (ev.stopped) this.say("sys", "工匠停下了"); else if (ev.error) this.say("sys", "工匠这次没做完"); else { this.say("sys", `完成 · ${ev.turns || "?"} 步${usageLine(ev)}`); if (!quiet) { Sound.chord(67); burstAt(this.el, 40); } } this.pv.refresh(); break;
     }
   }
 }
+
+/* ================================================================ 改动历史: snapshots, diffs, rollback */
+const History = {
+  async open(pv, focus) {
+    Sound.click();
+    const list = h("div", { class: "hlist" }), view = h("div", { class: "hdiff" }, h("div", { class: "empty" }, "选一个快照看改了什么"));
+    const box = h("div", { class: "hbox" },
+      h("div", { class: "mhd" }, h("b", {}, "改动历史"), h("span", {}, "每轮对话前后自动存快照；回滚前也会先存一份，随时能回来"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
+      h("div", { class: "hbody" }, list, view));
+    const veil = h("div", { class: "modal", onclick: (e) => { if (e.target === veil) close(); } }, box);
+    const close = () => { veil.remove(); removeEventListener("keydown", escKey); };
+    const escKey = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", escKey);
+    document.body.append(veil);
+    const r = await api.get(`/api/history/${pv.id}`);
+    const snaps = r.snapshots || [];
+    if (!snaps.length) { list.append(h("div", { class: "empty" }, "还没有快照。和工匠聊一轮就会有。")); return; }
+    const label = { base: "对话前", turn: "工匠改动", safety: "回滚前", rollback: "回滚" };
+    const NL = String.fromCharCode(10);
+    const show = async (sn, el) => {
+      list.querySelectorAll(".hitem").forEach((x) => x.classList.toggle("on", x === el));
+      view.replaceChildren(h("div", { class: "empty" }, "读取中…"));
+      const d = await api.get(`/api/history/${pv.id}/${sn.id}`);
+      const files = h("div", { class: "hfiles" }, d.files.map((f) => h("div", {}, h("code", {}, f.file), h("span", { class: "add" }, f.add == null ? "二进制" : "+" + f.add), h("span", { class: "del" }, f.del == null ? "" : "−" + f.del))));
+      const pre = h("pre", { class: "dtext" });
+      for (const line of d.diff.split(NL)) pre.append(h("span", { class: line.startsWith("+") && !line.startsWith("+++") ? "a" : line.startsWith("-") && !line.startsWith("---") ? "d" : line.startsWith("@@") ? "h" : line.startsWith("diff ") ? "f" : "" }, line + NL));
+      view.replaceChildren(h("div", { class: "hact" }, h("b", {}, sn.msg), h("span", { class: "grow" }),
+        h("button", { class: "btn hot", onclick: () => History.rollback(pv, sn.id, `让项目文件回到「${sn.msg}」这一刻？当前状态会先存成快照。`, close) }, "↶ 回到这一刻")),
+        files, d.truncated ? h("div", { class: "k" }, "差异太长，只显示前一部分") : "", pre);
+    };
+    snaps.forEach((sn, i) => {
+      const el = h("button", { class: "hitem " + sn.kind, onclick: () => show(sn, el) },
+        h("i", { class: "dot" }), h("div", {}, h("b", {}, sn.msg), h("small", {}, `${label[sn.kind] || sn.kind} · ${new Date(sn.time * 1000).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}${i === 0 ? " · 当前" : ""}`), h("small", {}, sn.stat || "")));
+      list.append(el);
+      if (sn.id === focus || (!focus && i === 0)) setTimeout(() => show(sn, el));
+    });
+  },
+  async rollback(pv, id, question, after) {
+    if (!confirm(question)) return;
+    Sound.whoosh();
+    const r = await api.post("/api/rollback", { project: pv.id, id });
+    if (r.error) return toast("⚠️", "没能回滚", r.error);
+    W.jobs[r.job] = pv.id; W.mine.add(r.job);
+    after?.();
+    toast("↶", "回滚中", "文件回到快照后会自动重新构建和验收");
+  },
+};
 
 /* what a tool call is about, in a few characters */
 function toolArg(ev) {

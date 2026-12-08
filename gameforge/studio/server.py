@@ -10,6 +10,11 @@ Serves the single-page app (studio/web), the projects folder read-only (/files/.
   POST /api/rebuild {project, steps?}     rebuild a project (assets / levels / design / godot / qa)
   POST /api/agent   {project, message}    ask the agent (Claude Code or OpenCode, headless) to change something; streams its work
   POST /api/agent/stop                    stop the craftsman's current run
+  GET  /api/history/<p> · /api/history/<p>/<id>   chat-turn snapshots of the project's files; one snapshot's diff
+  POST /api/rollback {project, id}        restore the project's files to a snapshot (current state saved first), rebuild
+  POST /api/agent/new_session {project}   forget the craftsman's conversation for this project (next turn starts fresh)
+  POST /api/run_local {project, bot?}     play on this Mac: Godot window, or the web build in the default browser
+  POST /api/export {project, targets?}    release builds into projects/<p>/export/ (Godot: mac/windows/web; web: zip)
   GET  /api/settings · POST /api/settings  which backend/model the craftsman runs on, provider keys (returned masked)
   GET  /api/models                        providers and their tool-calling models (from OpenCode's catalog)
   POST /api/settings/test {model}         one tiny real request through OpenCode
@@ -42,6 +47,7 @@ sys.path.insert(0, str(GF))
 
 from forge import tools as forge_tools  # noqa: E402
 import agent_backends as AB  # noqa: E402
+import history as HIST  # noqa: E402
 
 forge_tools.load_all()
 
@@ -138,9 +144,9 @@ def project_card(p):
     assets = [d for d in (root / "assets").iterdir() if d.is_dir()] if (root / "assets").exists() else []
     docs = list((root / "design").rglob("*.md")) if (root / "design").exists() else []
     return {"id": p, "title": m.get("title", p), "title_en": m.get("title_en", ""), "genre": m.get("genre"),
-            "brief": m.get("brief", ""), "cover": cover, "assets": len(assets), "docs": len(docs),
+            "platform": m.get("platform", "godot"), "brief": m.get("brief", ""), "cover": cover, "assets": len(assets), "docs": len(docs),
             "qa": {"passed": qa["passed"], "ok": sum(g["ok"] for g in qa["gates"]), "total": len(qa["gates"])} if qa else None,
-            "updated": max((f.stat().st_mtime for f in root.rglob("*.json") if "godot" not in f.parts), default=0)}
+            "updated": max((f.stat().st_mtime for f in root.rglob("*.json") if "godot" not in f.parts and "web" not in f.parts), default=0)}
 
 
 def sprite_info(folder):
@@ -186,6 +192,9 @@ def asset_view(root, d):
             "check": chk.read_text()[:2000] if chk else ""}
 
 
+TEMPLATES = {}
+
+
 def project_view(p):
     from forge.design import load_all
     root = PROJECTS / p
@@ -202,6 +211,12 @@ def project_view(p):
                      "links": d["links"], "chars": d["chars"], "tables": [t["table"] for t in d["data"]],
                      "path": str(Path(d["path"]).relative_to(root)), "body": d["body"][:6000]})
     v["design"] = docs
+    v["platform"] = v["manifest"].get("platform", "godot")
+    if v["platform"] == "web" and (root / "web" / "index.html").exists():
+        v["play_url"] = f"/play/{p}/"
+    v["exports"] = exports_of(p)
+    if v["platform"] != "web":
+        v["templates"] = TEMPLATES.get("st") or TEMPLATES.setdefault("st", call("godot_templates"))
     v["tasks"] = next((t["rows"] for d in load_all(p) for t in d["data"] if t["table"] == "tasks"), [])
     gd = root / "godot" / "data"
     lv = json.loads((gd / "levels.json").read_text()) if (gd / "levels.json").exists() else None
@@ -326,7 +341,13 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
         if plat:
             call("platformer_levels", project=project, check_only=True)
         emit(job, "stage", stage="design", state="done")
-    if "engine" in steps:
+    if "engine" in steps and manifest(project).get("platform") == "web":
+        emit(job, "stage", stage="engine", state="run")
+        w = call("web_new", project=project)
+        emit(job, "item", stage="engine", kind="engine", name="网页版", files=sum(w["files"].values()), genre=w["genre"])
+        emit(job, "item", stage="engine", kind="import", name="精灵与数据", ok=w["check"]["passed"], files=w["sprites"] + w["data_files"])
+        emit(job, "stage", stage="engine", state="done")
+    elif "engine" in steps:
         emit(job, "stage", stage="engine", state="run")
         g = call("godot_new", project=project)
         emit(job, "item", stage="engine", kind="engine", name="Godot 工程", files=g["copied"], genre=g["genre"])
@@ -357,10 +378,22 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
 
 
 def shots(job, project):
-    """Title + gameplay frames for the shelf cover (opens a small Godot window for a few seconds)."""
+    """Title + gameplay frames for the shelf cover (Godot: a small window for a few seconds; web: headless browser)."""
     root = PROJECTS / project
     out = root / "review" / "shots"
     out.mkdir(parents=True, exist_ok=True)
+    if manifest(project).get("platform") == "web":
+        try:
+            r = call("web_screenshot", project=project, at=[2], query="mute=1", name="title")
+            if r["shots"]:
+                shutil.copy2(r["shots"][0], out / "title.png")
+            r = call("web_screenshot", project=project, at=[3, 8, 14], query="bot=1", name="play")
+            for i, f in enumerate(r["shots"], 1):
+                shutil.copy2(f, out / f"play_{i}.png")
+            emit(job, "item", stage="qa", kind="shots", name="截图", urls=[rel(f) + f"?t={int(time.time())}" for f in sorted(out.glob("*.png")) if f.name == "title.png" or re.fullmatch(r"play_\d\.png", f.name)])
+        except Exception as e:
+            emit(job, "log", text=f"截图失败：{e}")
+        return
     try:
         r = call("godot_screenshot", project=project, frames=90, every=89)
         if r["frames"]:
@@ -379,7 +412,7 @@ def job_forge(job, req):
     genre = req.get("genre", "platformer")
     emit(job, "status", text=f"开炉：《{title}》", project=project)
     r = call("project_new", project=project, title=title, title_en=req.get("title_en") or title, genre=genre,
-             brief=req.get("brief", ""), tagline=req.get("tagline") or req.get("brief", "")[:14],
+             platform=req.get("platform") or "godot", brief=req.get("brief", ""), tagline=req.get("tagline") or req.get("brief", "")[:14],
              tagline_en=req.get("tagline_en") or req.get("title_en") or title)
     if genre == "platformer" and not manifest(project).get("levels"):
         mp = PROJECTS / project / "project.json"
@@ -639,13 +672,37 @@ def stop_agent():
 
 
 
+def snapshot(job, p, msg, kind):
+    try:
+        sid = HIST.snap(PROJECTS / p, msg, kind)
+    except Exception as e:                       # history is a convenience: never fail a turn because of it
+        emit(job, "log", text=f"快照没存上：{e}")
+        return None
+    return sid
+
+
 def job_agent(job, req):
     p = req["project"]
     m = manifest(p)
     badge(job, "collaborator")
+    before = snapshot(job, p, "对话前的状态", "base")
     prompt = load_prompt("pro" if m.get("genre") == "custom" else "agent")
-    run_agent(job, p, req["message"], prompt.format(p=p, title=m.get("title"), genre=m.get("genre")), resume=True)
+    code_rules = load_prompt("code_web" if m.get("platform") == "web" else "code_godot").format(p=p)
+    run_agent(job, p, req["message"], prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules),
+              resume=True)
+    after = snapshot(job, p, req["message"].strip().splitlines()[0][:60] if req["message"].strip() else "工匠的改动", "turn")
+    if after:
+        emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
     gain(job, "agent")
+
+
+def job_rollback(job, req):
+    p, sid = req["project"], req["id"]
+    emit(job, "status", text=f"回到快照 {sid[:7]}", project=p)
+    before, after = HIST.rollback(PROJECTS / p, sid)
+    emit(job, "rolled_back", project=p, id=sid, before=before, after=after)
+    run_build(job, p, ("design", "engine", "qa"))
+    return p
 
 
 def job_create(job, req):
@@ -654,11 +711,52 @@ def job_create(job, req):
     project = req.get("project") or slug(req.get("title_en"), title)
     emit(job, "status", text=f"新建创作项目：《{title}》", project=project)
     r = call("project_new", project=project, title=title, title_en=req.get("title_en") or title, genre="custom",
-             brief=req.get("brief", ""), tagline=req.get("brief", "")[:14], tagline_en=req.get("title_en") or title)
+             platform=req.get("platform") or "godot", brief=req.get("brief", ""), tagline=req.get("brief", "")[:14], tagline_en=req.get("title_en") or title)
     badge(job, "first_spark")
     run_build(job, project, created=r["created"])
     gain(job, "project", why="新的创作项目")
     return project
+
+
+def job_export(job, req):
+    """Release builds: a web project zips its browser build; a Godot project exports mac / windows / web."""
+    p = req["project"]
+    m = manifest(p)
+    if m.get("platform") == "web":
+        emit(job, "status", text="打包网页版", project=p)
+        r = call("web_export", project=p)
+        emit(job, "export", project=p, target="web", ok=True, file=rel(Path(r["zip"])), mb=round(r["bytes"] / 1e6, 1))
+        return p
+    st = TEMPLATES["st"] = call("godot_templates")
+    if not st["installed"]:
+        emit(job, "export", project=p, target="all", ok=False, text=f"还没装 Godot {st['version']} 导出模板")
+        return p
+    for t in (req.get("targets") or ["mac", "windows", "web"]):
+        emit(job, "status", text={"mac": "导出 Mac 版", "windows": "导出 Windows 版", "web": "导出 Godot 网页版"}[t], project=p)
+        r = call("godot_export", project=p, targets=[t])
+        if r.get("error"):
+            emit(job, "export", project=p, target=t, ok=False, text=r["error"])
+            continue
+        o = r["targets"][t]
+        f = o.get("zip") or o.get("file")
+        emit(job, "export", project=p, target=t, ok=o["ok"], file=rel(Path(f)) if f else None, mb=o["mb"],
+             text="; ".join(o["errors"][:2]))
+    return p
+
+
+def exports_of(p):
+    d = PROJECTS / p / "export"
+    if not d.is_dir():
+        return []
+    out = []
+    for f in sorted(d.iterdir()):
+        if f.is_file() and f.suffix in (".zip", ".exe"):
+            out.append({"name": f.name, "url": rel(f), "mb": round(f.stat().st_size / 1e6, 1)})
+        elif f.is_dir():
+            for g in sorted(f.iterdir()):
+                if g.is_file() and g.suffix in (".zip", ".exe"):
+                    out.append({"name": g.name, "url": rel(g), "mb": round(g.stat().st_size / 1e6, 1), "target": f.name})
+    return out
 
 
 def worker():
@@ -668,7 +766,7 @@ def worker():
         emit(job, "job_start", kind=kind, req=req)
         t0 = time.time()
         try:
-            out = {"forge": job_forge, "agent": job_agent, "create": job_create,
+            out = {"forge": job_forge, "agent": job_agent, "create": job_create, "export": job_export, "rollback": job_rollback,
                    "rebuild": lambda j, r: run_build(j, r["project"], tuple(r.get("steps") or
                                                                            ("art", "audio", "levels", "design", "engine", "qa")))}[kind](job, req)
             emit(job, "job_done", kind=kind, project=out if isinstance(out, str) else req.get("project"),
@@ -699,6 +797,8 @@ class H(BaseHTTPRequestHandler):
         ct = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
         if path.suffix == ".woff2":
             ct = "font/woff2"
+        elif path.suffix in (".js", ".mjs"):
+            ct = "text/javascript"
         b = path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ct + ("; charset=utf-8" if ct.startswith("text/") or ct.endswith("javascript") else ""))
@@ -718,6 +818,14 @@ class H(BaseHTTPRequestHandler):
             return self._safe(WORKSHOP / "vendor" / "fusion-pixel", path[6:])
         if path.startswith("/files/"):
             return self._safe(PROJECTS, path[7:])
+        if path.startswith("/play/"):          # web builds: /play/<p>/... → projects/<p>/web/...
+            parts = path[6:].split("/", 1)
+            if len(parts) == 1:
+                self.send_response(302)
+                self.send_header("Location", f"/play/{parts[0]}/")
+                self.end_headers()
+                return
+            return self._safe(PROJECTS / parts[0] / "web", parts[1] or "index.html")
         if path == "/api/projects":
             ps = sorted((d.name for d in PROJECTS.iterdir() if d.is_dir() and not d.name.startswith(".")),
                         key=lambda p: -project_card(p)["updated"])
@@ -725,6 +833,16 @@ class H(BaseHTTPRequestHandler):
         if path.startswith("/api/project/"):
             v = project_view(path.split("/")[3])
             return self._json(v) if v else self._json({"error": "no such project"}, 404)
+        if path.startswith("/api/history/"):
+            parts = path[len("/api/history/"):].strip("/").split("/")
+            root = PROJECTS / parts[0]
+            if not parts[0] or "/" in parts[0] or ".." in parts[0] or not root.is_dir():
+                return self._json({"error": "no such project"}, 404)
+            if len(parts) == 1:
+                return self._json({"snapshots": HIST.log(root), "head": HIST.head(root) if (root / ".history").exists() else None})
+            if not re.fullmatch(r"[0-9a-f]{7,40}", parts[1]):
+                return self._json({"error": "bad id"}, 400)
+            return self._json(HIST.diff(root, parts[1]))
         if path == "/api/state":
             return self._json({**level_of(S["xp"]), "xp": S["xp"], "badges": [{"key": k, "title": BADGES[k][0], "desc": BADGES[k][1],
                                                                                  "icon": BADGES[k][2]} for k in S["badges"] if k in BADGES],
@@ -782,10 +900,22 @@ class H(BaseHTTPRequestHandler):
             return self._json(AB.test_connection(req.get("model") or AB.load()["model"]))
         if path == "/api/agent/stop":
             return self._json({"stopped": stop_agent()})
-        kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create"}.get(path)
+        if path == "/api/agent/new_session":
+            p = str(req.get("project", ""))
+            had = bool(S["sessions"].pop(p, None)) | bool(S.get("oc_sessions", {}).pop(p, None))
+            save_state()
+            emit(f"session-{int(time.time() * 1000) % 10 ** 8}", "session_reset", project=p)
+            return self._json({"reset": had})
+        if path == "/api/run_local":
+            if not (PROJECTS / str(req.get("project", ""))).is_dir():
+                return self._json({"error": "no such project"}, 404)
+            return self._json(call("play_local", project=req["project"], bot=bool(req.get("bot")),
+                                   base=f"http://localhost:{self.server.server_address[1]}"))
+        kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create",
+                "/api/export": "export", "/api/rollback": "rollback"}.get(path)
         if not kind:
             return self.send_error(404)
-        if kind in ("agent", "rebuild") and not (PROJECTS / str(req.get("project", ""))).is_dir():
+        if kind in ("agent", "rebuild", "export", "rollback") and not (PROJECTS / str(req.get("project", ""))).is_dir():
             return self._json({"error": "no such project"}, 404)
         job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
         JOBS.put((kind, job, req))
