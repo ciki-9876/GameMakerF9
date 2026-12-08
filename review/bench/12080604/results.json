@@ -1,0 +1,274 @@
+{
+ "stamp": "12080604",
+ "tasks": [
+  "forge",
+  "hero",
+  "free"
+ ],
+ "runs": [
+  {
+   "backend": "claude",
+   "tasks": {
+    "forge": {
+     "job": "forge-38689261",
+     "ok": true,
+     "seconds": 100.0,
+     "agent_runs": 1,
+     "steps": 23,
+     "cost": 0.4889,
+     "tokens": {
+      "input": 335845,
+      "output": 7696
+     },
+     "qa": [
+      7,
+      8
+     ],
+     "project": "bench_claude_forge_12080604",
+     "tools": 22,
+     "error": null,
+     "success": false
+    },
+    "hero": {
+     "job": "agent-38789298",
+     "ok": true,
+     "seconds": 60.3,
+     "agent_runs": 1,
+     "steps": 12,
+     "cost": 0.3201,
+     "tokens": {
+      "input": 393077,
+      "output": 2303
+     },
+     "qa": null,
+     "project": "bench_claude_forge_12080604",
+     "tools": 11,
+     "error": null,
+     "recipe_changed": [
+      "hero.json"
+     ],
+     "qa_after": [
+      8,
+      8
+     ],
+     "success": true
+    },
+    "free": {
+     "project": "bench_claude_free_12080604",
+     "create": {
+      "job": "create-38860245",
+      "ok": true,
+      "seconds": 2.4,
+      "agent_runs": 0,
+      "steps": 0,
+      "cost": 0.0,
+      "tokens": {
+       "input": 0,
+       "output": 0
+      },
+      "qa": [
+       8,
+       8
+      ],
+      "project": "bench_claude_free_12080604",
+      "tools": 0,
+      "error": null
+     },
+     "turns": [
+      {
+       "job": "agent-38862675",
+       "ok": true,
+       "seconds": 240.9,
+       "agent_runs": 1,
+       "steps": 39,
+       "cost": 1.3852,
+       "tokens": {
+        "input": 1509435,
+        "output": 25488
+       },
+       "qa": null,
+       "project": "bench_claude_free_12080604",
+       "tools": 37,
+       "error": null
+      },
+      {
+       "job": "agent-39103586",
+       "ok": true,
+       "seconds": 212.9,
+       "agent_runs": 1,
+       "steps": 35,
+       "cost": 2.3919,
+       "tokens": {
+        "input": 1212292,
+        "output": 24142
+       },
+       "qa": null,
+       "project": "bench_claude_free_12080604",
+       "tools": 34,
+       "error": null
+      },
+      {
+       "job": "agent-39316486",
+       "ok": true,
+       "seconds": 151.3,
+       "agent_runs": 1,
+       "steps": 43,
+       "cost": 3.6384,
+       "tokens": {
+        "input": 3126970,
+        "output": 15463
+       },
+       "qa": null,
+       "project": "bench_claude_free_12080604",
+       "tools": 41,
+       "error": null
+      }
+     ],
+     "qa_after": [
+      8,
+      8
+     ],
+     "own_tests": 6,
+     "seconds": 607.5,
+     "cost": 7.4155,
+     "steps": 117,
+     "turns_ok": 3,
+     "success": true
+    }
+   },
+   "model": "Claude Code（本机登录的默认模型）"
+  },
+  {
+   "backend": "opencode",
+   "tasks": {
+    "forge": {
+     "job": "forge-39469475",
+     "ok": true,
+     "seconds": 203.1,
+     "agent_runs": 1,
+     "steps": 10,
+     "cost": 0.0,
+     "tokens": {
+      "input": 265674,
+      "output": 5951
+     },
+     "qa": [
+      8,
+      8
+     ],
+     "project": "bench_opencode_forge_12080604",
+     "tools": 36,
+     "error": null,
+     "success": true
+    },
+    "hero": {
+     "job": "agent-39672609",
+     "ok": true,
+     "seconds": 43.6,
+     "agent_runs": 1,
+     "steps": 7,
+     "cost": 0.0,
+     "tokens": {
+      "input": 117031,
+      "output": 471
+     },
+     "qa": null,
+     "project": "bench_opencode_forge_12080604",
+     "tools": 6,
+     "error": null,
+     "recipe_changed": [
+      "hero.json"
+     ],
+     "qa_after": [
+      8,
+      8
+     ],
+     "success": true
+    },
+    "free": {
+     "project": "bench_opencode_free_12080604",
+     "create": {
+      "job": "create-39729899",
+      "ok": true,
+      "seconds": 2.4,
+      "agent_runs": 0,
+      "steps": 0,
+      "cost": 0.0,
+      "tokens": {
+       "input": 0,
+       "output": 0
+      },
+      "qa": [
+       8,
+       8
+      ],
+      "project": "bench_opencode_free_12080604",
+      "tools": 0,
+      "error": null
+     },
+     "turns": [
+      {
+       "job": "agent-39732318",
+       "ok": true,
+       "seconds": 418.1,
+       "agent_runs": 1,
+       "steps": 47,
+       "cost": 0.0,
+       "tokens": {
+        "input": 3250340,
+        "output": 14644
+       },
+       "qa": null,
+       "project": "bench_opencode_free_12080604",
+       "tools": 88,
+       "error": null
+      },
+      {
+       "job": "agent-40150432",
+       "ok": true,
+       "seconds": 404.2,
+       "agent_runs": 1,
+       "steps": 24,
+       "cost": 0.0,
+       "tokens": {
+        "input": 2904918,
+        "output": 12947
+       },
+       "qa": null,
+       "project": "bench_opencode_free_12080604",
+       "tools": 28,
+       "error": null
+      },
+      {
+       "job": "agent-40554645",
+       "ok": true,
+       "seconds": 201.4,
+       "agent_runs": 1,
+       "steps": 18,
+       "cost": 0.0,
+       "tokens": {
+        "input": 2640699,
+        "output": 5473
+       },
+       "qa": null,
+       "project": "bench_opencode_free_12080604",
+       "tools": 27,
+       "error": null
+      }
+     ],
+     "qa_after": [
+      8,
+      8
+     ],
+     "own_tests": 5,
+     "seconds": 1026.1,
+     "cost": 0.0,
+     "steps": 89,
+     "turns_ok": 3,
+     "success": true
+    }
+   },
+   "model": "opencode/deepseek-v4.1-flash-free"
+  }
+ ]
+}

@@ -1,0 +1,146 @@
+{
+ "passed": true,
+ "gates": [
+  {
+   "gate": "资产",
+   "ok": true,
+   "detail": "5 份资产检查，0 项失败",
+   "seconds": 0.0
+  },
+  {
+   "gate": "数据引用",
+   "ok": true,
+   "detail": "5 张数据表、0 种敌人、0 段对白、28 个界面字符串键，引用全部有效",
+   "seconds": 0.0
+  },
+  {
+   "gate": "设计文档",
+   "ok": true,
+   "detail": "8 项规则全部通过",
+   "seconds": 0.0
+  },
+  {
+   "gate": "剧情对白",
+   "ok": true,
+   "detail": "不适用：还没有对白脚本",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "关卡",
+   "ok": true,
+   "detail": "不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "数值",
+   "ok": true,
+   "detail": "不适用：还没有可模拟的数值表",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "引擎运行",
+   "ok": true,
+   "detail": "0 个错误",
+   "seconds": 1.6
+  },
+  {
+   "gate": "测试与试玩",
+   "ok": true,
+   "detail": "单元测试 20/20；机器人 通关，事件 ['seed 1: alive 722 m, 25 clamps', 'seed 7: alive 722 m, 21 clamps', 'seed 42: alive 722 m, 24 clamps']；机器人 通关，事件 ['seed 1: alive 40s, 1512 pts (262 m, 90 ore, 7 gems) vs holder 992', 'seed 7: alive 40s, 1062 pts (262 m, 80 ore, 0 gems) vs holder 962', 'seed 42: alive 40s, 1252 pts (262 m, 89 ore, 2 gems) vs holder 982']",
+   "seconds": 0.1,
+   "bots": [
+    {
+     "name": "bot_cart.mjs",
+     "file": "bot_cart.mjs",
+     "ok": true,
+     "won": true,
+     "runs": [
+      {
+       "seed": 1,
+       "alive": true,
+       "distance": 722,
+       "clamps": 25,
+       "lands": 14,
+       "speed": 2.95
+      },
+      {
+       "seed": 7,
+       "alive": true,
+       "distance": 722,
+       "clamps": 21,
+       "lands": 17,
+       "speed": 2.95
+      },
+      {
+       "seed": 42,
+       "alive": true,
+       "distance": 722,
+       "clamps": 24,
+       "lands": 15,
+       "speed": 2.95
+      }
+     ],
+     "events": [
+      "seed 1: alive 722 m, 25 clamps",
+      "seed 7: alive 722 m, 21 clamps",
+      "seed 42: alive 722 m, 24 clamps"
+     ],
+     "wall_s": 0.017
+    },
+    {
+     "name": "bot_player.mjs",
+     "file": "bot_player.mjs",
+     "ok": true,
+     "won": true,
+     "runs": [
+      {
+       "seed": 1,
+       "bot": {
+        "alive": true,
+        "seconds": 40,
+        "score": 1512,
+        "distance": 262,
+        "ore": 90,
+        "gems": 7
+       },
+       "holder": 992
+      },
+      {
+       "seed": 7,
+       "bot": {
+        "alive": true,
+        "seconds": 40,
+        "score": 1062,
+        "distance": 262,
+        "ore": 80,
+        "gems": 0
+       },
+       "holder": 962
+      },
+      {
+       "seed": 42,
+       "bot": {
+        "alive": true,
+        "seconds": 40,
+        "score": 1252,
+        "distance": 262,
+        "ore": 89,
+        "gems": 2
+       },
+       "holder": 982
+      }
+     ],
+     "events": [
+      "seed 1: alive 40s, 1512 pts (262 m, 90 ore, 7 gems) vs holder 992",
+      "seed 7: alive 40s, 1062 pts (262 m, 80 ore, 0 gems) vs holder 962",
+      "seed 42: alive 40s, 1252 pts (262 m, 89 ore, 2 gems) vs holder 982"
+     ],
+     "wall_s": 0.009
+    }
+   ]
+  }
+ ]
+}

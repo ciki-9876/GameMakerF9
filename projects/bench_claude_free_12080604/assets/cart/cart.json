@@ -1,0 +1,25 @@
+{
+ "name": "cart",
+ "cell": [
+  20,
+  21
+ ],
+ "origin": [
+  10.0,
+  16.4
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "roll",
+   "row": 0,
+   "count": 3,
+   "fps": 12,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

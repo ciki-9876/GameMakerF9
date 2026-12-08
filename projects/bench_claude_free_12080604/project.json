@@ -1,0 +1,14 @@
+{
+ "name": "bench_claude_free_12080604",
+ "title": "磁石小矿车",
+ "title_en": "Magnet Cart",
+ "genre": "custom",
+ "style": "ember",
+ "platform": "web",
+ "brief": "矿洞里一辆小矿车沿轨道自动前进，玩家按住空格让磁铁吸起头顶的铁轨跳过断口，松开落下。收集矿石，撞墙结束。",
+ "ui_kit": "forge_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title"
+ }
+}

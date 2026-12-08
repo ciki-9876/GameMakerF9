@@ -1,0 +1,36 @@
+{"name": "cart", "style": "ember",
+ "materials": {"r": {"c": "rust:2", "jitter": 0.12}, "b": "grey:3", "k": "grey:1", "s": "grey:5",
+               "o": {"c": "gold:3", "jitter": 0.2}, "O": "gold:4", "m": "red:2", "t": "grey:5", "p": "grey:2"},
+ "parts": {
+  "body": {"ops": [
+   {"box": [2, 1, 2, 17, 6, 2], "m": "k"},
+   {"box": [1, 0, 3, 18, 7, 9], "m": "r"},
+   {"box": [2, 1, 5, 17, 6, 9], "m": null},
+   {"box": [1, 0, 9, 18, 7, 9], "m": "b", "paint": true},
+   {"box": [5, 7, 3, 5, 7, 9], "m": "b", "paint": true},
+   {"box": [14, 7, 3, 14, 7, 9], "m": "b", "paint": true},
+   {"box": [1, 7, 3, 18, 7, 3], "m": "b", "paint": true},
+   {"ellipsoid": [9.5, 3.5, 8.5, 6.5, 2.5, 2], "m": "o"},
+   {"noise": {"m": "o", "alt": "O", "p": 0.3, "seed": 3}},
+   {"box": [9, 3, 10, 10, 4, 10], "m": "p"},
+   {"box": [6, 3, 11, 13, 4, 11], "m": "m"},
+   {"box": [6, 3, 12, 7, 4, 13], "m": "m"},
+   {"box": [12, 3, 12, 13, 4, 13], "m": "m"},
+   {"box": [6, 3, 13, 7, 4, 13], "m": "t", "paint": true},
+   {"box": [12, 3, 13, 13, 4, 13], "m": "t", "paint": true}]},
+  "wheel_a": {"parent": "body", "pivot": [4.5, 4, 1.5], "ops": [
+   {"cyl": [4.5, 1.5, 6, 8, 1.6], "axis": "y", "m": "k"},
+   {"cyl": [4.5, 1.5, -1, 1, 1.6], "axis": "y", "m": "k"},
+   {"box": [3, 8, 1, 6, 8, 2], "m": "s", "paint": true},
+   {"box": [4, 8, 0, 5, 8, 0], "m": "s", "paint": true}]},
+  "wheel_b": {"parent": "body", "pivot": [14.5, 4, 1.5], "ops": [
+   {"cyl": [14.5, 1.5, 6, 8, 1.6], "axis": "y", "m": "k"},
+   {"cyl": [14.5, 1.5, -1, 1, 1.6], "axis": "y", "m": "k"},
+   {"box": [13, 8, 1, 16, 8, 2], "m": "s", "paint": true},
+   {"box": [14, 8, 0, 15, 8, 0], "m": "s", "paint": true}]}
+ },
+ "anims": {"roll": {"frames": 3, "fps": 12, "loop": true, "keys": {
+   "wheel_a": [[0, {"rot": [0, 0, 0]}], [2, {"rot": [0, 120, 0]}]],
+   "wheel_b": [[0, {"rot": [0, 0, 0]}], [2, {"rot": [0, 120, 0]}]],
+   "body": [[0, {"pos": [0, 0, 0]}], [1, {"pos": [0, 0, 1]}], [2, {"pos": [0, 0, 0]}]]}}},
+ "render": {"dirs": 1, "outline": true, "projection": {"kind": "oblique", "ky": 0.35, "kz": 1}}}

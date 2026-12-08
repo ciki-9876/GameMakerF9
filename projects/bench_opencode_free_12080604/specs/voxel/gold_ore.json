@@ -1,0 +1,12 @@
+{"name": "gold_ore", "style": "ember",
+ "materials": {"g": {"c": "gold:3", "jitter": 0.15}, "G": "gold:4", "d": "gold:2", "r": "grey:3"},
+ "ops": [
+  {"ellipsoid": [4, 3, 1, 4, 2.5, 1.2], "m": "r"},
+  {"ellipsoid": [3, 3, 2.5, 2.4, 2, 1.8], "m": "g"},
+  {"ellipsoid": [5.5, 3.5, 2, 1.8, 1.6, 1.5], "m": "g"},
+  {"noise": {"m": "g", "alt": "d", "p": 0.15, "seed": 5}},
+  {"box": [2, 3, 4, 3, 3, 4], "m": "G"},
+  {"box": [6, 4, 3, 6, 4, 3], "m": "G"}
+ ],
+ "anims": {"idle": {"frames": 1}},
+ "render": {"dirs": 1, "outline": true, "projection": {"kind": "oblique", "ky": 0.5, "kz": 1}}}

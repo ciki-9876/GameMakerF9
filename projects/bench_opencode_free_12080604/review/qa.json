@@ -1,0 +1,96 @@
+{
+ "passed": true,
+ "gates": [
+  {
+   "gate": "资产",
+   "ok": true,
+   "detail": "5 份资产检查，0 项失败",
+   "seconds": 0.0
+  },
+  {
+   "gate": "数据引用",
+   "ok": true,
+   "detail": "5 张数据表、0 种敌人、0 段对白、28 个界面字符串键，引用全部有效",
+   "seconds": 0.0
+  },
+  {
+   "gate": "设计文档",
+   "ok": true,
+   "detail": "8 项规则全部通过",
+   "seconds": 0.0
+  },
+  {
+   "gate": "剧情对白",
+   "ok": true,
+   "detail": "不适用：还没有对白脚本",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "关卡",
+   "ok": true,
+   "detail": "不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "数值",
+   "ok": true,
+   "detail": "不适用：还没有可模拟的数值表",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "引擎运行",
+   "ok": true,
+   "detail": "0 个错误",
+   "seconds": 1.6
+  },
+  {
+   "gate": "测试与试玩",
+   "ok": true,
+   "detail": "单元测试 18/18；机器人 通关，bot botPlay，seconds 30",
+   "seconds": 0.1,
+   "bots": [
+    {
+     "name": "bot_cart.mjs",
+     "file": "bot_cart.mjs",
+     "ok": true,
+     "won": true,
+     "bot": "botPlay",
+     "seconds": 30,
+     "runs": [
+      {
+       "seed": 1,
+       "alive": true,
+       "seconds": 30,
+       "distance": 172,
+       "score": 952,
+       "ore": 53,
+       "gems": 5
+      },
+      {
+       "seed": 7,
+       "alive": true,
+       "seconds": 30,
+       "distance": 172,
+       "score": 752,
+       "ore": 58,
+       "gems": 0
+      },
+      {
+       "seed": 42,
+       "alive": true,
+       "seconds": 30,
+       "distance": 172,
+       "score": 892,
+       "ore": 67,
+       "gems": 1
+      }
+     ],
+     "wall_s": 0.009
+    }
+   ]
+  }
+ ]
+}

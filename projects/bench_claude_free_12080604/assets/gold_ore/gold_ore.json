@@ -1,0 +1,25 @@
+{
+ "name": "gold_ore",
+ "cell": [
+  11,
+  9
+ ],
+ "origin": [
+  5.5,
+  6.75
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

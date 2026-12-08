@@ -38,3 +38,4 @@ pixel-refs/
 
 # 字体压缩包（已解出的 woff2 与 OFL 许可证保留）
 vendor/fusion-pixel/fp.zip
+projects/*/review/workbench/
