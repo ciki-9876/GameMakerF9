@@ -1,0 +1,7 @@
+["coin", "explosion", "hurt", "death", "fanfare", "ui_click", "ui_confirm",
+ {"name": "build", "preset": "chest", "freq": 330},
+ {"name": "wave", "preset": "powerup", "freq": 300},
+ {"name": "shoot_arrow", "preset": "slash", "freq": 3000, "decay": 0.06},
+ {"name": "shoot_cannon", "preset": "explosion", "decay": 0.15},
+ {"name": "shoot_frost", "preset": "laser", "freq": 2200, "decay": 0.08},
+ {"name": "upgrade", "preset": "pickup", "freq": 660}]

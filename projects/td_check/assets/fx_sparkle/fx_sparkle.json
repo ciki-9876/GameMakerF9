@@ -1,0 +1,23 @@
+{
+ "name": "fx_sparkle",
+ "cell": [
+  14,
+  14
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 5,
+   "fps": 16,
+   "loop": false
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_sparkle",
+  "effect": "sparkle",
+  "size": 14,
+  "frames": 5
+ }
+}

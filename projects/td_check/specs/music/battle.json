@@ -1,0 +1,4 @@
+{"name": "music_battle", "bpm": 128, "key": "D", "mode": "minor", "seed": 17, "feel": "drive",
+ "sections": {"A": {"chords": ["i", "VI", "VII", "i", "i", "VI", "iv", "V"], "bass": "octave", "drums": "drive", "arp": false},
+              "B": {"chords": ["iv", "VI", "VII", "i", "iv", "VI", "V", "V"], "bass": "walk", "drums": "drive", "arp": true}},
+ "form": ["A", "B", "A'"]}

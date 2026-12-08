@@ -1,0 +1,16 @@
+{
+ "name": "cards_check",
+ "title": "烛火牌局",
+ "title_en": "Candle Duel",
+ "genre": "cards",
+ "style": "ember",
+ "platform": "web",
+ "brief": "在地下洞穴里用一副小牌组连打五场，最后击败蛮兵首领。",
+ "ui_kit": "ember_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title",
+  "level": "music_duel",
+  "boss": "music_boss"
+ }
+}

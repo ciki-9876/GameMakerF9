@@ -1,0 +1,16 @@
+{
+ "name": "td_check",
+ "title": "守塔试炉",
+ "title_en": "Tower Check",
+ "genre": "towerdef",
+ "style": "ember",
+ "platform": "web",
+ "brief": "林间小路上，用弓箭、火炮和寒霜塔守住魔力水晶。",
+ "ui_kit": "grove_ui",
+ "ui_material": "wood",
+ "td_theme": "meadow",
+ "music": {
+  "title": "music_title",
+  "level": "music_battle"
+ }
+}

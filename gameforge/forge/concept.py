@@ -62,7 +62,10 @@ def apply(project, brief, title=None):
     root = WORKSHOP / "projects" / project
     mp = root / "project.json"
     m = json.loads(mp.read_text())
-    if m.get("genre") != "platformer":       # topdown keeps its crypt kit; only the cast and music change
+    if m.get("genre") == "towerdef":         # tower defense: the map palette follows the brief
+        theme = pick_theme(brief)
+        m["td_theme"] = {"desert": "desert", "snow": "snow", "cavern": "crypt", "ruins": "crypt"}.get(theme, "meadow")
+    elif m.get("genre") != "platformer":     # topdown and cards keep their kit; only the cast and music change
         theme = None
     else:
         theme = pick_theme(brief)
@@ -97,6 +100,8 @@ def apply(project, brief, title=None):
         changed.append("specs/char/keeper.json")
     if d.get("music"):
         for f in sorted((root / "specs" / "music").glob("*.json")):
+            if "boss" in f.stem:             # the boss track keeps its own drive
+                continue
             sp = json.loads(f.read_text())
             bpm, key, mode, feel = d["music"]["title" if "title" in f.stem else "level"]
             sp.update({"bpm": bpm, "key": key, "mode": mode, "feel": feel})

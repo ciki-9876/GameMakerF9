@@ -1,0 +1,133 @@
+{
+ "name": "brute",
+ "cell": [
+  47,
+  56
+ ],
+ "origin": [
+  23.5,
+  40.9
+ ],
+ "dirs": [
+  "s",
+  "e",
+  "n",
+  "w"
+ ],
+ "anims": [
+  {
+   "name": "idle_s",
+   "row": 0,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_e",
+   "row": 1,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_n",
+   "row": 2,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_w",
+   "row": 3,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "attack_s",
+   "row": 4,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_e",
+   "row": 5,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_n",
+   "row": 6,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "attack_w",
+   "row": 7,
+   "count": 7,
+   "fps": 14,
+   "loop": false
+  },
+  {
+   "name": "hurt_s",
+   "row": 8,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_e",
+   "row": 9,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_n",
+   "row": 10,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_w",
+   "row": 11,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_s",
+   "row": 12,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_e",
+   "row": 13,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_n",
+   "row": 14,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_w",
+   "row": 15,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

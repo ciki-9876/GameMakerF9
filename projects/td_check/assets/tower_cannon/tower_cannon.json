@@ -1,0 +1,25 @@
+{
+ "name": "tower_cannon",
+ "cell": [
+  12,
+  21
+ ],
+ "origin": [
+  6.0,
+  15.5
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

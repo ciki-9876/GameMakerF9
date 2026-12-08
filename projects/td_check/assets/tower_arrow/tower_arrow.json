@@ -1,0 +1,25 @@
+{
+ "name": "tower_arrow",
+ "cell": [
+  12,
+  25
+ ],
+ "origin": [
+  6.0,
+  20.0
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 1,
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

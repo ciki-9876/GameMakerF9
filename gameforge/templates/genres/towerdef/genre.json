@@ -1,0 +1,12 @@
+{
+  "id": "towerdef",
+  "title": "塔防",
+  "title_en": "Tower defense",
+  "summary": "Build and upgrade towers along a fixed road; waves of ground and flying enemies walk to the crystal. Three maps, three tower types, four enemies with a boss. Web only.",
+  "benchmark": "Kingdom Rush, Bloons TD",
+  "platforms": ["web"],
+  "exclude": [],
+  "level_tool": null,
+  "balance_tool": null,
+  "bots": ["bot_td.mjs"]
+}

@@ -1,0 +1,7 @@
+== ui:ember_ui: 6/6 通过
+  [PASS] 全部部件像素规范（无半透明、在调色板内）：27 个部件
+  [PASS] 九宫格边距 < 尺寸一半：panel 6, dialog 8
+  [PASS] 按钮 4 态齐全且互不相同
+  [PASS] 字体覆盖 0-9 A-Z 及常用标点
+  [PASS] 中文像素字体清晰（无半透明像素）：fusion-pixel-10px-proportional-zh_hans.otf.woff2
+  [PASS] 中文字体覆盖游戏常用字：44 字全有

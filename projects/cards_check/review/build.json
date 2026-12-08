@@ -1,0 +1,37 @@
+{
+ "check": {
+  "title": "build:cards_check",
+  "passed": true,
+  "items": [
+   {
+    "check": "网页版组装",
+    "ok": true,
+    "detail": "12 个精灵、6 个数据文件"
+   }
+  ]
+ },
+ "web_new": {
+  "web": "/Users/macbook/Applications/游戏工坊/projects/cards_check/web",
+  "genre": "cards",
+  "files": {
+   "core": 12,
+   "genre": 6,
+   "own": 0
+  },
+  "sprites": 12,
+  "images": 28,
+  "assets_copied": 0,
+  "data_files": 6,
+  "url": "/play/cards_check/",
+  "check": {
+   "passed": true,
+   "items": [
+    {
+     "check": "game/boot.js present",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 0.0
+}

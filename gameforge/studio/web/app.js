@@ -240,8 +240,8 @@ addEventListener("hashchange", render);
 const GENRES = [
   { id: "topdown", name: "俯视角动作", sub: "房间 · 近战 · 掉落", draw: drawTopdown },
   { id: "platformer", name: "横版平台", sub: "精准跳跃 · 收集 · 检查点", draw: drawPlatformer },
-  { id: "cards", name: "卡牌构筑", sub: "即将加入", locked: true, draw: drawCards },
-  { id: "td", name: "塔防", sub: "即将加入", locked: true, draw: drawTD },
+  { id: "towerdef", name: "塔防", sub: "造塔 · 升级 · 波次", draw: drawTD },
+  { id: "cards", name: "卡牌构筑", sub: "能量 · 意图 · 每战选牌", draw: drawCards },
   { id: "anime", name: "二次元画风", sub: "需接入云端模型", locked: true, draw: drawAnime },
 ];
 const IDEAS = [
@@ -250,6 +250,8 @@ const IDEAS = [
   { title: "纸鸢归途", en: "Kite Home", genre: "platformer", brief: "断了线的纸鸢少女乘着风穿过屋檐与竹林，在日落前回到放风筝的孩子身边。" },
   { title: "苔藓骑士", en: "Moss Knight", genre: "topdown", brief: "沉睡百年的苔藓骑士醒来，发现城堡被蘑菇占领，只好一间一间地打回去。" },
   { title: "星砂邮差", en: "Stardust Post", genre: "platformer", brief: "在漂浮的群岛之间送信的小邮差，靠二段跳和风铃找到每一位收件人。" },
+  { title: "沙丘守望", en: "Dune Watch", genre: "towerdef", brief: "沙漠绿洲的最后一口井，商队的守卫要沿着峡谷造塔，挡住一波波沙虫和骷髅。" },
+  { title: "烛火牌局", en: "Candle Duel", genre: "cards", brief: "地下洞穴里的烛火剑士，用一副小小的牌组连打五场，最后击败蛮兵首领。" },
 ];
 const FREE_IDEAS = [
   { title: "回声", en: "Echo", brief: "一只看不见的小蝙蝠在漆黑的洞穴里飞。按键发出声波，声波碰到的墙壁会亮起来再慢慢暗下去；声波也会惊醒沉睡的东西。找到出口。" },
@@ -262,10 +264,15 @@ const PLATFORMS = [["web", "网页", "浏览器里直接玩"], ["godot", "Godot"
 function platformPick(getGenre) {
   const el = h("div", { class: "plat" }, h("span", {}, "运行平台"));
   const sync = () => {
-    const g = getGenre(), webOk = g !== "topdown";
+    const g = getGenre(), webOk = g !== "topdown", godotOk = !["towerdef", "cards"].includes(g);
     let cur = localStorage.getItem("studio.platform") || "web";
     if (!webOk && cur === "web") cur = "godot";
-    $$("button", el).forEach((b) => { b.classList.toggle("on", b.dataset.p === cur); b.disabled = b.dataset.p === "web" && !webOk; b.title = b.disabled ? "俯视角题材暂时只有 Godot 版" : ""; });
+    if (!godotOk) cur = "web";
+    $$("button", el).forEach((b) => {
+      b.classList.toggle("on", b.dataset.p === cur);
+      b.disabled = b.dataset.p === "web" ? !webOk : !godotOk;
+      b.title = !b.disabled ? "" : b.dataset.p === "web" ? "俯视角题材暂时只有 Godot 版" : "这个题材只有网页版";
+    });
     el.value = cur;
   };
   for (const [id, nm, ds] of PLATFORMS) el.append(h("button", { "data-p": id, onclick: () => { localStorage.setItem("studio.platform", id); sync(); Sound.click(); } }, h("b", {}, nm), h("small", {}, ds)));
@@ -407,6 +414,8 @@ const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码",
 const SUGGEST = {
   custom: ["把玩法写成核心循环文稿", "给主角画一套动作", "实现第一个系统并写测试", "截一张图看看现在的样子", "做一组音效", "下一步该做什么？"],
   platformer: ["主角换成蓝色头发", "第二关再难一点", "加一个会跳的新敌人", "把守林人的对白改得更俏皮", "跳得更高一点", "多放些萤火"],
+  towerdef: ["加一种会飞的快速敌人", "第一张地图简单一点", "冰塔的减速再强一点", "加一座会连锁闪电的塔", "地图换成雪地"],
+  cards: ["加一张会吸血的攻击牌", "首领再难一点", "加一种会召唤小怪的敌人", "起始牌组多一张格挡", "每赢一场多回点血"],
   topdown: ["主角的剑换成斧头", "加一种会远程攻击的敌人", "让骷髅更耐打", "把开场对白改得更俏皮", "多做一个宝箱房"],
 };
 

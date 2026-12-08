@@ -1,0 +1,53 @@
+== sfx:td_check: 52/52 通过
+  [PASS] coin: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] coin: 无直流偏移：-0.0008
+  [PASS] coin: 时长合理：0.24s
+  [PASS] coin: 首尾无爆音
+  [PASS] explosion: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] explosion: 无直流偏移：-0.0007
+  [PASS] explosion: 时长合理：0.70s
+  [PASS] explosion: 首尾无爆音
+  [PASS] hurt: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] hurt: 无直流偏移：-0.0035
+  [PASS] hurt: 时长合理：0.19s
+  [PASS] hurt: 首尾无爆音
+  [PASS] death: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] death: 无直流偏移：-0.0009
+  [PASS] death: 时长合理：0.70s
+  [PASS] death: 首尾无爆音
+  [PASS] fanfare: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] fanfare: 无直流偏移：-0.0005
+  [PASS] fanfare: 时长合理：1.05s
+  [PASS] fanfare: 首尾无爆音
+  [PASS] ui_click: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_click: 无直流偏移：-0.0035
+  [PASS] ui_click: 时长合理：0.04s
+  [PASS] ui_click: 首尾无爆音
+  [PASS] ui_confirm: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] ui_confirm: 无直流偏移：-0.0026
+  [PASS] ui_confirm: 时长合理：0.12s
+  [PASS] ui_confirm: 首尾无爆音
+  [PASS] build: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] build: 无直流偏移：-0.0001
+  [PASS] build: 时长合理：0.55s
+  [PASS] build: 首尾无爆音
+  [PASS] wave: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] wave: 无直流偏移：-0.0013
+  [PASS] wave: 时长合理：0.50s
+  [PASS] wave: 首尾无爆音
+  [PASS] shoot_arrow: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] shoot_arrow: 无直流偏移：-0.0007
+  [PASS] shoot_arrow: 时长合理：0.09s
+  [PASS] shoot_arrow: 首尾无爆音
+  [PASS] shoot_cannon: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] shoot_cannon: 无直流偏移：-0.0017
+  [PASS] shoot_cannon: 时长合理：0.25s
+  [PASS] shoot_cannon: 首尾无爆音
+  [PASS] shoot_frost: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] shoot_frost: 无直流偏移：-0.0004
+  [PASS] shoot_frost: 时长合理：0.13s
+  [PASS] shoot_frost: 首尾无爆音
+  [PASS] upgrade: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] upgrade: 无直流偏移：-0.0019
+  [PASS] upgrade: 时长合理：0.17s
+  [PASS] upgrade: 首尾无爆音

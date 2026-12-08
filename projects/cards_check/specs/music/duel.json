@@ -1,0 +1,1 @@
+{"name": "music_duel", "bpm": 112, "key": "A", "mode": "minor", "seed": 23, "feel": "explore", "sections": {"A": {"chords": ["i", "VII", "VI", "V", "i", "VII", "iv", "V"], "bass": "pulse", "drums": "walk", "arp": false}, "B": {"chords": ["iv", "i", "VI", "III", "iv", "VI", "V", "V"], "bass": "walk", "drums": "drive", "arp": true}}, "form": ["A", "B", "A'"]}

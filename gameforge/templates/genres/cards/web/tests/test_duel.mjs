@@ -1,0 +1,69 @@
+// Card battle rules (SYS-DUEL): turns refill energy and draw a hand, cards cost energy, damage goes through block,
+// weak and vulnerable change damage, enemies follow their shown intents, a won fight moves the run on.
+import { Data } from "../core/data.js";
+import { Run, Fight, damage, rules, fights } from "../game/cards.js";
+
+const fresh = (seed = 3) => new Run(Data, seed);
+
+export function test_start_of_turn(t) {
+  const f = fresh().fight(), R = rules(Data);
+  t.eq(f.energy, R.energy, "energy is full");
+  t.eq(f.hand.length, Math.min(R.hand, R.deck.length), "a full hand is drawn");
+  t.ok(f.alive().every((e) => e.intent), "every enemy shows an intent");
+}
+
+export function test_cards_cost_energy(t) {
+  const f = fresh().fight();
+  const c = f.hand.find((x) => (x.C.cost ?? 1) > 0);
+  const before = f.energy;
+  t.ok(f.play(c, 0), "plays a card");
+  t.eq(f.energy, before - (c.C.cost ?? 1), "pays its cost");
+  t.ok(!f.hand.includes(c), "the card leaves the hand");
+  f.energy = 0;
+  const d = f.hand.find((x) => (x.C.cost ?? 1) > 0);
+  if (d) t.ok(!f.play(d, 0), "can't play without energy");
+}
+
+export function test_block_soaks_damage(t) {
+  const f = fresh().fight(), e = f.enemies[0];
+  e.block = 4; const hp = e.hp;
+  f.hit(f.hero, e, 6);
+  t.eq(e.block, 0, "block is used up");
+  t.eq(e.hp, hp - 2, "the rest goes through");
+}
+
+export function test_weak_and_vulnerable(t) {
+  t.eq(damage(8, { weak: 1 }, {}), 6, "weak: 25% less");
+  t.eq(damage(8, {}, { vuln: 1 }), 12, "vulnerable: 50% more");
+  t.eq(damage(8, { strength: 2 }, {}), 10, "strength adds");
+}
+
+export function test_enemies_follow_intents(t) {
+  const f = fresh().fight();
+  f.hand = [];
+  const want = f.incoming(), hp = f.hero.hp;
+  f.endTurn();
+  t.eq(hp - f.hero.hp, Math.min(hp, want), "the hero takes what the intents showed");
+  t.eq(f.turn, 2, "a new turn starts");
+}
+
+export function test_reshuffle(t) {
+  const f = fresh().fight();
+  for (let i = 0; i < 4; i++) { f.hero.hp = 999; f.endTurn(); }
+  t.ok(f.draw.length + f.discard.length + f.hand.length + f.exhaust.length === fresh().deck.length, "no card is lost while reshuffling");
+}
+
+export function test_run_moves_on(t) {
+  const run = fresh(), f = run.fight();
+  f.hero.hp = 30;
+  for (const e of f.enemies) e.hp = 0;
+  f.check();
+  t.ok(f.won, "killing every enemy wins");
+  run.next(f);
+  t.eq(run.floor, 1, "on to the next fight");
+  t.ok(run.hp <= run.maxHp && run.hp >= 30, "heals a little");
+  const ch = run.rewards();
+  t.eq(ch.length, rules(Data).reward_choices, "reward choices");
+  t.ok(new Set(ch).size === ch.length, "no duplicates");
+  t.ok(fights(Data).length >= 3, "a run has several fights");
+}

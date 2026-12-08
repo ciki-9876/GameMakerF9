@@ -1,0 +1,5 @@
+[{"name":"fx_hit","effect":"hit","size":16,"frames":5},
+ {"name":"fx_explosion","effect":"explosion","size":32,"frames":8},
+ {"name":"fx_smoke","effect":"smoke","size":20,"frames":6},
+ {"name":"fx_dust","effect":"dust","size":16,"frames":5},
+ {"name":"fx_sparkle","effect":"sparkle","size":14,"frames":5}]

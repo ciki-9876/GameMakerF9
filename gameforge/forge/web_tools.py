@@ -31,7 +31,7 @@ from .tools import tool, PROJ
 
 WEB_TEMPLATE = ROOT / "templates" / "web_forge"
 GENRES = ROOT / "templates" / "genres"
-WEB_GENRES = ("platformer", "custom")
+WEB_GENRES = ("platformer", "custom", "towerdef", "cards")
 BROWSERS = [os.environ.get("GAMEFORGE_BROWSER", ""),
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",

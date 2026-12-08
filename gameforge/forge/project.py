@@ -21,7 +21,10 @@ DEFAULT_KITS = {"topdown": {"ui_kit": "ember_ui", "ui_material": "stone", "env_k
                             "music": {"title": "music_title", "level": "music_crypt", "boss": "music_boss"}},
                 "platformer": {"ui_kit": "grove_ui", "ui_material": "wood", "side_kit": "meadow_kit", "side_theme": "meadow",
                                "music": {"title": "music_title", "level": "music_trail"}},
-                "custom": {"ui_kit": "forge_ui", "ui_material": "stone", "music": {"title": "music_title"}}}
+                "custom": {"ui_kit": "forge_ui", "ui_material": "stone", "music": {"title": "music_title"}},
+                "towerdef": {"ui_kit": "grove_ui", "ui_material": "wood", "td_theme": "meadow",
+                             "music": {"title": "music_title", "level": "music_battle"}},
+                "cards": {"ui_kit": "ember_ui", "ui_material": "stone", "music": {"title": "music_title", "level": "music_duel", "boss": "music_boss"}}}
 
 
 def _root(project):
@@ -29,16 +32,16 @@ def _root(project):
 
 
 @tool("project_new", "Start a new game from a one-line brief and a genre pack (topdown = rooms/melee/loot roguelite, "
-      "platformer = Celeste-style side view, custom = free creation for original gameplay): writes projects/<p>/project.json, the genre's design doc set (vision, loop, "
+      "platformer = Celeste-style side view, towerdef = tower defense (web), cards = deck-building card battles (web), custom = free creation for original gameplay): writes projects/<p>/project.json, the genre's design doc set (vision, loop, "
       "systems, content tables, strings, story, dialogue, tech) with the title and brief filled in, and the asset "
       "recipes (specs/). Never overwrites existing files. With build=true runs project_build afterwards.",
       {"project": PROJ, "title": {"type": "string"}, "title_en": {"type": "string"},
-       "genre": {"type": "string", "enum": ["topdown", "platformer", "custom"], "default": "platformer",
+       "genre": {"type": "string", "enum": ["topdown", "platformer", "custom", "towerdef", "cards"], "default": "platformer",
                  "description": "custom = free creation: no gameplay template, only the shared core, a starter scene, "
                                 "a blank design set (vision, core loop, tech, UI, strings, task board) to fill in with the user"},
        "platform": {"type": "string", "enum": ["godot", "web"], "default": "godot",
                     "description": "godot = Godot 4.7 project; web = plays straight in the browser (plain Canvas + ES "
-                                   "modules, see web_new). Web genres: platformer, custom"},
+                                   "modules, see web_new). Web genres: platformer, custom, towerdef, cards (towerdef and cards are web only)"},
        "brief": {"type": "string", "description": "one-line pitch (Chinese)"},
        "tagline": {"type": "string"}, "tagline_en": {"type": "string"},
        "build": {"type": "boolean", "default": False}})
@@ -53,7 +56,10 @@ def project_new(args):
     root = _root(project)
     root.mkdir(parents=True, exist_ok=True)
     title = args.get("title") or project
-    platform = args.get("platform") or "godot"
+    platform = args.get("platform") or ("web" if genre in ("towerdef", "cards") else "godot")
+    allowed = json.loads((pack / "genre.json").read_text()).get("platforms")
+    if allowed and platform not in allowed:
+        raise ValueError(f"genre {genre} is {'/'.join(allowed)} only")
     if platform == "web":
         from .web_tools import WEB_GENRES
         if genre not in WEB_GENRES:

@@ -1,0 +1,23 @@
+{
+ "name": "fx_smoke",
+ "cell": [
+  20,
+  20
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 6,
+   "fps": 16,
+   "loop": false
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_smoke",
+  "effect": "smoke",
+  "size": 20,
+  "frames": 6
+ }
+}

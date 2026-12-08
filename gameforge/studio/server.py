@@ -326,12 +326,19 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
                 badge(job, "level_smith")
             emit(job, "item", stage="levels", kind="image", name="preview", url=rel(lv["preview"]) + f"?t={int(time.time())}")
         else:
-            emit(job, "item", stage="levels", kind="note", name="房间由设计文稿 LEVEL-ROOMS 定义，验收时检查")
+            emit(job, "item", stage="levels", kind="note", name={
+                "towerdef": "地图和波次由设计文稿 LEVEL-MAPS、DATA-WAVES 定义，验收时让机器人逐图实打",
+                "cards": "战斗编排由设计文稿 DATA-FIGHTS 定义，验收时让机器人各打 40 局算胜率",
+                "custom": "关卡由你和工匠一起写在 code/ 里，验收时跑你的测试和机器人",
+            }.get(m.get("genre"), "房间由设计文稿 LEVEL-ROOMS 定义，验收时检查"))
         emit(job, "stage", stage="levels", state="done")
     if "design" in steps:
         emit(job, "stage", stage="design", state="run")
-        sc = call("story_compile", project=project)
-        emit(job, "item", stage="design", kind="story", name="对白", ok=sc["check"]["passed"], flags=sc.get("flags_set", []))
+        if m.get("genre") in ("towerdef", "cards", "custom") and not list((PROJECTS / project / "design").rglob("*.dlg")):
+            pass                              # no dialogue scripts yet: nothing to compile
+        else:
+            sc = call("story_compile", project=project)
+            emit(job, "item", stage="design", kind="story", name="对白", ok=sc["check"]["passed"], flags=sc.get("flags_set", []))
         ex = call("design_export", project=project)
         for t, n in ex["tables"].items():
             emit(job, "item", stage="design", kind="table", name=t, rows=n)
@@ -455,7 +462,9 @@ def job_forge(job, req):
 
 THEME_LINE = {"platformer": "project.json：side_theme 从 meadow(黄昏草地) ruins(青色遗迹) storm(雨夜海崖) snow(雪山清晨) desert(正午沙漠) "
                             "cavern(紫色洞窟) 里选最贴切的一个；levels 里每关的 title / title_en 改成这个世界里的地名，其余字段不动。",
-              "topdown": "project.json 不动；房间名在 design/ 的关卡文稿里改显示名即可。"}
+              "topdown": "project.json 不动；房间名在 design/ 的关卡文稿里改显示名即可。",
+              "towerdef": "project.json：td_theme 从 meadow(草地) desert(沙漠) snow(雪地) crypt(地穴) 里选最贴切的一个；地图名在 design/level/ 的 maps 表 title/title_en 里改。",
+              "cards": "project.json 不动；战斗名在 design/content/data-fights.md 的 title/title_en 里改，敌人和牌的名字在各自的数据表里改。"}
 
 
 PROMPTS = HERE / "prompts"

@@ -1,0 +1,61 @@
+{
+ "check": {
+  "title": "build:td_check",
+  "passed": true,
+  "items": [
+   {
+    "check": "资产全部自检通过",
+    "ok": true,
+    "detail": "17 组"
+   },
+   {
+    "check": "设计文稿规范",
+    "ok": true,
+    "detail": "== design:td_check: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 11}"
+   },
+   {
+    "check": "网页版组装",
+    "ok": true,
+    "detail": "13 个精灵、7 个数据文件"
+   }
+  ]
+ },
+ "assets": {
+  "groups": 17,
+  "failed": [],
+  "board": "/Users/macbook/Applications/游戏工坊/projects/td_check/review/assets_board.png"
+ },
+ "story": false,
+ "export": {
+  "enemies": 4,
+  "strings": 35,
+  "towers": 3,
+  "waves": 24,
+  "maps": 3,
+  "td": 1
+ },
+ "web_new": {
+  "web": "/Users/macbook/Applications/游戏工坊/projects/td_check/web",
+  "genre": "towerdef",
+  "files": {
+   "core": 12,
+   "genre": 6,
+   "own": 0
+  },
+  "sprites": 13,
+  "images": 28,
+  "assets_copied": 56,
+  "data_files": 7,
+  "url": "/play/td_check/",
+  "check": {
+   "passed": true,
+   "items": [
+    {
+     "check": "game/boot.js present",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 1.2
+}

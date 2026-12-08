@@ -1,0 +1,23 @@
+{
+ "name": "fx_explosion",
+ "cell": [
+  32,
+  32
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 8,
+   "fps": 16,
+   "loop": false
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_explosion",
+  "effect": "explosion",
+  "size": 32,
+  "frames": 8
+ }
+}

@@ -63,8 +63,16 @@ def qa_report(args):
     genre = manifest(project).get("genre", "topdown")
     plat = genre == "platformer"
     free = genre == "custom"       # free creation: no template gameplay, gates that have nothing to check are skipped
+    packed = genre in ("towerdef", "cards")   # web genres whose own tests/check_*.mjs judge levels and numbers
     web = manifest(project).get("platform") == "web"   # browser build in web/: Node tests + headless browser run
     gates = []
+    pack_checks = {}
+    if web and (packed or free):
+        try:
+            for c in _call("web_test", project, filter="check_")["results"].get("checks", []):
+                pack_checks[c["gate"]] = c
+        except Exception as e:      # the tests gate reports the runner problem
+            pack_checks = {}
 
     def assets():
         bad, n = [], 0
@@ -133,7 +141,7 @@ def qa_report(args):
             n_keys = len(used)
             bad += [f"字符串键 {k} 不在字符串表" for k in sorted(used - set(strings))]
             bad += [f"字符串 {k} 缺 {l}" for k, r in strings.items() for l in langs if not str(r.get(l, "")).strip()]
-        if free:
+        if free or packed:
             n_data = len(list(data.glob("*.json")))
             return not bad, f"{n_data} 张数据表、{len(enemies)} 种敌人、{len(dlg)} 段对白" + \
                 (f"、{n_keys} 个界面字符串键" if strings else "") + ("；" + "；".join(bad[:8]) if bad else "，引用全部有效"), {}
@@ -148,13 +156,16 @@ def qa_report(args):
     gates.append(_gate("设计文档", d_lint))
 
     def s_lint():
-        if free and not list((root / "design").rglob("*.dlg")):
+        if (free or packed) and not list((root / "design").rglob("*.dlg")):
             return True, "不适用：还没有对白脚本", {"skipped": True}
         r = _call("story_compile", project)
         return r["check"]["passed"], "；".join(_fails(r["check"])) or f"{len(r['dialogues'])} 段对白，旗标 {', '.join(r['flags_set'])}", {}
     gates.append(_gate("剧情对白", s_lint))
 
     def l_check():
+        if "关卡" in pack_checks:
+            c = pack_checks["关卡"]
+            return c["ok"], c["detail"], {}
         if plat:
             r = _call("platformer_levels", project, check_only=True)
             lv = r["levels"]
@@ -170,12 +181,15 @@ def qa_report(args):
     gates.append(_gate("关卡", l_check))
 
     def b_check():
+        if "数值" in pack_checks:
+            c = pack_checks["数值"]
+            return c["ok"], c["detail"], {}
         if plat:
             r = _call("movement_check", project)
             m = r["metrics"]
             return r["check"]["passed"], ("；".join(_fails(r["check"])) or "手感指标全部落在 Celeste 对标区间") + \
                 f"（满跳 {m['full_jump_px']} 像素 = {m['full_jump_bodies']} 个身高，助跑跳远 {m['run_jump_px']} 像素，土狼 {m['coyote_frames']} 帧，缓冲 {m['buffer_frames']} 帧）", {}
-        if free and not (gd / "data" / "enemies.json").exists():
+        if (free or packed) and not (gd / "data" / "enemies.json").exists() or packed:
             return True, "不适用：还没有可模拟的数值表", {"skipped": True}
         r = _call("balance_sim", project, n=1000)
         runs = r.get("runs") or {}
