@@ -20,7 +20,7 @@ Tools (MCP `gameforge` or `gameforge/forge.sh <tool> key=value`):
    levels (platformer: `movement_check` + `platformer_levels`) → design (story_compile, design_export, index, lint) →
    godot (godot_new with the genre pack, godot_import; for a web project: web_new, the browser build) → qa. `steps=["assets"]` etc. to run a part. Look at
    `review/assets_board.png` and the level preview before calling art done.
-4. `qa_report` must be 8/8; then `godot_screenshot` (web: `web_screenshot`) (`bot=true` lets the playtest bot play; `room=0` shows a level start).
+4. `qa_report` must pass every gate (9 gates, including 设计审查); then `godot_screenshot` (web: `web_screenshot`) (`bot=true` lets the playtest bot play; `room=0` shows a level start).
 
 Genre packs live in `templates/genres/<genre>/` (genre.json with the base-template files it excludes, files/ overlay,
 design/ and specs/ templates). Shared code stays in `templates/godot_forge`; a genre adds files, never edits shared ones

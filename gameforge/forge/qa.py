@@ -4,6 +4,7 @@ Gates (each pass/fail, with detail):
   assets   every assets/*/*_check.txt has no FAIL line (palette, frame sizes, silhouettes, audio clipping/length)
   refs     every Godot data reference resolves (enemy sprites, room legend ids, dialogue ids)
   design   design_lint (front matter, sections, links, orphans, data tables, TODOs)
+  review   design_review: no 严重 finding (unsupported pillar, missing vision/loop, dark-pattern baseline)
   story    story_compile lint (reachability, endings, dead ends, flags)
   level    room checks (connectivity, exit reachable, spawn distance, difficulty curve); platformer genre: every jump
            simulated (goal reachable, no softlock, fireflies collectable, no pixel-perfect jumps, rising difficulty)
@@ -154,6 +155,14 @@ def qa_report(args):
         r = _call("design_lint", project)
         return r["check"]["passed"], "；".join(_fails(r["check"])) or "8 项规则全部通过", {}
     gates.append(_gate("设计文档", d_lint))
+
+    def d_review():
+        r = _call("design_review", project)
+        c = r["counts"]
+        crit = [f["title"] for f in r["findings"] if f["severity"] == "严重"]
+        return c["严重"] == 0, ("严重：" + "；".join(crit) + "；") * bool(crit) + \
+            f"严重 {c['严重']}、建议 {c['建议']}、提示 {c['提示']}（review/DESIGN_REVIEW.md）", {}
+    gates.append(_gate("设计审查", d_review))
 
     def s_lint():
         if (free or packed) and not list((root / "design").rglob("*.dlg")):

@@ -330,7 +330,7 @@ const Home = {
       h("label", { class: "custom" }, fSeed, h("span", {}, "开工后让工匠先把构想整理成愿景、核心循环和任务看板"), h("small", {}, "之后美术、文稿、代码、测试都在对话里推进")));
     const freeIdeas = h("div", { class: "ideas" }, h("span", { class: "chip", style: { background: "none", boxShadow: "none", color: "var(--faint)" } }, "原创玩法种子 →"),
       FREE_IDEAS.map((i) => h("button", { class: "chip", onclick: () => { fPitch.value = i.brief; fTitle.value = i.title; fEn.value = i.en; Sound.note(); fPitch.focus(); } }, i.title)));
-    const perks = h("div", { class: "perks" }, [["🎨", "美术", "角色动画、道具、特效、界面、低多边形，统一调色板"], ["📜", "文稿", "愿景、循环、系统、数据表，互相链接、自动检查"], ["⌨️", "开发", "网页版或 Godot 版，代码写进 code/，共用核心直接调用"], ["🏵️", "验证", "单元测试、截图、八道关验收，免检项自动跳过"]]
+    const perks = h("div", { class: "perks" }, [["🎨", "美术", "角色动画、道具、特效、界面、低多边形，统一调色板"], ["📜", "文稿", "愿景、循环、系统、数据表，互相链接、自动检查"], ["⌨️", "开发", "网页版或 Godot 版，代码写进 code/，共用核心直接调用"], ["🏵️", "验证", "单元测试、截图、九道关验收，免检项自动跳过"]]
       .map(([i, t, d]) => h("div", {}, h("i", {}, i), h("b", {}, t), h("span", {}, d))));
     const forgePane = h("div", { class: "pane" }, h("div", { class: "mouth" }, brief, h("div", { class: "row" }, title, titleEn, go), plat, customRow), cards, ideas);
     const freePane = h("div", { class: "pane" }, freeMouth, perks, freeIdeas);
@@ -443,7 +443,7 @@ class ProjectView {
     const v = this.v || { title: "锻造中…", title_en: "", brief: "", genre: "" };
     this.pipeEl = h("div", { class: "panel pipe" }, h("h4", {}, "锻造流程"));
     for (const [id, nm] of Object.entries(STAGE_NAMES)) {
-      const ds = { concept: "愿景 · 系统 · 故事", art: "角色 · 道具 · 特效", audio: "音效 · 配乐", levels: "生成 · 逐跳验证", design: "对白 · 数据导出", engine: "Godot 工程", qa: "八道关" }[id];
+      const ds = { concept: "愿景 · 系统 · 故事", art: "角色 · 道具 · 特效", audio: "音效 · 配乐", levels: "生成 · 逐跳验证", design: "对白 · 数据导出", engine: "Godot 工程", qa: "九道关" }[id];
       this.pipeEl.append(h("div", { class: "stage idle", "data-s": id }, h("div", { class: "lamp" }, h("b"), h("i")), h("div", {}, h("div", { class: "nm" }, nm), h("div", { class: "ds" }, ds)), h("span", { class: "cnt" }, "")));
     }
     this.tabsEl = h("div", { class: "tabs" }, TABS.map(([id, nm]) => h("button", { "data-t": id, onclick: () => { Sound.click(); location.hash = `#/p/${this.id}/${id}`; } }, nm, h("span", { class: "n" }, ""))));
@@ -768,11 +768,11 @@ class ProjectView {
   qaView() { this.qaEl = h("div", {}); this.drawSeals(); return h("div", {}, this.qaEl, this.releaseView()); }
   drawSeals() {
     if (!this.qaEl) return;
-    const order = ["资产", "数据引用", "设计文档", "剧情对白", "关卡", "数值", "引擎运行", "测试与试玩"];
+    const order = ["资产", "数据引用", "设计文档", "设计审查", "剧情对白", "关卡", "数值", "引擎运行", "测试与试玩"];
     const gs = order.map((n) => this.gates[n] || { gate: n });
     const ok = gs.filter((g) => g.ok).length, all = gs.every((g) => g.ok);
     this.qaEl.replaceChildren(
-      h("div", { class: "verdict" + (all ? "" : " no") }, all ? (gs.some((g) => g.skipped) ? `🏵️ ${gs.filter((g) => !g.skipped).length} 道关通过，${gs.filter((g) => g.skipped).length} 道免检，可以交付` : "🏵️ 八道关全部通过，可以交付") : `${ok} / 8 道关通过`),
+      h("div", { class: "verdict" + (all ? "" : " no") }, all ? (gs.some((g) => g.skipped) ? `🏵️ ${gs.filter((g) => !g.skipped).length} 道关通过，${gs.filter((g) => g.skipped).length} 道免检，可以交付` : `🏵️ ${gs.length} 道关全部通过，可以交付`) : `${ok} / ${gs.length} 道关通过`),
       h("div", { class: "sealgrid" }, gs.map((g, i) => h("div", { class: "seal " + (g.run ? "run" : g.skipped ? "ok skip" : g.ok ? "ok" : g.ok === false ? "no" : ""), style: { animationDelay: i * 0.1 + "s" } },
         h("div", { class: "wax", style: { animationDelay: i * 0.12 + "s" } }, g.skipped ? "免" : g.ok ? "印" : g.ok === false ? "✕" : i + 1), h("b", {}, g.gate), h("span", {}, g.skipped ? "这款游戏没有这一项，免检" : g.detail || (g.run ? "检查中…" : "等待验收"))))));
   }

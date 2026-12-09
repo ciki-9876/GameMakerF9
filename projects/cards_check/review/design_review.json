@@ -1,0 +1,118 @@
+{
+ "counts": {
+  "严重": 0,
+  "建议": 3,
+  "提示": 6
+ },
+ "playbook": "G-DECKBUILDER",
+ "findings": [
+  {
+   "severity": "建议",
+   "rule": "failure",
+   "title": "CORE-LOOP 没写失败与重来",
+   "detail": "失败成本决定难度的感受",
+   "cards": [
+    "T-DIFFICULTY",
+    "L-MEC-07"
+   ],
+   "doc": "CORE-LOOP",
+   "fix": ""
+  },
+  {
+   "severity": "建议",
+   "rule": "metric",
+   "title": "SYS-UI 的验收指标不可度量",
+   "detail": "“新玩家不看说明能在第一回合打出牌并结束回合。”里没有数字或可计数的标准",
+   "cards": [
+    "L-MEC-06",
+    "P-PROTO"
+   ],
+   "doc": "SYS-UI",
+   "fix": "写一个机器人、模拟或试玩能测出的数字"
+  },
+  {
+   "severity": "建议",
+   "rule": "onboarding",
+   "title": "没有任何关于新手引导的设计",
+   "detail": "前五分钟决定玩家留不留下",
+   "cards": [
+    "P-ONBOARD",
+    "T-LEARNING",
+    "L-EXP-06"
+   ],
+   "doc": null,
+   "fix": "写一张前五分钟时间表：第几秒教什么，第一次成功在哪里"
+  },
+  {
+   "severity": "提示",
+   "rule": "loop-block",
+   "title": "没有 ```loop 块",
+   "detail": "写出关键量之间的影响后，loop_map 能画循环图并检查正负反馈",
+   "cards": [
+    "T-FEEDBACK",
+    "P-RESOURCE-FLOW"
+   ],
+   "doc": "CORE-LOOP",
+   "fix": "在 CORE-LOOP 加 ```loop 块，例：击杀敌人 -> 金币"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-DUEL 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-DUEL",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-UI 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-UI",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "accessibility",
+   "title": "没有提到无障碍选项",
+   "detail": "至少能关闭震屏和闪光、关键信息不只靠颜色",
+   "cards": [
+    "L-UX-05",
+    "T-DIFFICULTY"
+   ],
+   "doc": null,
+   "fix": ""
+  },
+  {
+   "severity": "提示",
+   "rule": "prototype",
+   "title": "没有原型假设卡",
+   "detail": "最危险的假设应该先被一个便宜的原型验证",
+   "cards": [
+    "P-PROTO",
+    "L-BIZ-06"
+   ],
+   "doc": null,
+   "fix": "写 design/proto/proto-01.md（type: proto：假设、成功标准、原型做法、判定时长）"
+  },
+  {
+   "severity": "提示",
+   "rule": "genre-system",
+   "title": "品类必备系统「遗物（被动道具）」已声明不做",
+   "detail": "VISION 的不做清单里有“遗物”；手册认为它的作用是：改变规则的被动效果，制造流派和惊喜",
+   "cards": [
+    "G-DECKBUILDER"
+   ],
+   "doc": null,
+   "fix": "上线前再评估一次：不做它时，用什么替代它的作用"
+  }
+ ]
+}

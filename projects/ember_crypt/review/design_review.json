@@ -1,0 +1,142 @@
+{
+ "counts": {
+  "严重": 0,
+  "建议": 1,
+  "提示": 10
+ },
+ "playbook": null,
+ "findings": [
+  {
+   "severity": "建议",
+   "rule": "non-goal",
+   "title": "“不做局外成长”和 SYS-META《局外成长与存档》矛盾",
+   "detail": "VISION 写着不做局外成长，但项目里已经有这篇文稿",
+   "cards": [
+    "P-PILLARS",
+    "L-BIZ-01"
+   ],
+   "doc": "VISION",
+   "fix": "如果后来决定做了，回到 VISION 改“不做什么”和范围；否则把这篇文稿标为 draft 并说明"
+  },
+  {
+   "severity": "提示",
+   "rule": "target-player",
+   "title": "目标玩家写得太短",
+   "detail": "建议写出他们玩过什么、一次玩多久、用什么设备",
+   "cards": [
+    "T-PLAYER-TYPES",
+    "L-PLY-01"
+   ],
+   "doc": "VISION",
+   "fix": ""
+  },
+  {
+   "severity": "提示",
+   "rule": "loop-layers",
+   "title": "CORE-LOOP 没写局外/长线层",
+   "detail": "没有局外层也可以，但要在文稿里写明玩家为什么会再玩一次（或者为什么不需要）",
+   "cards": [
+    "T-LOOPS",
+    "P-META"
+   ],
+   "doc": "CORE-LOOP",
+   "fix": ""
+  },
+  {
+   "severity": "提示",
+   "rule": "loop-block",
+   "title": "没有 ```loop 块",
+   "detail": "写出关键量之间的影响后，loop_map 能画循环图并检查正负反馈",
+   "cards": [
+    "T-FEEDBACK",
+    "P-RESOURCE-FLOW"
+   ],
+   "doc": "CORE-LOOP",
+   "fix": "在 CORE-LOOP 加 ```loop 块，例：击杀敌人 -> 金币"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-COMBAT 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-COMBAT",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-FEEL 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-FEEL",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-ITEMS 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-ITEMS",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-META 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-META",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-PROGRESSION 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-PROGRESSION",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-UI 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-UI",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "prototype",
+   "title": "没有原型假设卡",
+   "detail": "最危险的假设应该先被一个便宜的原型验证",
+   "cards": [
+    "P-PROTO",
+    "L-BIZ-06"
+   ],
+   "doc": null,
+   "fix": "写 design/proto/proto-01.md（type: proto：假设、成功标准、原型做法、判定时长）"
+  }
+ ]
+}

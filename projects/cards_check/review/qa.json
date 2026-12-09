@@ -20,6 +20,12 @@
    "seconds": 0.0
   },
   {
+   "gate": "设计审查",
+   "ok": true,
+   "detail": "严重 0、建议 3、提示 6（review/DESIGN_REVIEW.md）",
+   "seconds": 0.0
+  },
+  {
    "gate": "剧情对白",
    "ok": true,
    "detail": "不适用：还没有对白脚本",
@@ -36,19 +42,19 @@
    "gate": "数值",
    "ok": true,
    "detail": "聪明机器人胜率 75%（平均打到第 4.8 场），随机出牌 0%，每场 5.9 回合；数值模块：2 项数值模拟（fight_pacing、rare_rewards）目标全部命中",
-   "seconds": 1.4
+   "seconds": 1.0
   },
   {
    "gate": "引擎运行",
    "ok": true,
    "detail": "0 个错误",
-   "seconds": 2.8
+   "seconds": 3.8
   },
   {
    "gate": "测试与试玩",
    "ok": true,
    "detail": "单元测试 7/7；机器人 通关（5 关），wins 3/5，hp 40/0/45/31/0，turns 25/28/33/27/34，事件 ['seed 15838: lost at fight 5', 'seed 39595: lost at fight 5']",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "bots": [
     {
      "name": "bot_duel.mjs",
@@ -63,7 +69,7 @@
       "seed 15838: lost at fight 5",
       "seed 39595: lost at fight 5"
      ],
-     "wall_s": 0.005
+     "wall_s": 0.004
     }
    ]
   }

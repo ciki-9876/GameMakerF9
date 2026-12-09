@@ -20,6 +20,12 @@
    "seconds": 0.0
   },
   {
+   "gate": "设计审查",
+   "ok": true,
+   "detail": "严重 0、建议 2、提示 8（review/DESIGN_REVIEW.md）",
+   "seconds": 0.0
+  },
+  {
    "gate": "剧情对白",
    "ok": true,
    "detail": "不适用：还没有对白脚本",
@@ -44,13 +50,13 @@
    "gate": "引擎运行",
    "ok": true,
    "detail": "0 个错误",
-   "seconds": 2.7
+   "seconds": 2.4
   },
   {
    "gate": "测试与试玩",
    "ok": true,
-   "detail": "单元测试 32/32；机器人 通关（1 关），倒下 0 次，用时 7.7 秒，caught 0，cave first_call，crystals_lit 1，file bot_cave1.gd，pings 2",
-   "seconds": 2.3,
+   "detail": "单元测试 32/32；机器人 通关（1 关），倒下 0 次，用时 7.7 秒，caught 0，cave first_call，crystals_lit 1，pings 2，wakes 0",
+   "seconds": 2.2,
    "bots": [
     {
      "caught": 0,

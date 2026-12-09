@@ -1,0 +1,62 @@
+{
+ "claude": {
+  "project": "accept_claude_12090038",
+  "agent": {
+   "job": "agent-5540152",
+   "ok": true,
+   "seconds": 183.6,
+   "agent_runs": 1,
+   "steps": 42,
+   "cost": 1.2246,
+   "tokens": {
+    "input": 880496,
+    "output": 18724
+   },
+   "qa": null,
+   "project": "accept_claude_12090038",
+   "tools": 40,
+   "error": null
+  },
+  "code_changed": [],
+  "proto": [
+   "proto/proto-01.md"
+  ],
+  "loop_map": true,
+  "loop_blocks": 2,
+  "review": {
+   "严重": 0,
+   "建议": 0,
+   "提示": 0
+  }
+ },
+ "opencode": {
+  "project": "accept_opencode_12090038",
+  "agent": {
+   "job": "agent-5727416",
+   "ok": true,
+   "seconds": 738.7,
+   "agent_runs": 1,
+   "steps": 31,
+   "cost": 0.0,
+   "tokens": {
+    "input": 2163512,
+    "output": 15382
+   },
+   "qa": null,
+   "project": "accept_opencode_12090038",
+   "tools": 59,
+   "error": null
+  },
+  "code_changed": [],
+  "proto": [
+   "proto/proto-01.md"
+  ],
+  "loop_map": true,
+  "loop_blocks": 3,
+  "review": {
+   "严重": 0,
+   "建议": 0,
+   "提示": 0
+  }
+ }
+}

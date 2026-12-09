@@ -319,7 +319,7 @@ const STEPS = [
   ["音乐", "芯片音乐 · 音效", () => "合成一首循环曲和 14 个音效，削波与静音检查通过"],
   ["关卡", "按难度曲线生成", () => "生成 3 关，每一跳都模拟过，终点全部可达"],
   ["代码", "工程与玩法", () => "组装工程、接好资产，运行没有脚本错误"],
-  ["验收", "机器人试玩 · 8 道验收", () => "试玩机器人通关 3 关，8/8 验收通过"],
+  ["验收", "机器人试玩 · 9 道验收", () => "试玩机器人通关 3 关，9/9 验收通过"],
 ];
 const Demo = { step: -1, theme: THEMES[5], running: false, bot: 0, plats: [], notes: [] };
 (function demoInit() {
@@ -347,7 +347,7 @@ const Demo = { step: -1, theme: THEMES[5], running: false, bot: 0, plats: [], no
       if (i === 4) playTheme(Demo.theme.root);
       burstAt(lis[i], 14, [PAL.fly, PAL.gold]);
     }
-    tag.textContent = "8/8 验收通过 · 可以玩了"; Sound.fanfare(); burstAt($("#dCanvas"), 120, [PAL.fly, PAL.gold, PAL.mint, PAL.sky], 9);
+    tag.textContent = "9/9 验收通过 · 可以玩了"; Sound.fanfare(); burstAt($("#dCanvas"), 120, [PAL.fly, PAL.gold, PAL.mint, PAL.sky], 9);
     go.disabled = false; Demo.running = false; go.textContent = "再 开 一 炉";
   };
 })();

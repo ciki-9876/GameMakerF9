@@ -70,7 +70,7 @@ BADGES = {
     "first_hero": ("主角登场", "第一个角色出炉", "hero"),
     "composer": ("作曲家", "第一首曲子写好", "note"),
     "level_smith": ("关卡匠", "第一关全程可通关", "flag"),
-    "all_seals": ("八印齐全", "验收八道关全部通过", "seal"),
+    "all_seals": ("九印齐全", "验收九道关全部通过", "seal"),
     "two_worlds": ("双界旅人", "做过两种题材的游戏", "worlds"),
     "collaborator": ("搭档", "第一次让工匠帮你改东西", "chat"),
     "prolific": ("多产", "工坊里有 3 款游戏", "shelf"),
@@ -274,7 +274,7 @@ def slug(title_en, title):
 STAGES = [("concept", "构思", "愿景、系统与故事落成文稿"), ("art", "美术", "角色、道具、特效、界面、场景"),
           ("audio", "声音", "音效与配乐"), ("levels", "关卡", "生成关卡并逐跳模拟验证"),
           ("design", "文稿", "对白编译、数据导出、文稿检查"), ("engine", "工程", "组装 Godot 工程并导入资源"),
-          ("qa", "验收", "八道关：资产、引用、文稿、对白、关卡、数值、引擎、试玩")]
+          ("qa", "验收", "九道关：资产、引用、文稿、设计审查、对白、关卡、数值、引擎、试玩")]
 
 
 def run_build(job, project, steps=("concept", "art", "audio", "levels", "design", "engine", "qa"), created=None, planned=False):
@@ -386,7 +386,7 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
             qa.LISTENERS.remove(on_gate)
         emit(job, "stage", stage="qa", state="done", passed=r["passed"])
         if r["passed"]:
-            gain(job, "qa_all", why="八道关全过")
+            gain(job, "qa_all", why="九道关全过")
             badge(job, "all_seals")
         shots(job, project)
 

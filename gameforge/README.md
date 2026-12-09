@@ -1,6 +1,6 @@
 # gameforge：游戏工坊 Agent 的能力层
 
-在 Claude Code 里用（skills 在 `skills/`，MCP 服务 `gameforge`），或者命令行 `./forge.sh <工具> key=value`，`./forge.sh list` 看全部 47 个工具。
+在 Claude Code 里用（skills 在 `skills/`，MCP 服务 `gameforge`），或者命令行 `./forge.sh <工具> key=value`，`./forge.sh list` 看全部工具。
 
 ## 从一句话到可玩的游戏
 
@@ -53,6 +53,7 @@
 | 其他风格 | toon_render（3D 卡通）、lowpoly_render、cloud_generate / cloud_providers（写实、二次元、AI 3D、配音的任务单接口） |
 | 音频 | sfx_render、music_render |
 | 设计 | design_init / lint / export / index / changelog、story_compile |
+| 设计大脑 | knowledge_search（查知识库）、genre_playbook（8 类品类手册，可直接生成文稿骨架）、loop_map（循环图与正负反馈）、design_review（按知识库审查文稿，严重问题让 QA 设计审查关不通过）。知识库在 `knowledge/`：理论卡 15、自查卡 48、品类手册 8、系统模式 10、暗模式底线，全部自写并标出处。技能 gameforge-design-theory、gameforge-genre-playbook、gameforge-level-design、gameforge-narrative、gameforge-ux、gameforge-playtest、gameforge-launch |
 | 关卡与数值 | level_generate、balance_sim（俯视角）；platformer_levels、movement_check（横版） |
 | 数值设计（任意题材） | numbers_tables、numbers_set、numbers_curve、numbers_check、numbers_sim、numbers_init：数值表留在文稿里，曲线生成列、列规则护栏，成长/经济/抽卡/掉落/战斗/关卡节奏六种模拟（技能 gameforge-numbers） |
 | 引擎 | godot_new、godot_import、godot_run、godot_test、godot_screenshot |

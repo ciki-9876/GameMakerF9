@@ -26,6 +26,7 @@ REQUIRED = {
     "balance": ["目标", "公式", "参数"],
     "tech": ["概述"],
     "loop": ["循环", "时长"],
+    "proto": ["假设", "成功标准", "原型做法", "判定时长"],
 }
 TYPES = list(REQUIRED) + ["note"]
 SCHEMAS = {   # required fields per exported table
@@ -38,7 +39,7 @@ SCHEMAS = {   # required fields per exported table
 
 TEMPLATES = {
     "vision": ("VISION", "愿景与范围", ["一句话", "目标玩家", "体验支柱", "对标游戏", "范围", "不做什么"]),
-    "loop": ("CORE-LOOP", "核心循环", ["循环", "时长", "动机", "失败与重来"]),
+    "loop": ("CORE-LOOP", "核心循环", ["循环", "时长", "动机", "失败与重来", "反馈回路"]),
     "system:combat": ("SYS-COMBAT", "战斗系统", REQUIRED["system"]),
     "system:progression": ("SYS-PROGRESSION", "成长与经济", REQUIRED["system"]),
     "content:enemies": ("DATA-ENEMIES", "敌人图鉴", ["概述", "清单", "数据"]),

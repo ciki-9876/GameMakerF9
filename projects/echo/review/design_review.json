@@ -1,0 +1,130 @@
+{
+ "counts": {
+  "严重": 0,
+  "建议": 2,
+  "提示": 8
+ },
+ "playbook": null,
+ "findings": [
+  {
+   "severity": "建议",
+   "rule": "pillar-support",
+   "title": "支柱「看清是有代价的」没有逐条链到系统",
+   "detail": "只能从章节里的总链接 ['CORE-LOOP'] 推断支撑关系",
+   "cards": [
+    "P-PILLARS",
+    "L-MEC-01"
+   ],
+   "doc": "VISION",
+   "fix": "在每条支柱后写 [[系统 ID]]，或在系统文稿 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "建议",
+   "rule": "pillar-support",
+   "title": "支柱「黑暗里的方向感」没有逐条链到系统",
+   "detail": "只能从章节里的总链接 ['CORE-LOOP'] 推断支撑关系",
+   "cards": [
+    "P-PILLARS",
+    "L-MEC-01"
+   ],
+   "doc": "VISION",
+   "fix": "在每条支柱后写 [[系统 ID]]，或在系统文稿 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "loop-block",
+   "title": "没有 ```loop 块",
+   "detail": "写出关键量之间的影响后，loop_map 能画循环图并检查正负反馈",
+   "cards": [
+    "T-FEEDBACK",
+    "P-RESOURCE-FLOW"
+   ],
+   "doc": "CORE-LOOP",
+   "fix": "在 CORE-LOOP 加 ```loop 块，例：击杀敌人 -> 金币"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-CRYSTAL-EXIT 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-CRYSTAL-EXIT",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-ECHO 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-ECHO",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-FLIGHT 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-FLIGHT",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-SLEEPERS 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-SLEEPERS",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "serves-pillar",
+   "title": "SYS-UI 没说明服务哪条支柱",
+   "detail": "没有提到支柱名，也没有 pillars: 字段",
+   "cards": [
+    "L-MEC-01",
+    "T-MDA"
+   ],
+   "doc": "SYS-UI",
+   "fix": "在“目的”里写服务的支柱，或在 front matter 写 pillars: [支柱名]"
+  },
+  {
+   "severity": "提示",
+   "rule": "accessibility",
+   "title": "没有提到无障碍选项",
+   "detail": "至少能关闭震屏和闪光、关键信息不只靠颜色",
+   "cards": [
+    "L-UX-05",
+    "T-DIFFICULTY"
+   ],
+   "doc": null,
+   "fix": ""
+  },
+  {
+   "severity": "提示",
+   "rule": "prototype",
+   "title": "没有原型假设卡",
+   "detail": "最危险的假设应该先被一个便宜的原型验证",
+   "cards": [
+    "P-PROTO",
+    "L-BIZ-06"
+   ],
+   "doc": null,
+   "fix": "写 design/proto/proto-01.md（type: proto：假设、成功标准、原型做法、判定时长）"
+  }
+ ]
+}

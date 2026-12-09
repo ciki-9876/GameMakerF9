@@ -12,6 +12,7 @@ description: Run the whole project's acceptance check in one command (asset chec
 | 资产 | every assets/*/*_check.txt has no FAIL (palette, frame size, silhouette, directions, audio) |
 | 数据引用 | every enemy has a sprite, every room legend id exists |
 | 设计文档 | design_lint 8/8 |
+| 设计审查 | design_review has no 严重 finding (vision + pillars each supported by a system, core loop exists, dark-pattern baseline); 建议/提示 are listed in review/DESIGN_REVIEW.md |
 | 剧情对白 | story_compile lint passes |
 | 关卡 | connectivity, exit reachable, spawn distance, rising budget |
 | 数值 | balance_sim targets met |

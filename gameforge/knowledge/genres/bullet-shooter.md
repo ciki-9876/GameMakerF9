@@ -6,7 +6,7 @@ aka: [双摇杆射击, twin-stick shooter, 弹幕地牢, 俯视角射击肉鸽]
 tags: [射击, 弹幕, 双摇杆, 瞄准, 翻滚, 闪避, 无敌帧, 武器, 弹药, 房间, 首领, 俯视角]
 refs: [Enter the Gungeon, Nuclear Throne, The Binding of Isaac, Hotline Miami]
 aesthetics: [挑战, 感官, 探索]
-packs: [topdown]
+packs: []
 platforms: [web, godot]
 sources: ["对公开可玩作品 Enter the Gungeon（Dodge Roll, 2016）、Nuclear Throne（Vlambeer, 2015）、The Binding of Isaac（2011/2014）的观察", "Jan Willem Nijman. The Art of Screenshake (2013)"]
 related: [T-FEEL, T-DIFFICULTY, P-RISK, P-META, L-PLY-06]
@@ -44,6 +44,9 @@ use_when: 做“鼠标或右摇杆瞄准射击、在满屏弹幕里闪避、一�
 武器与道具 -> 瞄准射击
 受到伤害 -| 生命值
 击败敌人 -| 敌方弹幕
+武器与道具 -> 楼层推进
+楼层推进 -> 敌人强度
+敌人强度 -| 击败敌人
 ```
 
 - 秒级：移动、瞄准、射击、闪避；敌人开火前有预警。
