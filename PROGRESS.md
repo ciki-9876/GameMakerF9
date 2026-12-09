@@ -81,6 +81,8 @@ Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
 
 - [x] N1 数值设计模块（2026-12-09）：forge/numbers.py + 技能 gameforge-numbers，任何题材、Godot 和网页通用。数值表仍写在设计文稿的 data 块里（design_export 导到 godot/data，网页版复制同一份），新增三种块：schema（列规则：类型、范围、枚举、跨表引用、单调）、curve（曲线生成列：linear/power/exp/logistic/poly/points 或自写公式，可取整到有效数字）、sim（模拟规格和目标）。6 个 MCP 工具：numbers_tables（看表）、numbers_set（改格子、按公式改整列、删行，保持文稿格式并写变更记录）、numbers_curve（生成/预览/重算曲线）、numbers_check（规则与曲线一致性，离群值提示）、numbers_sim（六种模拟：成长节奏、经济循环〔来源/维护/转换/消耗点与滚雪球〕、抽卡〔软硬保底、50/50 与大保底，马尔可夫精确分布 + 蒙特卡洛核对〕、掉落收集〔权重、保底〕、战斗数值〔伤害公式对决、胜率矩阵、性价比、被便宜单位压制〕、关卡节奏〔趋势、跳变、喘息、终局高潮、休整点〕，出图和 BAL-NUMBERS 报告与建议）、numbers_init（示例规格）。QA 数值关在项目有任何 sim/curve/schema 块时追加运行。调研结论：开源侧没有成熟的通用数值工具（Machinations 闭源；MM-Lib、bazaarBot、CastleDB、Kalivra、mcp-server-gamenumerics、balance-check 技能各管一块且多不活跃），所以自研，只借鉴思路，不加依赖。验收：《余烬地穴》（Godot）加碎片经济、房间节奏和三张表规则，QA 8/8；《烛火牌局》（网页）加对决节奏、稀有卡收集和规则，QA 8/8；Claude Code 和 OpenCode 两个后端都能直接调用新工具；单元测试 tests/test_numbers.py。
 
+- [ ] L0 上线差距盘点与排期（2026-12-09）：按“能上线的独立游戏”标准盘点 40 个设计/生产/工程/发布模块（已有 5、薄弱 23、缺失 12），设计知识以 knowledge/ 知识库 + 7 个技能 + 10 个 MCP 工具落地，分 6 阶段约 22–27 天。见 docs/LAUNCH_ROADMAP.md，等用户审阅后再开工
+
 ## 对标差距（留给用户后续调）
 - 角色表现力仍低于《挺进地牢 Enter the Gungeon》：动作已加蓄力和前冲，但面部细节少、没有刀光拖影帧；Boss 已放大，侧面看仍偏薄
 - 地面已减噪、HUD 已加底板；地面仍缺大块变化（裂缝、地毯、积水），不如《Moonlighter》有层次
