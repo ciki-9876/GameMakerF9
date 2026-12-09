@@ -35,16 +35,45 @@ function glyph(c, ch, color) {
   GLYPH.set(key, g);
   return g;
 }
+// Text is stamped in device pixels: the context's transform is read, the origin snapped to a whole device pixel and the
+// glyphs drawn at a whole-number scale. A fractional scale or offset (translate(x, 46.5), scale(1.5)) would otherwise
+// resample the glyph bitmaps unevenly. Such calls are still drawn crisp, and recorded in TEXT_ISSUES with the caller so
+// the engine check (?check=S, the "引擎运行" gate) fails and the layout gets fixed instead of hidden.
+export const TEXT_ISSUES = [];
+function noteIssue(why) {
+  if (TEXT_ISSUES.length >= 20) return;
+  const at = (new Error().stack || "").split("\n").slice(1).find((l) => !/core\/ui\.js/.test(l)) || "";
+  const msg = `${why} at ${at.trim().replace(/^at /, "").replace(/https?:\/\/[^/]+\//, "")}`;
+  if (!TEXT_ISSUES.includes(msg)) TEXT_ISSUES.push(msg);
+}
 function glyphs(c, l, x, y) {
-  const color = c.fillStyle, crisp = typeof document !== "undefined";
-  let xx = x;
+  const color = c.fillStyle;
+  if (typeof document === "undefined" || !c.getTransform) {           // Node tests: plain text calls on a stub context
+    let xx = x;
+    for (const ch of l) { if (ch !== " ") c.fillText(ch, xx, y); xx += adv(c, ch); }
+    return;
+  }
+  const m = c.getTransform();
+  const k = Math.max(1, Math.floor(Math.abs(m.a) + 1e-6));
+  const ox = Math.round((m.a * x + m.c * y + m.e) / k), oy = Math.round((m.b * x + m.d * y + m.f) / k);
+  c.save();
+  c.setTransform(k, 0, 0, k, 0, 0);
+  let xx = ox;
   for (const ch of l) {
-    if (ch !== " ") crisp ? c.drawImage(glyph(c, ch, color), xx - 2, y - 2) : c.fillText(ch, xx, y);
+    if (ch !== " ") c.drawImage(glyph(c, ch, color), xx - 2, oy - 2);
     xx += adv(c, ch);
   }
+  c.restore();
+}
+function checkTransform(c) {
+  if (!c.getTransform) return;
+  const m = c.getTransform();
+  if (m.b || m.c || m.a !== m.d || !Number.isInteger(m.a)) noteIssue(`blurry text: drawn under scale ${+m.a.toFixed(3)}x${+m.d.toFixed(3)} (use whole-number scales for anything with text)`);
+  else if (!Number.isInteger(m.e) || !Number.isInteger(m.f)) noteIssue(`blurry text: drawn under a fractional translate(${+m.e.toFixed(2)}, ${+m.f.toFixed(2)}) (round it)`);
 }
 
 export function text(c, s, x, y, o = {}) {
+  checkTransform(c);
   c.font = FONT;
   c.textBaseline = "top";
   c.textAlign = "left";

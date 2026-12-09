@@ -312,24 +312,24 @@ export class RewardScene {
     if (this.opts.bot) { if (this.t > 1.2) { this.take(pickReward(Data, this.ch)); } return; }
     if (Input.pressed("ui_left")) this.sel = (this.sel - 1 + n) % n;
     if (Input.pressed("ui_right")) this.sel = (this.sel + 1) % n;
-    const hit = () => this.ch.findIndex((_, i) => { const x = this.x(i); return m.x >= x && m.x < x + CW * 1.5 && m.y >= 50 && m.y < 50 + CH * 1.5; });
+    const hit = () => this.ch.findIndex((_, i) => { const x = this.x(i); return m.x >= x && m.x < x + CW && m.y >= 50 && m.y < 56 + CH; });
     if (m.moved && hit() >= 0) this.sel = hit();
     if (Input.keyPressed("Space") || Input.keyPressed("KeyJ") || Input.keyPressed("Enter") || Input.keyPressed("KeyE")) this.take(this.ch[this.sel]);
     else if (Input.clicked(0)) { const i = hit(); if (i >= 0) this.take(this.ch[i]); else if (m.y > 150) this.take(null); }
     else if (Input.keyPressed("KeyS")) this.take(null);
   }
-  x(i) { const n = this.ch.length, w = CW * 1.5 + 12; return W / 2 - (n * w - 12) / 2 + i * w; }
+  x(i) { const n = this.ch.length, w = CW + 20; return Math.round(W / 2 - (n * w - 20) / 2 + i * w); }
   draw(c) {
     backdrop(c, this.t, false);
     c.fillStyle = "rgba(24,20,37,.6)"; c.fillRect(0, 0, W, H);
     text(c, tr("duel.reward"), W / 2, 18, { align: "center", color: COL.fly });
     text(c, `♥ ${this.run.hp}/${this.run.maxHp}  ·  ${this.run.deck.length}`, W / 2, 32, { align: "center", color: COL.dim });
     this.ch.forEach((id, i) => {
-      const C = Data.row("cards", id), x = this.x(i), on = i === this.sel, y = on ? 46 : 50;
-      c.save(); c.translate(Math.round(x), y); c.scale(1.5, 1.5); drawCard(c, C, 0, 0, { on }); c.restore();
+      const C = Data.row("cards", id), x = this.x(i), on = i === this.sel, y = on ? 50 : 56;   // drawn 1:1 (a 1.5x zoom blurred the card text)
+      drawCard(c, C, x, y, { on });
       if (on) {
-        const lines = wrap(c, describe(C), 110);
-        text(c, lines.join("\n"), W / 2, 142, { align: "center", lh: 12 });
+        const lines = wrap(c, describe(C), 200).slice(0, 3);
+        text(c, lines.join("\n"), W / 2, 126, { align: "center", lh: 12 });
       }
     });
     text(c, tr("duel.skip"), W / 2, H - 12, { align: "center", color: COL.dim });

@@ -75,3 +75,31 @@ class Gates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BlurryText(unittest.TestCase):
+    """The web engine check reports text drawn under a fractional transform or with fillText directly."""
+    def test_check_mode_reports_blurry_text(self):
+        from forge.web_tools import serve, headless, _title, browser_bin
+        web = PROJECTS / "cards_check" / "web"
+        if not browser_bin() or not (web / "index.html").exists():
+            self.skipTest("no browser or no cards_check web build")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "web"
+            shutil.copytree(web, d)
+            m = d / "main.js"
+            s = m.read_text().replace('import { TEXT_ISSUES } from "./core/ui.js";', 'import { TEXT_ISSUES, text } from "./core/ui.js";')
+            s = s.replace("      const secs = Number(q.check) || 5;",
+                          "      const sc = Engine.scene, d0 = sc.draw.bind(sc);\n"
+                          "      sc.draw = (c) => { d0(c); c.save(); c.scale(1.5, 1.5); text(c, 'x', 10, 10); c.restore(); c.fillText('z', 1, 1); };\n"
+                          "      const secs = Number(q.check) || 5;")
+            m.write_text(s)
+            with serve(d) as base:
+                res = json.loads(_title(headless(base + "index.html?check=1"))[6:])
+        errs = " | ".join(res["errors"])
+        self.assertIn("scale 1.5x1.5", errs)
+        self.assertIn("fillText called directly", errs)
+
+    def test_qa_flags_direct_fill_text(self):
+        src = (ROOT / "gameforge" / "forge" / "qa.py").read_text()
+        self.assertIn("绕开 ui.text 直接画字", src)

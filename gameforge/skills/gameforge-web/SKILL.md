@@ -33,6 +33,7 @@ Tools (MCP `gameforge` or `gameforge/forge.sh <tool> key=value`):
   `ui.js` (`text`, nine-slice `panel`, `icon`, `Menu`, `DialogueBox`), `scenes.js` (`TitleScene`, `pauseMenu`,
   `settingsMenu`).
 - All on-screen text goes through `tr()` with keys in the strings table (QA scans `web/**/*.js` for hard-coded CJK).
+- Draw text only with `ui.text()` (10px pixel font, stamped on whole pixels). Never call `fillText`/`strokeText` or set `ctx.font` in game code, and never draw text under a fractional transform: zoom anything with text by whole numbers only (`scale(2)`, not `scale(1.5)`) and round translates. `web_run` reports each violation with its source line ("blurry text: …") and the QA data gate flags direct `fillText`/`.font =`; fix the layout, don't hide it.
 - URL switches for testing: `?bot=1`, `?level=N`, `?shot=S`, `?check=S`, `?mute=1`, `?lang=en`.
 - Playtest telemetry: call `Engine.log(type, data)` at moments worth counting — at least `stage_start {stage, id}`,
   `stage_end {stage, won}`, `death {stage, x?, y?}`, `run_end {won, stage}` (more in gameforge-playtest). It is a no-op

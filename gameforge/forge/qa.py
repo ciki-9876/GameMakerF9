@@ -41,7 +41,7 @@ GATE_INFO = {
     "资产": (["每个资产都有自检报告（*_check.txt）", "自检里没有 [FAIL] 项：尺寸、调色板、透明边、动画帧数、对比度等"],
            ["扫描 assets/ 下所有 *_check.txt", "汇总每份报告里的失败项"]),
     "数据引用": (["数据表里引用的精灵、敌人、对白都存在", "代码里用到的界面字符串键都在字符串表里，每种语言都有译文",
-              "代码里没有写死的中文界面文字"],
+              "代码里没有写死的中文界面文字", "网页游戏的文字都走 ui.text（不自己 fillText、不改字体）"],
              ["读取导出的数据表（enemies / rooms / levels / strings …）", "逐条核对图例、精灵、对白引用", "扫描游戏源码里的字符串键和中文字面量"]),
     "设计文档": (["design_lint 的规则全部通过：front matter 完整、链接有效、数据表格式正确、列规则满足"], ["运行 design_lint"]),
     "设计审查": (["没有「严重」级发现（暗模式、核心循环断裂、体验目标无系统支撑等）", "建议和提示不挡验收，写进 review/DESIGN_REVIEW.md"],
@@ -51,7 +51,7 @@ GATE_INFO = {
            ["横版：platformer_levels 逐跳模拟", "俯视：level.check_rooms 检查连通性和预算", "网页玩法包：运行包自带的 check_*.mjs"]),
     "数值": (["平衡模型的目标全部命中（各水平玩家胜率、击杀用时、每间伤害）", "数值模块里的模拟（成长、经济、掉落等）目标全部命中"],
            ["balance_sim 蒙特卡洛 1000 局，或 movement_check 手感对标", "numbers_sim 跑设计文档里声明的所有模拟"]),
-    "引擎运行": (["游戏能启动并跑一段，控制台零错误"], ["网页：无头浏览器打开并运行（web_run）", "Godot：无头运行（godot_run）"]),
+    "引擎运行": (["游戏能启动并跑一段，控制台零错误", "网页：文字没有画在非整数缩放或半像素位置上（会糊）"], ["网页：无头浏览器打开，逐帧运行并绘制，记录报错和画糊的文字（web_run）", "Godot：无头运行（godot_run）"]),
     "测试与试玩": (["单元测试全部通过", "试玩机器人能通关或达到目标，没有卡住"], ["网页：Node 测试 + 机器人（web_test）", "Godot：GUT 测试 + 机器人（godot_test）"]),
 }
 
@@ -169,6 +169,8 @@ def qa_report(args):
                     used |= set(key_re.findall(code))
                     if re.search(CJK_STR if web else r'"[^"]*[\u4e00-\u9fff][^"]*"', code):
                         bad.append(f"{f.relative_to(src_root)}:{ln} 写死了中文界面文字")
+                    if web and "/core/" not in str(f) and re.search(r"\b(fillText|strokeText)\s*\(|\.font\s*=", code):
+                        bad.append(f"{f.relative_to(src_root)}:{ln} 绕开 ui.text 直接画字（像素字会糊）")
             used |= {"lang." + l for l in langs}
             n_keys = len(used)
             bad += [f"字符串键 {k} 不在字符串表" for k in sorted(used - set(strings))]
