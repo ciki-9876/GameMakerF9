@@ -567,3 +567,10 @@ h2.sec small { font: 12px var(--sans); color: var(--faint); }
 .cloud .drop .btn { margin-left: auto; }
 a.iconbtn { color: var(--dim); text-decoration: none; font-size: 18px; }
 a.iconbtn:hover { color: var(--gold); }
+/* OpenCode 自带包的下载进度、未安装时的命令行指引 */
+.oc.prep { padding: 14px 16px; border-radius: 14px; background: rgba(38, 43, 68, .35); box-shadow: var(--edge); }
+.sheet .note.bad { color: var(--rose); }
+.prep-bar { height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.prep-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--ember), var(--gold), var(--fly)); box-shadow: 0 0 12px var(--gold); transition: width .6s; }
+.row.copy code.cmd { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, .35); font: 12px ui-monospace, Menlo, monospace; color: var(--fly); user-select: all; overflow-x: auto; white-space: nowrap; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }

@@ -83,6 +83,12 @@ const Embers = (() => {
     heat(v = 0.5) { heat = Math.min(1.5, heat + v); },
   };
 })();
+const mb = (n) => (n ? (n / 1048576).toFixed(0) + " MB" : "");
+const pct = (b) => (b && b.total ? Math.round(100 * b.done / b.total) + "%" : "");
+function copyRow(cmd) {
+  const b = h("button", { class: "btn", onclick: async () => { try { await navigator.clipboard.writeText(cmd); b.textContent = "已复制 ✓"; Sound.chime(); } catch (e) { b.textContent = "请手动选中复制"; } setTimeout(() => (b.textContent = "复制"), 1600); } }, "复制");
+  return h("div", { class: "row copy" }, h("code", { class: "cmd" }, cmd), b);
+}
 function burstAt(el, n, colors) { const r = el.getBoundingClientRect(); Embers.burst(r.left + r.width / 2, r.top + r.height / 2, n, colors); }
 
 /* pixel flame logo, drawn on a 15×15 canvas */
@@ -1480,7 +1486,7 @@ $("#engineBtn").onclick = () => Settings.open();
 $("#gearBtn").onclick = () => Settings.open();
 
 const Settings = {
-  async open(tab = "engine") {
+  async open(tab = "engine", backend) {
     $(".modal")?.remove(); Sound.click();
     const box = h("div", { class: "sheet panel" }, h("div", { class: "loading" }, "正在清点工具…"));
     const o = h("div", { class: "modal", onclick: (e) => { if (e.target === o) this.close(); } }, box);
@@ -1489,7 +1495,7 @@ const Settings = {
     let m, u;
     try { [m, u] = await Promise.all([api.get("/api/models"), api.get("/api/usage")]); } catch (e) { box.replaceChildren(h("p", {}, "设置读取失败：" + e)); return; }
     this.cat = m.providers; this.s = m.settings; this.u = u;
-    this.draft = { backend: this.s.backend, model: this.s.model, concept_model: this.s.concept_model || "" };
+    this.draft = { backend: backend || this.s.backend, model: this.s.model, concept_model: this.s.concept_model || "" };
     this.prov = (this.draft.model || "opencode/").split("/")[0];
     this.render(tab);
   },
@@ -1502,18 +1508,51 @@ const Settings = {
       h("button", { class: "iconbtn", onclick: () => this.close(), title: "关闭" }, "×")), body);
   },
   engineView() {
-    const d = this.draft, oc = this.s.opencode || {};
-    const card = (id, title, sub, ok, note) => h("button", { class: "eng" + (d.backend === id ? " on" : "") + (ok ? "" : " off"), onclick: () => { if (!ok) return; d.backend = id; Sound.jump(); this.render(); } },
+    const d = this.draft, oc = this.s.opencode || {}, cc = !!this.s.claude;
+    const card = (id, title, sub, ok, note) => h("button", { class: "eng" + (d.backend === id ? " on" : "") + (ok ? "" : " off"), onclick: () => { d.backend = id; Sound.jump(); this.render(); } },
       h("b", {}, title), h("span", {}, sub), h("em", {}, note));
+    const ocNote = oc.installed ? "v" + oc.version + (oc.bundled ? " · 自带" : "")
+      : oc.bundle?.state === "downloading" ? "准备中 " + pct(oc.bundle) : "点我准备";
     const wrap = h("div", { class: "sheet-body" },
       h("div", { class: "engs" },
-        card("claude", "Claude Code", "本机 claude 命令行 · 原来的工匠", this.s.claude, this.s.claude ? "用你的 Claude 登录" : "未安装"),
-        card("opencode", "OpenCode", "开源外壳 · 75+ 家模型 · 可本地", oc.installed, oc.installed ? "v" + oc.version : "未安装")));
-    if (d.backend === "opencode") wrap.append(this.ocView());
+        card("claude", "Claude Code", "本机 claude 命令行 · 原来的工匠", cc, cc ? "用你的 Claude 登录" : "未安装"),
+        card("opencode", "OpenCode", "开源外壳 · 75+ 家模型 · 可本地", oc.installed, ocNote)));
+    if (d.backend === "opencode") wrap.append(oc.installed ? this.ocView() : this.ocPrepView(oc));
+    else if (!cc) wrap.append(this.claudeSetupView());
     else wrap.append(h("p", { class: "note" }, "工匠调用本机的 Claude Code，用你登录的账号，行为和以前完全一样。费用在 Claude 那边结算，面板只记录每次的 token 和花费。"));
-    const saveBtn = h("button", { class: "btn hot", onclick: () => this.save(saveBtn) }, "换上这个引擎");
+    const ready = d.backend === "opencode" ? oc.installed : cc;
+    const saveBtn = h("button", { class: "btn hot", disabled: !ready, title: ready ? "" : "这个引擎还没准备好", onclick: () => this.save(saveBtn) }, "换上这个引擎");
     wrap.append(h("div", { class: "row end" }, h("button", { class: "btn", onclick: () => this.close() }, "取消"), saveBtn));
     return wrap;
+  },
+  // OpenCode ships with the workshop: a pinned build is fetched into .tools/ on first launch. This shows that fetch.
+  ocPrepView(oc) {
+    const b = oc.bundle || {}, cmd = "python3 gameforge/studio/opencode_bundle.py";
+    const bar = h("div", { class: "prep-bar" }, h("i", { style: { width: (b.total ? Math.round(100 * b.done / b.total) : 4) + "%" } }));
+    const start = h("button", { class: "btn hot", onclick: async () => { start.disabled = true; this.s.opencode = { ...oc, bundle: await api.post("/api/opencode/install", {}) }; Sound.chord(64); this.render(); } },
+      b.state === "error" ? "↻ 再试一次" : "⬇ 现在准备 OpenCode");
+    const body = b.state === "downloading"
+      ? [h("p", { class: "note" }, `工坊自带的 OpenCode ${b.version} 正在下载到项目的 .tools/（只下一次，${mb(b.total) || "约 200 MB"}）${b.source ? " · 来自 " + b.source : ""}`), bar,
+         h("p", { class: "note" }, `${b.done ? mb(b.done) + " / " + (mb(b.total) || "…") : "正在连接…"} · 下好会自动切到模型选择，不用装任何东西`)]
+      : b.state === "error"
+      ? [h("p", { class: "note bad" }, "下载没成功：" + b.error), h("div", { class: "row" }, start),
+         h("p", { class: "note" }, "也可以在项目目录的终端里运行这一行，然后回来刷新："), copyRow(cmd)]
+      : !b.package
+      ? [h("p", { class: "note bad" }, "这台电脑的系统/架构没有现成的 OpenCode 包。"), copyRow("npm i -g opencode-ai@" + (b.version || "1.19.6"))]
+      : [h("p", { class: "note" }, `OpenCode 是工坊自带的，不用自己安装。点一下就把固定版本 ${b.version} 下载到项目的 .tools/（约 200 MB，只下一次，不进 git）。`), h("div", { class: "row" }, start)];
+    if (b.state === "downloading") this.poll ??= setTimeout(async () => {
+      this.poll = null; if (!this.o) return;
+      const st = await api.get("/api/opencode/status").catch(() => null); if (!st || !this.o) return;
+      if (st.installed) { Sound.fanfare(); toast("⚙️", "OpenCode 准备好了", "v" + st.version + " · 选个模型就能用"); return this.open("engine", "opencode"); }
+      this.s.opencode = st; if (this.tabName === "engine" && this.draft.backend === "opencode") this.render();
+    }, 800);
+    return h("div", { class: "oc prep" }, ...body);
+  },
+  claudeSetupView() {
+    return h("div", { class: "oc prep" },
+      h("p", { class: "note" }, "这台电脑上没找到 claude 命令。Claude Code 要用你自己的账号登录，所以没法跟工坊一起打包：在终端运行下面这行安装，再运行一次 claude 按提示登录，然后重启面板。"),
+      copyRow(this.s.claude_install || "curl -fsSL https://claude.ai/install.sh | bash"),
+      h("p", { class: "note" }, "不想装的话，点右边的 OpenCode：工坊自带，带 free 的模型不用 Key。"));
   },
   ocView() {
     const d = this.draft, P = this.cat.find((p) => p.id === this.prov) || this.cat[0];

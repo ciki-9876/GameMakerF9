@@ -2,6 +2,23 @@
 
 在 Claude Code 里用（skills 在 `skills/`，MCP 服务 `gameforge`），或者命令行 `./forge.sh <工具> key=value`，`./forge.sh list` 看全部工具。
 
+## 新电脑环境准备
+
+克隆仓库后在仓库根目录运行一次（可重复运行）：
+
+```bash
+./gameforge/setup.sh          # Python 依赖 + 工坊自带的 OpenCode，并检查 Godot、Claude Code
+./gameforge/studio/start.sh   # 打开 http://localhost:8790/studio
+```
+
+| 依赖 | 要不要自己装 | 说明 |
+| --- | --- | --- |
+| Python 3.10+（numpy、Pillow、scipy） | 只要有 `python3` | setup.sh 发现缺包时在仓库里建 `.venv` 装好。脚本按 `$FORGE_PYTHON` → `~/PixelWorkbench/.venv` → 仓库 `.venv` → `python3` 的顺序选（`gameforge/pyenv.sh`）。 |
+| OpenCode 1.19.6 | 不用 | 工坊自带：第一次启动面板（或运行 setup.sh）时，把固定版本的单文件程序从 npm 官方源下载到 `.tools/opencode/`（约 200 MB，只下一次，校验 sha512，不进 git；npmjs 慢时换 npmmirror）。面板优先用这一份，没有才用电脑上装的 `opencode`。手动：`python3 gameforge/studio/opencode_bundle.py`。 |
+| Claude Code | 可选 | 要用你自己的账号登录，所以没法打包：`curl -fsSL https://claude.ai/install.sh \| bash`，再运行一次 `claude` 登录。不装也能用，面板里选 OpenCode。面板会按终端的 PATH 和常见安装位置（`~/.local/bin`、Homebrew、npm 全局、nvm 等）找它。 |
+| Godot 4.7 | 做 Godot 版才要 | 网页版游戏（塔防、卡牌、横版网页版）不需要。从 godotengine.org 下载，放进 `/Applications` 或 `~/Downloads` 都能找到，也可以设 `GODOT_BIN`。导出 Mac/Windows 包还要导出模板，面板的“运行与发布”里会提示。 |
+| Aseprite、mflux（本地 AI 出图） | 不用 | 工坊的像素资产是 Python 程序化生成的，不依赖它们。 |
+
 ## 从一句话到可玩的游戏
 
 ```bash
@@ -36,7 +53,7 @@
 面板右上角的引擎胶囊或 ⚙ 打开设置：
 
 - **Claude Code**（默认）：调本机 `claude` 命令行，用你登录的账号，行为和以前一样。
-- **OpenCode**：开源 Agent 外壳（本机装的是 1.19.6），可接 75+ 家模型。选提供方和模型，填 Key 后点“测试连接”，再点“换上这个引擎”。
+- **OpenCode**：开源 Agent 外壳，工坊自带固定版本 1.19.6（见上面“新电脑环境准备”，还没下载完时设置里会显示进度，也可以点“现在准备 OpenCode”），可接 75+ 家模型。选提供方和模型，填 Key 后点“测试连接”，再点“换上这个引擎”。
   - OpenCode Zen 里带 free 的模型不用 Key，可以直接试；Anthropic、OpenAI、OpenRouter、DeepSeek 要填各自的 API Key。
   - Ollama 本地模型：装好 Ollama 并 `ollama pull <模型>` 后会出现在列表里。
   - Key 只存在本机 `~/.config/gameforge/studio.json`（权限 600），面板只显示末 4 位。

@@ -17,6 +17,11 @@ import threading
 import time
 from pathlib import Path
 
+try:
+    from . import opencode_bundle as OB
+except ImportError:
+    import opencode_bundle as OB
+
 HERE = Path(__file__).resolve().parent
 WORKSHOP = HERE.parent.parent
 CONF_DIR = Path.home() / ".config" / "gameforge"
@@ -75,7 +80,8 @@ def public(d=None):
     return {"backend": d["backend"], "model": d["model"], "concept_model": d.get("concept_model", ""),
             "ollama_url": d.get("ollama_url"),
             "keys": {p: mask(k) for p, k in d.get("keys", {}).items() if k},
-            "opencode": opencode_info(), "claude": bool(claude_exe())}
+            "opencode": opencode_info(), "claude": bool(claude_exe()),
+            "claude_install": "curl -fsSL https://claude.ai/install.sh | bash"}
 
 
 def update(req):
@@ -98,21 +104,56 @@ def update(req):
 
 # ---------------------------------------------------------------- executables + catalog
 
+def _login_path():
+    """PATH as the user's login shell sets it. The server may be started from Finder, launchd or an IDE with a bare
+    PATH, while claude/opencode were added to PATH in ~/.zshrc; asking the shell once finds them anyway."""
+    if "p" in _LOGIN_PATH:
+        return _LOGIN_PATH["p"]
+    p = ""
+    sh = os.environ.get("SHELL") or ("/bin/zsh" if Path("/bin/zsh").exists() else "/bin/bash")
+    try:
+        out = subprocess.run([sh, "-ilc", "printf '\\n@@%s@@' \"$PATH\""], capture_output=True, text=True, timeout=8,
+                             stdin=subprocess.DEVNULL).stdout
+        if "@@" in out:
+            p = out.rsplit("@@", 2)[-2]
+    except Exception:
+        pass
+    _LOGIN_PATH["p"] = p
+    return p
+
+
+_LOGIN_PATH = {}
+_FOUND = {}
+
+
+def find_exe(name, extra=()):
+    """Look for a command the way a terminal would, plus the usual install spots a GUI-started server misses."""
+    hit = _FOUND.get(name)
+    if hit and (hit[0] or time.time() - hit[1] < 15):     # remember hits; re-look for misses every 15 s
+        if not hit[0] or Path(hit[0]).exists():
+            return hit[0]
+    home = Path.home()
+    exe = shutil.which(name)
+    if not exe:
+        dirs = [*extra, home / ".local/bin", "/opt/homebrew/bin", "/usr/local/bin", home / ".npm-global/bin",
+                home / ".bun/bin", home / ".volta/bin", home / "Library/pnpm", home / ".local/share/pnpm",
+                *sorted((home / ".nvm/versions/node").glob("*/bin"), reverse=True),
+                *sorted((home / ".local/share/fnm/node-versions").glob("*/installation/bin"), reverse=True)]
+        exe = next((str(Path(d) / name) for d in dirs if (Path(d) / name).is_file() and os.access(Path(d) / name, os.X_OK)), None)
+    if not exe:
+        lp = _login_path()
+        exe = shutil.which(name, path=lp) if lp else None
+    _FOUND[name] = (exe, time.time())
+    return exe
+
+
 def claude_exe():
-    return shutil.which("claude") or next((str(p) for p in (Path.home() / ".local" / "bin" / "claude",) if p.exists()), None)
+    return find_exe("claude", (Path.home() / ".claude/local",))
 
 
 def opencode_exe():
-    exe = shutil.which("opencode")
-    if exe:
-        return exe
-    for p in (Path.home() / ".opencode" / "bin" / "opencode", Path("/opt/homebrew/bin/opencode")):
-        if p.exists():
-            return str(p)
-    nvm = Path.home() / ".nvm" / "versions" / "node"
-    for p in sorted(nvm.glob("*/bin/opencode"), reverse=True) if nvm.exists() else []:
-        return str(p)
-    return None
+    """The workspace's own pinned OpenCode first (fetched by opencode_bundle), then one installed on this computer."""
+    return OB.bundled() or find_exe("opencode", (Path.home() / ".opencode/bin",))
 
 
 _OC_VER = {}
@@ -121,14 +162,14 @@ _OC_VER = {}
 def opencode_info():
     exe = opencode_exe()
     if not exe:
-        return {"installed": False}
+        return {"installed": False, "bundle": OB.status()}
     if exe not in _OC_VER:
         try:
             _OC_VER[exe] = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30,
                                           stdin=subprocess.DEVNULL).stdout.strip()
         except Exception:
             _OC_VER[exe] = "?"
-    return {"installed": True, "version": _OC_VER[exe], "path": exe}
+    return {"installed": True, "version": _OC_VER[exe], "path": exe, "bundled": exe == OB.bundled(), "bundle": OB.status()}
 
 
 def ollama_models():
@@ -160,6 +201,13 @@ def catalog():
     """Providers with their tool-calling models, read from OpenCode's own models.dev cache."""
     if _CAT["data"] and time.time() - _CAT["t"] < 300:
         return _CAT["data"]
+    if not MODELS_CACHE.exists() and opencode_exe() and time.time() - _CAT.get("refreshed", 0) > 600:
+        _CAT["refreshed"] = time.time()     # a fresh computer has no catalog until OpenCode fetches models.dev once
+        try:
+            subprocess.run([opencode_exe(), "models", "--refresh"], capture_output=True, timeout=90, cwd=WORKSHOP,
+                           stdin=subprocess.DEVNULL)
+        except Exception:
+            pass
     try:
         db = json.loads(MODELS_CACHE.read_text())
     except (OSError, json.JSONDecodeError):
@@ -178,6 +226,8 @@ def catalog():
             if p["id"] == "opencode":
                 live = _zen_free()
                 ms = [m for m in ms if m["free"] and (not live or m["id"] in live)] + [m for m in ms if not m["free"]]
+                if not ms:      # no catalog yet (offline first run): still offer the free models OpenCode lists
+                    ms = [{"id": i, "name": i.split("/", 1)[1], "tools": True, "free": True} for i in sorted(live)]
             else:
                 ms.sort(key=lambda m: m["date"], reverse=True)
             e["models"] = ms

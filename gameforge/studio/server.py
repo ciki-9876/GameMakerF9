@@ -24,6 +24,7 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   GET  /api/settings · POST /api/settings  which backend/model the craftsman runs on, provider keys (returned masked)
   GET  /api/models                        providers and their tool-calling models (from OpenCode's catalog)
   POST /api/settings/test {model}         one tiny real request through OpenCode
+  GET  /api/opencode/status · POST /api/opencode/install   the workspace's own pinned OpenCode (.tools/, fetched at launch)
   GET  /api/usage?project=p               tokens and cost: last run, per project, per model, total
   GET  /api/events?since=N                Server-Sent Events: every job event with a sequence number
 Jobs run one at a time in a worker thread; every event is kept in memory so a reloaded page can catch up.
@@ -506,7 +507,7 @@ def _images(job, p, text):
 
 def run_claude(job, p, msg, system, resume=None, remember=True):
     """Run Claude Code headless in the workshop and stream what it does as agent_* events."""
-    exe = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    exe = AB.claude_exe() or "claude"
     cmd = [exe, "-p", msg, "--output-format", "stream-json", "--verbose",
            "--mcp-config", str(WORKSHOP / ".mcp.json"), "--permission-mode", "acceptEdits",
            "--allowedTools", "mcp__gameforge", "Read", "Edit", "Write", "Glob", "Grep", "Bash(./gameforge/forge.sh:*)",
@@ -910,6 +911,11 @@ class H(BaseHTTPRequestHandler):
                                "busy": CURRENT["job"], "queued": JOBS.qsize(), "last_seq": len(EVENTS)})
         if path == "/api/settings":
             return self._json(AB.public())
+        if path == "/api/opencode/status":
+            info = AB.opencode_info()
+            if info["installed"] and not any(c["models"] for c in AB._CAT["data"] or []):
+                AB._CAT["t"] = 0            # the catalog was read before OpenCode existed here
+            return self._json(info)
         if path == "/api/models":
             return self._json({"providers": AB.catalog(), "settings": AB.public()})
         if path == "/api/usage":
@@ -956,6 +962,8 @@ class H(BaseHTTPRequestHandler):
             AB._CAT["t"] = 0
             emit("settings", "settings", backend=s["backend"], model=s["model"])
             return self._json(s)
+        if path == "/api/opencode/install":    # fetch the workspace's pinned OpenCode (normally already started at launch)
+            return self._json(AB.OB.ensure_async())
         if path == "/api/settings/test":
             return self._json(AB.test_connection(req.get("model") or AB.load()["model"]))
         if path == "/api/playtest":            # a playtest session from a kit served here (local files only)
@@ -1012,6 +1020,9 @@ class H(BaseHTTPRequestHandler):
 def main():
     port = int(os.environ.get("STUDIO_PORT", "8790"))
     threading.Thread(target=worker, daemon=True).start()
+    if not AB.opencode_exe() and os.environ.get("STUDIO_NO_OPENCODE_FETCH") != "1":
+        print(f"首次启动：后台下载 OpenCode {AB.OB.VERSION} 到 .tools/（约 200 MB，只下一次）")
+        AB.OB.ensure_async()
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     srv.daemon_threads = True
     print(f"游戏工坊 Studio → http://localhost:{port}")

@@ -10,7 +10,21 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent          # gameforge/
 WORKSHOP = ROOT.parent                                  # 游戏工坊/
 STYLES = ROOT / "styles"
-GODOT_BIN = Path(os.environ.get("GODOT_BIN", str(Path.home() / "Downloads/Godot.app/Contents/MacOS/Godot")))
+def _godot_bin():
+    """$GODOT_BIN, else the first Godot.app found in the usual places (the original Mac keeps it in ~/Downloads)."""
+    if os.environ.get("GODOT_BIN"):
+        return Path(os.environ["GODOT_BIN"])
+    spots = [Path.home() / "Downloads/Godot.app", Path("/Applications/Godot.app"), Path.home() / "Applications/Godot.app"]
+    spots += sorted(Path("/Applications").glob("Godot*.app")) if Path("/Applications").is_dir() else []
+    for app in spots:
+        if (app / "Contents/MacOS/Godot").exists():
+            return app / "Contents/MacOS/Godot"
+    import shutil
+    w = shutil.which("godot") or shutil.which("godot4")
+    return Path(w) if w else spots[0] / "Contents/MacOS/Godot"
+
+
+GODOT_BIN = _godot_bin()
 ASEPRITE_BIN = Path.home() / "Library/Application Support/Steam/steamapps/common/Aseprite/Aseprite.app/Contents/MacOS/aseprite"
 
 
