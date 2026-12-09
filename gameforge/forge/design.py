@@ -77,13 +77,16 @@ def parse_doc(path):
     for dm in re.finditer(r"```data([^\n]*)\n(.*?)```", body, re.S):
         attrs = dict(re.findall(r"(\w+)=([\w\-]+)", dm.group(1)))
         raw = dm.group(2).strip()
+        fmt = "json"
         try:
             rows = json.loads(raw)
         except json.JSONDecodeError:
+            fmt = "csv"
             rows = []
             for r in csv.DictReader(io.StringIO(raw)):
                 rows.append({k.strip(): _num(v.strip()) for k, v in r.items()})
-        data.append({"table": attrs.get("table"), "key": attrs.get("key", "id"), "rows": rows, "mode": attrs.get("mode", "rows")})
+        data.append({"table": attrs.get("table"), "key": attrs.get("key", "id"), "rows": rows, "mode": attrs.get("mode", "rows"),
+                     "fmt": fmt})
     todos = len(re.findall(r"TODO|待定|TBD", body))
     words = len(re.sub(r"\s+", "", body))
     return {"path": str(path), "meta": meta, "sections": sections, "links": links, "data": data, "todos": todos,
@@ -104,6 +107,47 @@ def _num(v):
         except json.JSONDecodeError:
             pass
     return v
+
+
+def _cell(v):
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return "" if v is None else str(v)
+
+
+def write_table(path, index, rows):
+    """Replace the index-th ```data block of a doc with rows, keeping its header line and format (JSON one row per line,
+    or CSV with the original column order first). Returns the doc's new text."""
+    path = Path(path)
+    txt = path.read_text()
+    blocks = list(re.finditer(r"(```data[^\n]*\n)(.*?)```", txt, re.S))
+    if not 0 <= index < len(blocks):
+        raise ValueError("no such data block")
+    m = blocks[index]
+    raw = m.group(2).strip()
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("rows must be a list of objects")
+    try:
+        json.loads(raw)
+        ind = re.match(r"\[\s*\n([ \t]*)", raw)
+        ind = ind.group(1) if ind else "  "
+        body = "[\n" + ",\n".join(ind + json.dumps(r, ensure_ascii=False) for r in rows) + "\n]\n"
+    except json.JSONDecodeError:
+        head = next(csv.reader(io.StringIO(raw)), [])
+        cols = [c.strip() for c in head]
+        for r in rows:
+            cols += [k for k in r if k not in cols]
+        buf = io.StringIO()
+        w = csv.writer(buf, lineterminator="\n")
+        w.writerow(cols)
+        for r in rows:
+            w.writerow([_cell(r.get(c)) for c in cols])
+        body = buf.getvalue()
+    new = txt[:m.start(2)] + body + txt[m.end(2):]
+    path.write_text(new)
+    return new
 
 
 def load_all(project):

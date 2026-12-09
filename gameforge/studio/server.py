@@ -15,9 +15,11 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   GET  /api/cloud/<p>                     cloud interfaces: kinds, styles, adapters (configured or not), the project's jobs
   POST /api/cloud/job {project, kind, style, prompt, name, params}   write a provider-neutral job file
   POST /api/cloud/import {project, name}  check files dropped into cloud_jobs/<name>/ and copy them into assets/
-  GET  /api/workbench/<p>                 asset workbench: style ramps and every character recipe with its colour slots
-  POST /api/workbench/preview {project, name, colors, parts}   render the tweak into review/workbench/ (project untouched)
+  GET  /api/workbench/<p>                 asset workbench: style ramps, every character recipe with its colour slots, and
+                                          every other asset with a form built from its recipe (props, VFX, UI, kit, sounds, music)
+  POST /api/workbench/preview {project, name, colors, parts} | {project, id, values}   render the tweak into review/workbench/
   POST /api/workbench/apply   {project, name, colors, parts}   job: snapshot, write the recipe, re-render, re-import
+  POST /api/design/table {project, path, index, table, rows}   job: snapshot, rewrite one ```data block, lint, export, rebuild
   POST /api/agent/new_session {project}   forget the craftsman's conversation for this project (next turn starts fresh)
   POST /api/run_local {project, bot?}     play on this Mac: Godot window, or the web build in the default browser
   POST /api/export {project, targets?}    release builds into projects/<p>/export/ (Godot: mac/windows/web; web: zip)
@@ -217,7 +219,8 @@ def project_view(p):
         m = d["meta"]
         docs.append({"id": m.get("id"), "title": m.get("title"), "type": m.get("type"), "status": m.get("status"),
                      "links": d["links"], "chars": d["chars"], "tables": [t["table"] for t in d["data"]],
-                     "path": str(Path(d["path"]).relative_to(root)), "body": d["body"][:6000]})
+                     "path": str(Path(d["path"]).relative_to(root)), "body": d["body"][:40000],
+                     "data": [{"table": t["table"], "key": t["key"], "mode": t["mode"], "fmt": t["fmt"], "rows": t["rows"]} for t in d["data"]]})
     v["design"] = docs
     v["platform"] = v["manifest"].get("platform", "godot")
     if v["platform"] == "web" and (root / "web" / "index.html").exists():
@@ -247,6 +250,12 @@ def project_view(p):
     for f in ("qa.json", "build.json"):
         if (root / "review" / f).exists():
             v[f.split(".")[0]] = json.loads((root / "review" / f).read_text())
+    if v.get("qa"):     # reports written before gates carried their criteria: fill them in from the gate table
+        from forge.qa import GATE_INFO
+        for g in v["qa"].get("gates", []):
+            crit, proc = GATE_INFO.get(g["gate"], ([], []))
+            g.setdefault("criteria", crit)
+            g.setdefault("process", proc)
     v["review"] = [rel(f) for f in sorted((root / "review").rglob("*.png"), key=lambda f: -f.stat().st_mtime)
                    if "godot_frames" not in f.parts and "_4x" not in f.name][:40] if (root / "review").exists() else []
     dlg = root / "godot" / "data" / "dialogue"
@@ -377,7 +386,8 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
                 emit(job, "gate_start", stage="qa", gate=data["gate"])
             else:
                 emit(job, "gate", stage="qa", gate=data["gate"], ok=data["ok"], detail=data["detail"], seconds=data["seconds"],
-                     bots=data.get("bots"), skipped=data.get("skipped", False))
+                     bots=data.get("bots"), skipped=data.get("skipped", False), criteria=data.get("criteria", []),
+                     process=data.get("process", []), items=data.get("items", []))
                 if data["ok"]:
                     gain(job, "gate")
         qa.LISTENERS.append(on_gate)
@@ -728,14 +738,42 @@ def wb_urls(imgs):
 
 def job_workbench(job, req):
     """Asset workbench "apply": the recipe and sprite change as one undoable step, then the engine re-imports it."""
-    p, name = req["project"], req["name"]
+    p = req["project"]
+    name = req.get("name") or str(req.get("id", "")).split(":", 1)[-1]
     emit(job, "status", text=f"素材工作台：重做 {name}", project=p)
     before = snapshot(job, p, "调整素材前", "base")
-    r = WB.apply(PROJECTS, p, name, req)
+    r = WB.asset_apply(PROJECTS, p, manifest(p), req["id"], req.get("values") or {}) if req.get("id") else WB.apply(PROJECTS, p, name, req)
     emit(job, "workbench", project=p, name=name, changed=r["changed"], ok=r["ok"], images=wb_urls(r["images"]))
     gain(job, "asset")
     run_build(job, p, ("engine",))
     after = snapshot(job, p, f"素材工作台：{name}", "turn")
+    if after:
+        emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
+    return p
+
+
+def job_table(job, req):
+    """Design doc data table edited in the studio: write the block, check the doc set, export and rebuild, as one undoable step."""
+    from forge.design import write_table
+    p = req["project"]
+    root = PROJECTS / p
+    f = (root / str(req.get("path", ""))).resolve()
+    if not (str(f).startswith(str((root / "design").resolve())) and f.suffix == ".md" and f.exists()):
+        emit(job, "table_saved", project=p, ok=False, error="文稿路径不对")
+        return p
+    table = req.get("table") or ""
+    emit(job, "status", text=f"保存数据表 {table}", project=p)
+    before = snapshot(job, p, "改数据表前", "base")
+    try:
+        write_table(f, int(req.get("index", 0)), req.get("rows") or [])
+    except Exception as e:
+        emit(job, "table_saved", project=p, ok=False, error=str(e))
+        return p
+    dl = call("design_lint", project=p)
+    fails = [f"{i['check']}：{i.get('detail', '')}" for i in dl["check"]["items"] if not i["ok"]]
+    emit(job, "table_saved", project=p, ok=True, table=table, path=str(req.get("path")), lint_ok=dl["check"]["passed"], warnings=fails[:8])
+    run_build(job, p, ("design", "engine"))
+    after = snapshot(job, p, f"改数据表 {table}", "turn")
     if after:
         emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
     return p
@@ -803,7 +841,7 @@ def worker():
         t0 = time.time()
         try:
             out = {"forge": job_forge, "agent": job_agent, "create": job_create, "export": job_export, "rollback": job_rollback,
-                   "workbench": job_workbench,
+                   "workbench": job_workbench, "table": job_table,
                    "rebuild": lambda j, r: run_build(j, r["project"], tuple(r.get("steps") or
                                                                            ("art", "audio", "levels", "design", "engine", "qa")))}[kind](job, req)
             emit(job, "job_done", kind=kind, project=out if isinstance(out, str) else req.get("project"),
@@ -903,6 +941,7 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"error": str(e)}, 404)
             for c in o["chars"]:
                 c["current"] = wb_urls(c["current"])
+            o["assets"] = [{**a, "current": wb_urls(a["current"])} for a in WB.assets(PROJECTS, p, manifest(p))]
             return self._json(o)
         if path == "/api/state":
             return self._json({**level_of(S["xp"]), "xp": S["xp"], "badges": [{"key": k, "title": BADGES[k][0], "desc": BADGES[k][1],
@@ -998,7 +1037,12 @@ class H(BaseHTTPRequestHandler):
             return self._json(call("cloud_import", project=p, name=str(req.get("name", ""))))
         if path == "/api/workbench/preview":
             try:
-                r = WB.preview(PROJECTS, str(req.get("project", "")), str(req.get("name", "")), req)
+                if req.get("id"):
+                    p = str(req.get("project", ""))
+                    WB._root(PROJECTS, p)
+                    r = WB.asset_preview(PROJECTS, p, manifest(p), str(req["id"]), req.get("values") or {})
+                else:
+                    r = WB.preview(PROJECTS, str(req.get("project", "")), str(req.get("name", "")), req)
             except ValueError as e:
                 return self._json({"error": str(e)}, 404)
             except Exception as e:
@@ -1006,10 +1050,11 @@ class H(BaseHTTPRequestHandler):
             r["images"] = wb_urls(r["images"])
             return self._json(r)
         kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create",
-                "/api/export": "export", "/api/rollback": "rollback", "/api/workbench/apply": "workbench"}.get(path)
+                "/api/export": "export", "/api/rollback": "rollback", "/api/workbench/apply": "workbench",
+                "/api/design/table": "table"}.get(path)
         if not kind:
             return self.send_error(404)
-        if kind in ("agent", "rebuild", "export", "rollback", "workbench") and not (PROJECTS / str(req.get("project", ""))).is_dir():
+        if kind in ("agent", "rebuild", "export", "rollback", "workbench", "table") and not (PROJECTS / str(req.get("project", ""))).is_dir():
             return self._json({"error": "no such project"}, 404)
         job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
         JOBS.put((kind, job, req))

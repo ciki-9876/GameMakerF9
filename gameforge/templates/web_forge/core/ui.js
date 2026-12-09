@@ -8,19 +8,56 @@ import { Audio } from "./audio.js";
 export const FONT = '10px "FusionPixel", monospace';
 export const COL = { ink: "#181425", bone: "#ead4aa", gold: "#feae34", fly: "#fee761", dim: "#8b9bb4", rose: "#e43b44", mint: "#63c74d", sky: "#2ce8f5", white: "#ffffff" };
 
+// Every glyph is placed on a whole pixel: the proportional pixel font has fractional advances (spaces, punctuation),
+// and centring an odd-width line lands on half a pixel; either one makes the canvas anti-alias the glyphs (blurry text).
+const ADV = new Map();
+function adv(c, ch) {
+  let w = ADV.get(ch);
+  if (w === undefined) { w = Math.round(c.measureText(ch).width); ADV.set(ch, w); }
+  return w;
+}
+function lineWidth(c, l) { let w = 0; for (const ch of l) w += adv(c, ch); return w; }
+// Browsers anti-alias canvas text even for a pixel font, so each glyph is rasterised once per colour into a small
+// bitmap with its alpha snapped to 0/255, then stamped with drawImage on a whole pixel.
+const GLYPH = new Map();
+function glyph(c, ch, color) {
+  const key = ch + "|" + color;
+  let g = GLYPH.get(key);
+  if (g) return g;
+  const w = adv(c, ch) + 4, h = 16;
+  g = document.createElement("canvas"); g.width = w; g.height = h;
+  const x = g.getContext("2d");
+  x.font = FONT; x.textBaseline = "top"; x.textAlign = "left"; x.fillStyle = color;
+  x.fillText(ch, 2, 2);
+  const img = x.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 128 ? 255 : 0;
+  x.putImageData(img, 0, 0);
+  GLYPH.set(key, g);
+  return g;
+}
+function glyphs(c, l, x, y) {
+  const color = c.fillStyle, crisp = typeof document !== "undefined";
+  let xx = x;
+  for (const ch of l) {
+    if (ch !== " ") crisp ? c.drawImage(glyph(c, ch, color), xx - 2, y - 2) : c.fillText(ch, xx, y);
+    xx += adv(c, ch);
+  }
+}
+
 export function text(c, s, x, y, o = {}) {
   c.font = FONT;
   c.textBaseline = "top";
-  c.textAlign = o.align || "left";
+  c.textAlign = "left";
   const lines = String(s).split("\n");
   lines.forEach((l, i) => {
-    const yy = Math.round(y + i * (o.lh || 12));
-    if (o.shadow !== false) { c.fillStyle = o.shadowColor || COL.ink; c.fillText(l, Math.round(x) + 1, yy + 1); }
+    const yy = Math.round(y + i * (o.lh || 12)), w = lineWidth(c, l);
+    const x0 = Math.round(o.align === "center" ? x - w / 2 : o.align === "right" ? x - w : x);
+    if (o.shadow !== false) { c.fillStyle = o.shadowColor || COL.ink; glyphs(c, l, x0 + 1, yy + 1); }
     c.fillStyle = o.color || COL.bone;
-    c.fillText(l, Math.round(x), yy);
+    glyphs(c, l, x0, yy);
   });
 }
-export const measure = (c, s) => { c.font = FONT; return Math.ceil(c.measureText(s).width); };
+export const measure = (c, s) => { c.font = FONT; return Math.max(0, ...String(s).split("\n").map((l) => lineWidth(c, l))); };
 
 /** Wrap text to a pixel width (CJK can break anywhere, latin at spaces). */
 export function wrap(c, s, w) {

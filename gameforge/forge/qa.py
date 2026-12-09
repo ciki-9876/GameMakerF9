@@ -36,6 +36,30 @@ def _emit(ev, data):
             pass
 
 
+# What each gate demands (criteria) and how it is checked (process): shown when a gate is expanded in the studio.
+GATE_INFO = {
+    "资产": (["每个资产都有自检报告（*_check.txt）", "自检里没有 [FAIL] 项：尺寸、调色板、透明边、动画帧数、对比度等"],
+           ["扫描 assets/ 下所有 *_check.txt", "汇总每份报告里的失败项"]),
+    "数据引用": (["数据表里引用的精灵、敌人、对白都存在", "代码里用到的界面字符串键都在字符串表里，每种语言都有译文",
+              "代码里没有写死的中文界面文字"],
+             ["读取导出的数据表（enemies / rooms / levels / strings …）", "逐条核对图例、精灵、对白引用", "扫描游戏源码里的字符串键和中文字面量"]),
+    "设计文档": (["design_lint 的规则全部通过：front matter 完整、链接有效、数据表格式正确、列规则满足"], ["运行 design_lint"]),
+    "设计审查": (["没有「严重」级发现（暗模式、核心循环断裂、体验目标无系统支撑等）", "建议和提示不挡验收，写进 review/DESIGN_REVIEW.md"],
+             ["运行 design_review：48 张自查卡 + 暗模式底线逐条对照设计文档"]),
+    "剧情对白": (["所有 .dlg 对白能编译", "跳转目标存在，旗标先设后用，没有走不到的节点"], ["运行 story_compile"]),
+    "关卡": (["每一关都可通关、不会卡死", "出口可达、出生点离敌人够远、难度按节奏曲线上升"],
+           ["横版：platformer_levels 逐跳模拟", "俯视：level.check_rooms 检查连通性和预算", "网页玩法包：运行包自带的 check_*.mjs"]),
+    "数值": (["平衡模型的目标全部命中（各水平玩家胜率、击杀用时、每间伤害）", "数值模块里的模拟（成长、经济、掉落等）目标全部命中"],
+           ["balance_sim 蒙特卡洛 1000 局，或 movement_check 手感对标", "numbers_sim 跑设计文档里声明的所有模拟"]),
+    "引擎运行": (["游戏能启动并跑一段，控制台零错误"], ["网页：无头浏览器打开并运行（web_run）", "Godot：无头运行（godot_run）"]),
+    "测试与试玩": (["单元测试全部通过", "试玩机器人能通关或达到目标，没有卡住"], ["网页：Node 测试 + 机器人（web_test）", "Godot：GUT 测试 + 机器人（godot_test）"]),
+}
+
+
+def _items(check):
+    return [{"check": i["check"], "ok": bool(i["ok"]), "detail": str(i.get("detail", ""))[:200]} for i in (check or {}).get("items", [])]
+
+
 def _gate(name, fn):
     t0 = time.time()
     _emit("gate_start", {"gate": name})
@@ -43,7 +67,10 @@ def _gate(name, fn):
         ok, detail, extra = fn()
     except Exception as e:  # a crashing gate is a failed gate, not a crashed report
         ok, detail, extra = False, f"异常：{type(e).__name__}: {e}", {}
-    g = {"gate": name, "ok": bool(ok), "detail": detail, "seconds": round(time.time() - t0, 1), **extra}
+    crit, proc = GATE_INFO.get(name, ([], []))
+    g = {"gate": name, "ok": bool(ok), "detail": detail, "seconds": round(time.time() - t0, 1), "criteria": crit, "process": proc,
+         **extra}
+    g["items"] = g.get("items", [])[:60]
     _emit("gate", g)
     return g
 
@@ -80,7 +107,11 @@ def qa_report(args):
         for f in sorted((root / "assets").glob("**/*_check.txt")):
             n += 1
             bad += [f"{f.parent.name}: {l.strip()}" for l in f.read_text().splitlines() if "[FAIL]" in l]
-        return n > 0 and not bad, f"{n} 份资产检查，{len(bad)} 项失败" + ("；" + "；".join(bad[:6]) if bad else ""), {}
+        items = []
+        for f in sorted((root / "assets").glob("**/*_check.txt")):
+            fails = [l.strip() for l in f.read_text().splitlines() if "[FAIL]" in l]
+            items.append({"check": f.parent.name if f.parent.name != "assets" else f.stem, "ok": not fails, "detail": "；".join(fails)[:200]})
+        return n > 0 and not bad, f"{n} 份资产检查，{len(bad)} 项失败" + ("；" + "；".join(bad[:6]) if bad else ""), {"items": items}
     gates.append(_gate("资产", assets))
 
     def refs():
@@ -153,7 +184,7 @@ def qa_report(args):
     from . import level
     def d_lint():
         r = _call("design_lint", project)
-        return r["check"]["passed"], "；".join(_fails(r["check"])) or "8 项规则全部通过", {}
+        return r["check"]["passed"], "；".join(_fails(r["check"])) or "8 项规则全部通过", {"items": _items(r["check"])}
     gates.append(_gate("设计文档", d_lint))
 
     def d_review():
@@ -161,14 +192,15 @@ def qa_report(args):
         c = r["counts"]
         crit = [f["title"] for f in r["findings"] if f["severity"] == "严重"]
         return c["严重"] == 0, ("严重：" + "；".join(crit) + "；") * bool(crit) + \
-            f"严重 {c['严重']}、建议 {c['建议']}、提示 {c['提示']}（review/DESIGN_REVIEW.md）", {}
+            f"严重 {c['严重']}、建议 {c['建议']}、提示 {c['提示']}（review/DESIGN_REVIEW.md）", \
+            {"items": [{"check": f"{f['severity']} · {f['title']}", "ok": f["severity"] != "严重", "detail": str(f.get("why") or f.get("detail") or "")[:200]} for f in r["findings"]]}
     gates.append(_gate("设计审查", d_review))
 
     def s_lint():
         if (free or packed) and not list((root / "design").rglob("*.dlg")):
             return True, "不适用：还没有对白脚本", {"skipped": True}
         r = _call("story_compile", project)
-        return r["check"]["passed"], "；".join(_fails(r["check"])) or f"{len(r['dialogues'])} 段对白，旗标 {', '.join(r['flags_set'])}", {}
+        return r["check"]["passed"], "；".join(_fails(r["check"])) or f"{len(r['dialogues'])} 段对白，旗标 {', '.join(r['flags_set'])}", {"items": _items(r["check"])}
     gates.append(_gate("剧情对白", s_lint))
 
     def l_check():
@@ -179,14 +211,14 @@ def qa_report(args):
             r = _call("platformer_levels", project, check_only=True)
             lv = r["levels"]
             return r["check"]["passed"], "；".join(_fails(r["check"])) or \
-                f"{len(lv)} 关全部可通关，无卡死，萤火全可收集，路线上没有像素级跳跃；标准用时 {[x['par_s'] for x in lv]} 秒，难度 {[x['difficulty'] for x in lv]}", {}
+                f"{len(lv)} 关全部可通关，无卡死，萤火全可收集，路线上没有像素级跳跃；标准用时 {[x['par_s'] for x in lv]} 秒，难度 {[x['difficulty'] for x in lv]}", {"items": _items(r["check"])}
         if not (gd / "data" / "rooms.json").exists():
             return True, "不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）", {"skipped": True}
         d = json.loads((gd / "data" / "rooms.json").read_text())
         rooms = (d.get("rows") or d.get("rooms") or []) if isinstance(d, dict) else d
         rep = Report("level")
         level.check_rooms(rooms, rep)
-        return rep.passed, "；".join(_fails(rep.dict())) or f"{len(rooms)} 个房间，预算 {[r['metrics']['budget'] for r in rooms]}", {}
+        return rep.passed, "；".join(_fails(rep.dict())) or f"{len(rooms)} 个房间，预算 {[r['metrics']['budget'] for r in rooms]}", {"items": _items(rep.dict())}
     gates.append(_gate("关卡", l_check))
 
     def b_check():
@@ -197,13 +229,13 @@ def qa_report(args):
             r = _call("movement_check", project)
             m = r["metrics"]
             return r["check"]["passed"], ("；".join(_fails(r["check"])) or "手感指标全部落在 Celeste 对标区间") + \
-                f"（满跳 {m['full_jump_px']} 像素 = {m['full_jump_bodies']} 个身高，助跑跳远 {m['run_jump_px']} 像素，土狼 {m['coyote_frames']} 帧，缓冲 {m['buffer_frames']} 帧）", {}
+                f"（满跳 {m['full_jump_px']} 像素 = {m['full_jump_bodies']} 个身高，助跑跳远 {m['run_jump_px']} 像素，土狼 {m['coyote_frames']} 帧，缓冲 {m['buffer_frames']} 帧）", {"items": _items(r["check"])}
         if (free or packed) and not (gd / "data" / "enemies.json").exists() or packed:
             return True, "不适用：还没有可模拟的数值表", {"skipped": True}
         r = _call("balance_sim", project, n=1000)
         runs = r.get("runs") or {}
         win = "，".join(f"{k} {v['win']:.0%}" for k, v in runs.items()) if runs else ""
-        return r["check"]["passed"], ("；".join(_fails(r["check"])) or "目标全部命中") + (f"（胜率 {win}）" if win else ""), {}
+        return r["check"]["passed"], ("；".join(_fails(r["check"])) or "目标全部命中") + (f"（胜率 {win}）" if win else ""), {"items": _items(r["check"])}
     def b_all():
         ok, detail, extra = b_check()
         from .numbers import scan
@@ -214,13 +246,14 @@ def qa_report(args):
         n_ok = r["check"]["passed"]
         nd = "；".join(_fails(r["check"])) or f"{len(r['sims'])} 项数值模拟（{'、'.join(s['name'] for s in r['sims'])}）目标全部命中"
         base = "" if extra.get("skipped") else detail + "；"
-        return (n_ok if extra.get("skipped") else ok and n_ok), base + "数值模块：" + nd, {}
+        return (n_ok if extra.get("skipped") else ok and n_ok), base + "数值模块：" + nd, {"items": extra.get("items", []) + _items(r["check"])}
     gates.append(_gate("数值", b_all))
 
     if args.get("engine", True):
         def eng():
             r = _call("web_run" if web else "godot_run", project)["run"]
-            return r["error_count"] == 0, f"{r['error_count']} 个错误" + ("：" + "；".join(r["errors"][:4]) if r["errors"] else ""), {}
+            return r["error_count"] == 0, f"{r['error_count']} 个错误" + ("：" + "；".join(r["errors"][:4]) if r["errors"] else ""), \
+                {"items": [{"check": "错误", "ok": False, "detail": str(e)[:200]} for e in r["errors"][:20]]}
         gates.append(_gate("引擎运行", eng))
 
         def tests():
@@ -243,7 +276,9 @@ def qa_report(args):
                         f"{b.get('game_time')} 秒" + (f"，买了 {'、'.join(b['bought'])}" if b.get("bought") else "") + (f"，事件 {b['events']}" if b.get("events") else ""))
             bt = "；".join(bot_text(b) for b in bots)
             ok = u_ok == len(unit) and all(b.get("ok") for b in bots) and not r.get("engine_errors")
-            return ok, f"单元测试 {u_ok}/{len(unit)}" + (f"；{bt}" if bt else "；还没有试玩机器人"), {"bots": bots}
+            items = [{"check": str(u.get("name") or u.get("test") or u.get("file") or "test"), "ok": bool(u["ok"]), "detail": str(u.get("error") or u.get("detail") or "")[:200]} for u in unit]
+            items += [{"check": "机器人 " + str(b.get("name") or b.get("file") or ""), "ok": bool(b.get("ok")), "detail": bot_text(b)[:200]} for b in bots]
+            return ok, f"单元测试 {u_ok}/{len(unit)}" + (f"；{bt}" if bt else "；还没有试玩机器人"), {"bots": bots, "items": items}
         gates.append(_gate("测试与试玩", tests))
 
     passed = all(g["ok"] for g in gates)

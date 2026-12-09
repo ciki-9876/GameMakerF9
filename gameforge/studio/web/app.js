@@ -305,7 +305,7 @@ const Home = {
       miniLoop(cv, g.draw);
       return el;
     }));
-    const ideas = h("div", { class: "ideas" }, h("span", { class: "chip", style: { background: "none", boxShadow: "none", color: "var(--faint)" } }, "没灵感？试试 →"),
+    const ideas = h("div", { class: "ideas" }, h("span", { class: "chip ghost" }, "没灵感？试试 →"),
       IDEAS.map((i) => h("button", { class: "chip", onclick: () => { brief.value = i.brief; title.value = i.title; titleEn.value = i.en; this.genre = i.genre; $$(".genre").forEach((x) => x.classList.toggle("on", x.dataset.g === i.genre)); plat.sync(); Sound.note(); brief.focus(); } }, i.title)));
     go.onclick = async () => {
       if (!brief.value.trim()) { brief.focus(); brief.placeholder = "先说一句：这是个什么样的游戏？"; Sound.fail(); return; }
@@ -317,7 +317,7 @@ const Home = {
       if (W.planned?.[r.job]) location.hash = "#/p/" + W.planned[r.job];
     };
     // free creation: no template, you bring the design, the craftsman brings art, docs, code and tests
-    const fTitle = h("input", { placeholder: "游戏名", maxlength: 20 }), fEn = h("input", { placeholder: "English title", maxlength: 40 });
+    const fTitle = h("input", { class: "field", placeholder: "游戏名", maxlength: 20 }), fEn = h("input", { class: "field", placeholder: "English title", maxlength: 40 });
     const fPitch = h("textarea", { rows: 4, placeholder: "你的玩法构想：核心操作、胜负条件、想要的感觉……越具体越好。写不全也没关系，工匠会先和你一起把框架定下来。" });
     const fSeed = h("input", { type: "checkbox", checked: true });
     const fGo = h("button", { class: "ignite free" }, "开 工");
@@ -334,7 +334,7 @@ const Home = {
     const fPlat = platformPick(() => "custom");
     const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo), fPlat,
       h("label", { class: "custom" }, fSeed, h("span", {}, "开工后让工匠先把构想整理成愿景、核心循环和任务看板"), h("small", {}, "之后美术、文稿、代码、测试都在对话里推进")));
-    const freeIdeas = h("div", { class: "ideas" }, h("span", { class: "chip", style: { background: "none", boxShadow: "none", color: "var(--faint)" } }, "原创玩法种子 →"),
+    const freeIdeas = h("div", { class: "ideas" }, h("span", { class: "chip ghost" }, "原创玩法种子 →"),
       FREE_IDEAS.map((i) => h("button", { class: "chip", onclick: () => { fPitch.value = i.brief; fTitle.value = i.title; fEn.value = i.en; Sound.note(); fPitch.focus(); } }, i.title)));
     const perks = h("div", { class: "perks" }, [["🎨", "美术", "角色动画、道具、特效、界面、低多边形，统一调色板"], ["📜", "文稿", "愿景、循环、系统、数据表，互相链接、自动检查"], ["⌨️", "开发", "网页版或 Godot 版，代码写进 code/，共用核心直接调用"], ["🏵️", "验证", "单元测试、截图、九道关验收，免检项自动跳过"]]
       .map(([i, t, d]) => h("div", {}, h("i", {}, i), h("b", {}, t), h("span", {}, d))));
@@ -488,8 +488,8 @@ class ProjectView {
       h("h4", {}, "任务看板", h("small", {}, `${col.done.length}/${rows.length}`)),
       h("div", { class: "prog" }, h("i", { style: { width: pct + "%" } })),
       ...[["doing", "进行中"], ["todo", "待办"], ["done", "完成"]].map(([k, nm]) => col[k].length ? h("div", { class: "lane " + k }, h("div", { class: "lh" }, nm, h("b", {}, col[k].length)), col[k].map(card)) : null).filter(Boolean),
-      rows.length ? null : h("div", { class: "k", style: { color: "var(--faint)", fontSize: "12px", padding: "6px 2px" } }, "看板还空着。和工匠聊聊玩法，任务会出现在这里。"),
-      h("h4", { style: { marginTop: "18px" } }, "文稿", h("small", {}, (this.v?.design || []).length)),
+      rows.length ? null : h("div", { class: "note pad" }, "看板还空着。和工匠聊聊玩法，任务会出现在这里。"),
+      h("h4", { class: "mt" }, "文稿", h("small", {}, (this.v?.design || []).length)),
       h("div", { class: "minidocs" }, (this.v?.design || []).map((d) => h("button", { onclick: () => { location.hash = `#/p/${this.id}/docs`; setTimeout(() => this.openDoc?.(d), 30); } }, h("i", { class: "dot " + (d.status || "") }), d.title || d.id)))].filter(Boolean));
     this.taskState = Object.fromEntries(rows.map((t) => [t.id, t.status]));
     if (!quiet) fresh.forEach((el, i) => setTimeout(() => { Sound.stamp(); burstAt(el, 30, [PAL.mint, PAL.fly]); floater("+任务完成", el, PAL.mint); }, 200 + i * 250));
@@ -505,7 +505,7 @@ class ProjectView {
     if (assets.length) wrap.append(h("div", { class: "grouph" }, `资产 · ${assets.length}`), h("div", { class: "gal" }, assets.map((a) => this.assetCard(a))));
     const au = v.asset_list.find((a) => a.kind === "audio");
     if (au) wrap.append(h("div", { class: "grouph" }, `声音 · ${au.sounds.length}`), h("div", { class: "gal" }, au.sounds.slice(0, 12).map((s) => this.soundCard(s))));
-    if (!made.length && !shots.length && assets.length < 2) wrap.prepend(h("div", { class: "empty", style: { minHeight: "160px" } }, h("div", {}, h("b", {}, "画廊等你开张"), "让工匠画个角色、做个特效，或者截一张图。")));
+    if (!made.length && !shots.length && assets.length < 2) wrap.prepend(h("div", { class: "empty compact" }, h("div", {}, h("b", {}, "画廊等你开张"), "让工匠画个角色、做个特效，或者截一张图。")));
     return wrap;
   }
   addImages(urls, quiet) {
@@ -590,7 +590,7 @@ class ProjectView {
   liveView() {
     const v = this.v, wrap = h("div", {});
     this.feedEl = h("div", { class: "feed" });
-    this.statusEl = h("div", { class: "grouph", style: { display: "flex", gap: "10px", alignItems: "center" } }, "");
+    this.statusEl = h("div", { class: "grouph row" }, "");
     wrap.append(this.statusEl, this.feedEl);
     if (this.liveCount) { for (const c of this.liveCards || []) this.feedEl.append(c); this.statusEl.textContent = this.liveStatus || ""; return wrap; }
     this.statusEl.textContent = "成品一览";
@@ -622,13 +622,16 @@ class ProjectView {
       case "gate_start": this.gates[ev.gate] = { gate: ev.gate, run: true }; if (this.cur === "qa") this.drawSeals(); break;
       case "gate":
         this.gates[ev.gate] = ev; if (!quiet) (ev.ok ? Sound.stamp() : Sound.fail());
-        live(h("div", { class: "card" + (ev.ok ? "" : " doc") }, h("div", { class: "seal " + (ev.ok ? "ok" : "no"), style: { background: "none", boxShadow: "none", minHeight: 0, padding: "6px 0 0" } }, h("div", { class: "wax" }, ev.skipped ? "免" : ev.ok ? "印" : "✕")), h("div", { class: "t" }, "验收 · " + ev.gate), h("div", { class: "k" }, (ev.detail || "").slice(0, 40))));
+        live(h("div", { class: "card" + (ev.ok ? "" : " doc") }, h("div", { class: "seal mini " + (ev.ok ? "ok" : "no") }, h("div", { class: "wax" }, ev.skipped ? "免" : ev.ok ? "印" : "✕")), h("div", { class: "t" }, "验收 · " + ev.gate), h("div", { class: "k" }, (ev.detail || "").slice(0, 40))));
         if (this.cur === "qa") this.drawSeals();
         break;
       case "job_done": if (ev.kind === "export") { this.exporting = false; this.refresh().then(() => this.cur === "qa" && this.tab("qa", true)); break; }
         this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
       case "job_error": this.setLive("出错了：" + ev.text); for (const s of Object.keys(STAGE_NAMES)) { const el = $(`.stage[data-s="${s}"]`, this.pipeEl); if (el?.classList.contains("run")) this.setStage(s, "fail", true); } break;
       case "log": this.setLive(ev.text); break;
+      case "table_saved":
+        if (!quiet) ev.ok ? toast("📋", `数据表 ${ev.table} 已保存`, ev.lint_ok ? "文稿检查通过，正在导出并重建" : "文稿检查有问题：" + (ev.warnings || []).join("；").slice(0, 120)) : toast("⚠️", "数据表没保存", ev.error || "");
+        this.tableSaved?.(ev); break;
       case "workbench": if (!quiet) toast("🎨", `${ev.name} 换好了`, Object.entries(ev.changed || {}).map(([k, x]) => `${k}=${x}`).join("，") || "没有变化"); Workbench.done?.(ev); break;
       case "export":
         if (!quiet) ev.ok ? toast("📦", `${{ mac: "Mac", windows: "Windows", web: "网页" }[ev.target] || ""} 版导出好了`, `${ev.mb} MB`) : toast("⚠️", "导出没成功", (ev.text || "").slice(0, 100));
@@ -661,11 +664,11 @@ class ProjectView {
     if (ev.asset) return this.assetCard(ev.asset);
     if (k === "doc") return h("div", { class: "card doc" }, h("div", { class: "k" }, "文稿"), h("div", { class: "t" }, ev.name));
     if (k === "sound" || k === "music") return this.soundCard({ name: ev.name, url: ev.url, music: k === "music" });
-    if (k === "board" || k === "image") return h("div", { class: "card wide" }, h("img", { class: "th", src: ev.url, style: { aspectRatio: "auto", maxHeight: "200px" } }), h("div", { class: "t" }, k === "board" ? "资产总览" : "关卡预览"));
-    if (k === "shots") return h("div", { class: "card wide" }, h("img", { class: "th", src: ev.urls[ev.urls.length - 1], style: { aspectRatio: "16/9", objectFit: "cover" } }), h("div", { class: "t" }, "试玩截图 ×" + ev.urls.length));
+    if (k === "board" || k === "image") return h("div", { class: "card wide" }, h("img", { class: "th free", src: ev.url }), h("div", { class: "t" }, k === "board" ? "资产总览" : "关卡预览"));
+    if (k === "shots") return h("div", { class: "card wide" }, h("img", { class: "th cover", src: ev.urls[ev.urls.length - 1] }), h("div", { class: "t" }, "试玩截图 ×" + ev.urls.length));
     if (k === "level") return h("div", { class: "card metric" }, h("div", { class: "k" }, "关卡"), h("div", { class: "big" }, ev.par + "s"), h("div", { class: "t" }, ev.name), h("div", { class: "diff" }, h("i", { style: { width: Math.min(100, ev.difficulty * 2.5) + "%" } })), h("div", { class: "k" }, `萤火 ${ev.coins} · 敌人 ${ev.enemies}`));
-    if (k === "feel") return h("div", { class: "card metric wide" }, h("div", { class: "k" }, "手感对标 Celeste"), h("div", { class: "t", style: { whiteSpace: "normal" } }, `满跳 ${ev.metrics.full_jump_px}px（${ev.metrics.full_jump_bodies} 个身高）· 助跑跳远 ${ev.metrics.run_jump_px}px · 土狼 ${ev.metrics.coyote_frames} 帧 · 缓冲 ${ev.metrics.buffer_frames} 帧`), h("span", { class: "ok" + (ev.ok ? "" : " no") }, ev.ok ? "✓" : "!"));
-    if (k === "concept") return h("div", { class: "card metric wide" }, h("div", { class: "k" }, "工匠定制"), h("div", { class: "big" }, THEMES[ev.theme] || ev.theme || "✓"), h("div", { class: "t", style: { whiteSpace: "normal" } }, (ev.levels || []).join(" · ")));
+    if (k === "feel") return h("div", { class: "card metric wide" }, h("div", { class: "k" }, "手感对标 Celeste"), h("div", { class: "t wrap-text" }, `满跳 ${ev.metrics.full_jump_px}px（${ev.metrics.full_jump_bodies} 个身高）· 助跑跳远 ${ev.metrics.run_jump_px}px · 土狼 ${ev.metrics.coyote_frames} 帧 · 缓冲 ${ev.metrics.buffer_frames} 帧`), h("span", { class: "ok" + (ev.ok ? "" : " no") }, ev.ok ? "✓" : "!"));
+    if (k === "concept") return h("div", { class: "card metric wide" }, h("div", { class: "k" }, "工匠定制"), h("div", { class: "big" }, THEMES[ev.theme] || ev.theme || "✓"), h("div", { class: "t wrap-text" }, (ev.levels || []).join(" · ")));
     const label = { story: "对白编译", table: "数据表", lint: "文稿检查", engine: "Godot 工程", import: "导入资源", note: "说明" }[k] || k;
     const big = k === "table" ? (typeof ev.rows === "number" ? ev.rows : "表") : k === "engine" || k === "import" ? ev.files : k === "story" ? (ev.flags || []).length : ev.ok ? "✓" : "…";
     return h("div", { class: "card metric" }, h("div", { class: "k" }, label), h("div", { class: "big" }, big), h("div", { class: "t" }, ev.name), ev.ok != null ? h("span", { class: "ok" + (ev.ok ? "" : " no") }, ev.ok ? "✓" : "!") : null);
@@ -676,6 +679,7 @@ class ProjectView {
     if (a.sprite && a.sprite.anims?.length) vis = spriteCanvas(a.sprite, 112);
     else vis = h("img", { class: "th", src: a.preview || "", loading: "lazy" });
     const card = h("div", { class: "card" }, vis, h("div", { class: "t" }, a.name), h("div", { class: "k" }, KIND[a.kind] || a.kind), a.ok != null ? h("span", { class: "ok" + (a.ok ? "" : " no"), title: a.check }, a.ok ? "✓" : "!") : null);
+    card.append(h("button", { class: "btn small wbedit", title: "在素材工作台里调参数，或告诉工匠怎么改", onclick: (e) => { e.stopPropagation(); Workbench.open(this, a.name); } }, "调整"));
     if (vis._s) {
       const s = vis._s, names = a.sprite.anims.map((x) => x.name);
       const shown = names.filter((n) => !/_(w|nw|sw|n|ne)$/.test(n)).slice(0, 8);
@@ -686,7 +690,8 @@ class ProjectView {
   }
   soundCard(s) {
     const bars = Array.from({ length: 18 }, (_, i) => h("i", { style: { height: 20 + Math.abs(Math.sin(i * 1.7 + s.name.length)) * 80 + "%", animationDelay: (i % 5) * 0.07 + "s" } }));
-    const c = h("div", { class: "card sound" + (s.music ? " music" : "") }, h("div", { class: "wave" }, bars), h("div", {}, h("div", { class: "t" }, (s.music ? "♫ " : "♪ ") + s.name), h("div", { class: "k" }, s.music ? "配乐" : "音效")));
+    const c = h("div", { class: "card sound" + (s.music ? " music" : "") }, h("div", { class: "wave" }, bars), h("div", {}, h("div", { class: "t" }, (s.music ? "♫ " : "♪ ") + s.name), h("div", { class: "k" }, s.music ? "配乐" : "音效")),
+      h("button", { class: "btn small wbedit", title: "在素材工作台里调音色，或告诉工匠怎么改", onclick: (e) => { e.stopPropagation(); Workbench.open(this, s.name); } }, "调整"));
     c.onclick = () => playUrl(s.url, c);
     return c;
   }
@@ -694,12 +699,14 @@ class ProjectView {
   /* ---- 资产 */
   assetsView() {
     const v = this.v, wrap = h("div", {});
+    wrap.append(h("div", { class: "toolbar" },
+      h("button", { class: "btn", onclick: () => Workbench.open(this) }, "🎨 素材工作台"),
+      h("button", { class: "btn", onclick: () => Cloud.open(this) }, "☁️ 云端素材"),
+      h("span", { class: "hint" }, "每个资产都能进工作台：调颜色、参数、音色，前后对比；也可以选中后告诉工匠怎么改")));
     const groups = ["character", "prop", "vfx", "tiles", "ui", "sprite"];
     for (const g of groups) {
       const as = v.asset_list.filter((a) => a.kind === g); if (!as.length) continue;
-      const wbBtn = g === "character" ? [h("button", { class: "btn small wbopen", onclick: () => Workbench.open(this) }, "🎨 素材工作台：调色、换部件、前后对比"),
-        h("button", { class: "btn small wbopen", onclick: () => Cloud.open(this) }, "☁️ 云端素材：写实、二次元、AI 3D、音乐")] : null;
-      wrap.append(h("div", { class: "grouph" }, `${KIND[g]} · ${as.length}`, wbBtn), h("div", { class: "gal" }, as.map((a) => {
+      wrap.append(h("div", { class: "grouph" }, `${KIND[g]} · ${as.length}`), h("div", { class: "gal" }, as.map((a) => {
         const c = this.assetCard(a);
         if (g === "tiles" || g === "ui") { c.classList.add("wide"); const img = $("img", c); if (img) Object.assign(img.style, { aspectRatio: "auto", maxHeight: "220px" }); }
         return c;
@@ -717,7 +724,7 @@ class ProjectView {
       const cv = h("canvas", { class: "px" }); drawMinimap(cv, l);
       const solid = l.layout.join("").split("").filter((c) => c === "o").length;
       return h("div", { class: "lvcard", style: { animation: `pop .5s ${i * 0.08}s both` } }, cv, h("div", {},
-        h("h5", {}, `${i + 1}. ${l.title}`), h("div", { class: "k", style: { color: "var(--faint)", fontSize: "11px" } }, l.title_en),
+        h("h5", {}, `${i + 1}. ${l.title}`), h("div", { class: "note s" }, l.title_en),
         h("div", { class: "st" }, h("div", {}, h("b", {}, l.layout[0].length + "×" + l.layout.length), "格"), h("div", {}, h("b", {}, solid), "萤火"),
           h("div", {}, h("b", {}, (l.trace.length / 60).toFixed(1) + "s"), "机器人用时"), h("div", {}, h("b", {}, l.intro ? "有" : "—"), "开场对白")),
         h("button", { class: "btn hot", onclick: () => { this.playLevel = i; location.hash = `#/p/${this.id}/play`; } }, "▶ 看机器人通关")));
@@ -749,12 +756,12 @@ class ProjectView {
       h("div", { class: "playbar" },
         btn("▶ 自己玩", "", true),
         v.levels ? btn("🤖 看机器人通关", "bot=1&mute=0") : null,
-        v.levels ? h("select", { onchange: (e) => load("level=" + e.target.value) }, h("option", { value: "", disabled: true, selected: true }, "从某一关开始…"), v.levels.map((l, i) => h("option", { value: i }, `${i + 1}. ${l.title}`))) : null,
+        v.levels ? h("select", { class: "field", onchange: (e) => load("level=" + e.target.value) }, h("option", { value: "", disabled: true, selected: true }, "从某一关开始…"), v.levels.map((l, i) => h("option", { value: i }, `${i + 1}. ${l.title}`))) : null,
         h("span", { class: "grow" }),
         h("a", { class: "btn", href: v.play_url, target: "_blank" }, "↗ 新窗口"),
         h("button", { class: "btn", onclick: () => frame.requestFullscreen?.() }, "⛶ 全屏")),
       frame,
-      h("div", { class: "k", style: { color: "var(--faint)", fontSize: "11px", marginTop: "8px" } }, "WASD / 方向键移动 · 空格跳 · E 交互 · Esc 暂停。点一下画面再操作。"));
+      h("div", { class: "note s mt" }, "WASD / 方向键移动 · 空格跳 · E 交互 · Esc 暂停。点一下画面再操作。"));
     load(hasBot && !this.studio ? "bot=1" : "");
     return wrap;
   }
@@ -763,9 +770,118 @@ class ProjectView {
   docsView() {
     const v = this.v, wrap = h("div", {});
     const cv = h("canvas", { class: "const" }); wrap.append(cv);
-    this.reader = h("div", { class: "reader", style: { display: "none" } });
-    const open = this.openDoc = (d) => { this.reader.style.display = ""; this.reader.innerHTML = `<div style="font-size:11px;color:#8a6f5a">${esc(d.id)} · ${esc(d.type || "")} · ${esc(d.status || "")}</div>` + md(d.body); this.reader.scrollIntoView({ behavior: "smooth", block: "nearest" }); Sound.click(); };
-    wrap.append(h("div", { class: "doclist" }, v.design.map((d) => h("button", { class: "doc", onclick: () => open(d) }, h("b", {}, d.title || d.id), h("span", {}, `${d.id} · ${d.type || ""} · ${d.links.length} 个链接`)))), this.reader);
+    this.reader = h("div", { class: "reader hidden" });
+    const notes = [];                       // annotations on the open doc: {quote, note, range}
+    let doc = null;
+    const tray = h("div", { class: "notetray" });
+    const page = h("div", { class: "rpage" });
+    const tip = h("div", { class: "seltip hidden" });
+    const paint = () => {
+      if (!window.CSS?.highlights) return;
+      CSS.highlights.set("doc-note", new Highlight(...notes.map((n) => n.range)));
+    };
+    const drawTray = () => {
+      paint();
+      if (!notes.length) return tray.replaceChildren(h("span", { class: "note" }, "选中文稿里的一段文字，可以批注并交给工匠修改；数据表的格子可以直接改。"));
+      tray.replaceChildren(h("div", { class: "row" }, h("b", {}, `批注 · ${notes.length}`), h("span", { class: "grow" }),
+        h("button", { class: "btn small", onclick: () => { notes.length = 0; drawTray(); } }, "清空"),
+        h("button", { class: "btn small hot", onclick: () => sendNotes() }, "全部交给工匠")),
+        ...notes.map((n, i) => h("div", { class: "noteitem" }, h("q", {}, n.quote.length > 80 ? n.quote.slice(0, 80) + "…" : n.quote), h("span", {}, n.note),
+          h("button", { class: "iconbtn s", title: "删除这条批注", onclick: () => { notes.splice(i, 1); drawTray(); } }, "✕"))));
+    };
+    const sendNotes = (extra) => {
+      const all = extra ? [...notes, extra] : notes;
+      if (!all.length) return;
+      const lines = all.map((n, i) => `${i + 1}. 原文：「${n.quote}」\n   修改要求：${n.note}`);
+      this.chat.ask(`请按批注修改设计文稿 ${doc.id}（${doc.path}）：\n${lines.join("\n")}\n只改批注涉及的地方，改完运行 design_lint，告诉我改了什么。`);
+      toast("💬", "批注已交给工匠", `${all.length} 条 · ${doc.id}`);
+      notes.length = 0; drawTray(); hideTip();
+    };
+    const hideTip = () => { tip.classList.add("hidden"); tip.replaceChildren(); };
+    const showTip = (range) => {
+      const quote = range.toString().trim(); if (!quote) return hideTip();
+      const r = range.getBoundingClientRect(), box = this.reader.getBoundingClientRect();
+      tip.style.left = Math.max(8, Math.min(box.width - 300, r.left - box.left + r.width / 2 - 40)) + "px";
+      tip.style.top = r.bottom - box.top + this.reader.scrollTop + 8 + "px";
+      const saved = range.cloneRange();
+      const ask = () => {
+        const ta = h("textarea", { class: "field", rows: 3, placeholder: "这段要怎么改？例如：数值改成 3、语气更克制、补一条边界情况" });
+        const add = () => { const t = ta.value.trim(); if (!t) return ta.focus(); notes.push({ quote, note: t, range: saved }); drawTray(); hideTip(); getSelection().removeAllRanges(); };
+        ta.onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) add(); if (e.key === "Escape") hideTip(); };
+        tip.replaceChildren(h("q", {}, quote.length > 60 ? quote.slice(0, 60) + "…" : quote), ta,
+          h("div", { class: "row" }, h("span", { class: "note s grow" }, "⌘↵ 加入批注"),
+            h("button", { class: "btn small", onclick: add }, "加入批注"),
+            h("button", { class: "btn small hot", onclick: () => { const t = ta.value.trim(); if (!t) return ta.focus(); sendNotes({ quote, note: t }); } }, "直接交给工匠")));
+        tip.classList.add("open"); setTimeout(() => ta.focus(), 0);
+      };
+      tip.classList.remove("open");
+      tip.replaceChildren(h("button", { class: "btn small hot", onmousedown: (e) => e.preventDefault(), onclick: ask }, "✎ 批注"));
+      tip.classList.remove("hidden");
+    };
+    page.addEventListener("mouseup", () => setTimeout(() => {
+      const s = getSelection();
+      if (!s.rangeCount || s.isCollapsed || !page.contains(s.anchorNode) || s.anchorNode.parentElement?.closest(".dgrid")) return tip.classList.contains("open") ? null : hideTip();
+      showTip(s.getRangeAt(0));
+    }, 0));
+    const open = this.openDoc = (d) => {
+      doc = d; notes.length = 0; hideTip();
+      this.reader.classList.remove("hidden");
+      page.innerHTML = `<div class="rmeta">${esc(d.id)} · ${esc(d.type || "")} · ${esc(d.status || "")} · ${esc(d.path || "")}</div>` + md(d.body, { data: true });
+      $$(".dslot", page).forEach((el, i) => el.replaceWith(dataGrid(d, i)));
+      drawTray();
+      this.reader.scrollIntoView({ behavior: "smooth", block: "nearest" }); Sound.click();
+    };
+    const dataGrid = (d, i) => {
+      const t = d.data?.[i];
+      if (!t || !Array.isArray(t.rows) || !t.rows.every((r) => r && typeof r === "object" && !Array.isArray(r)))
+        return h("pre", {}, JSON.stringify(t?.rows ?? null, null, 1));
+      const show = (x) => (x === null || x === undefined ? "" : typeof x === "object" ? JSON.stringify(x) : String(x));
+      const parse = (s, old) => {
+        s = s.trim();
+        if (s === "") return typeof old === "number" ? 0 : "";
+        if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+        if (s === "true" || s === "false") return s === "true";
+        if (/^[[{]/.test(s)) { try { return JSON.parse(s); } catch { /* keep text */ } }
+        return s;
+      };
+      let rows = t.rows.map((r) => ({ ...r })), busy = false;
+      const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+      if (!cols.length) cols.push(t.key || "id");
+      const el = h("div", { class: "dgrid" });
+      const dirty = () => JSON.stringify(rows) !== JSON.stringify(t.rows);
+      const draw = () => {
+        const head = h("tr", {}, h("th", { class: "rn" }, "#"), cols.map((c) => h("th", { class: c === t.key ? "key" : "" }, c)), h("th", {}));
+        const body = rows.map((r, ri) => h("tr", {}, h("td", { class: "rn" }, ri + 1), cols.map((c) => {
+          const orig = t.rows[ri];
+          const changed = !orig || show(orig[c]) !== show(r[c]);
+          return h("td", { class: (changed ? "changed" : "") + (c === t.key ? " key" : ""), contenteditable: "plaintext-only", spellcheck: "false",
+            onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } if (e.key === "Escape") { e.target.textContent = show(r[c]); e.target.blur(); } },
+            onblur: (e) => { const nv = parse(e.target.textContent, r[c]); if (show(nv) !== show(r[c])) { r[c] = nv; draw(); } } }, show(r[c]));
+        }), h("td", { class: "rx" }, h("button", { class: "iconbtn s", title: "删除这一行", onclick: () => { rows.splice(ri, 1); draw(); } }, "✕"))));
+        const d0 = dirty();
+        el.replaceChildren(
+          h("div", { class: "dbar" }, h("b", {}, `数据表 ${t.table || ""}`), h("span", { class: "note s" }, `${rows.length} 行 · 主键 ${t.key} · ${t.fmt === "csv" ? "CSV" : "JSON"}`),
+            h("span", { class: "grow" }),
+            h("button", { class: "btn small", onclick: () => { const blank = Object.fromEntries(cols.map((c) => [c, typeof rows.at(-1)?.[c] === "number" ? 0 : ""])); blank[t.key] = `new_${rows.length + 1}`; rows.push(blank); draw(); } }, "＋ 加一行"),
+            h("button", { class: "btn small", disabled: !d0, onclick: () => { rows = t.rows.map((r) => ({ ...r })); draw(); } }, "还原"),
+            h("button", { class: "btn small hot", disabled: !d0 || busy, onclick: save }, busy ? "保存中…" : "保存并重建")),
+          h("div", { class: "dscroll" }, h("table", {}, h("thead", {}, head), h("tbody", {}, body))));
+      };
+      const save = async () => {
+        const keys = rows.map((r) => String(r[t.key] ?? ""));
+        const dup = keys.find((k, i) => !k || keys.indexOf(k) !== i);
+        if (dup !== undefined) return toast("⚠️", "主键有问题", dup ? `「${dup}」重复了` : `有一行的 ${t.key} 是空的`);
+        busy = true; draw(); Sound.whoosh();
+        const r = await api.post("/api/design/table", { project: this.id, path: d.path, index: i, table: t.table, rows });
+        if (r.error) { busy = false; draw(); return toast("⚠️", "没能保存", r.error); }
+        W.jobs[r.job] = this.id; W.mine.add(r.job);
+        this.tableSaved = (ev) => { busy = false; if (ev.ok) { t.rows = rows.map((x) => ({ ...x })); } draw(); };
+      };
+      draw();
+      return el;
+    };
+    this.reader.append(tray, page, tip);
+    wrap.append(h("div", { class: "doclist" }, v.design.map((d) => h("button", { class: "doc", onclick: () => open(d) }, h("b", {}, d.title || d.id), h("span", {}, `${d.id} · ${d.type || ""} · ${d.links.length} 个链接` + (d.tables?.length ? ` · ${d.tables.length} 张表` : ""))))), this.reader);
     requestAnimationFrame(() => constellation(cv, v.design, open));
     return wrap;
   }
@@ -777,10 +893,29 @@ class ProjectView {
     const order = ["资产", "数据引用", "设计文档", "设计审查", "剧情对白", "关卡", "数值", "引擎运行", "测试与试玩"];
     const gs = order.map((n) => this.gates[n] || { gate: n });
     const ok = gs.filter((g) => g.ok).length, all = gs.every((g) => g.ok);
+    const open = this.openGate;
+    const seal = (g, i) => h("button", { class: "seal " + (g.run ? "run" : g.skipped ? "ok skip" : g.ok ? "ok" : g.ok === false ? "no" : "") + (open === g.gate ? " open" : ""),
+      style: { animationDelay: i * 0.1 + "s" }, title: "展开看验收标准和过程", onclick: () => { Sound.click(); this.openGate = open === g.gate ? null : g.gate; this.drawSeals(); } },
+      h("div", { class: "wax", style: { animationDelay: i * 0.12 + "s" } }, g.skipped ? "免" : g.ok ? "印" : g.ok === false ? "✕" : i + 1), h("b", {}, g.gate),
+      h("span", {}, g.skipped ? "这款游戏没有这一项，免检" : g.detail || (g.run ? "检查中…" : "等待验收")), h("i", { class: "more" }, open === g.gate ? "收起 ▴" : "标准与过程 ▾"));
+    const panel = (g) => {
+      const items = g.items || [], bad = items.filter((x) => !x.ok);
+      return h("div", { class: "gatepanel" },
+        h("div", { class: "gp-hd" }, h("b", {}, g.gate), h("span", { class: "tag" + (g.ok ? " ok" : g.ok === false ? " no" : "") }, g.skipped ? "免检" : g.ok ? "通过" : g.ok === false ? "未通过" : "未验收"),
+          g.seconds != null ? h("span", { class: "note" }, `用时 ${g.seconds} 秒`) : null),
+        h("div", { class: "gp-cols" },
+          h("div", {}, h("h5", {}, "验收标准"), h("ul", {}, (g.criteria || []).map((c) => h("li", {}, c)))),
+          h("div", {}, h("h5", {}, "验收过程"), h("ol", {}, (g.process || []).map((c) => h("li", {}, c))))),
+        h("h5", {}, "结论"), h("p", { class: "gp-detail" }, g.detail || "还没跑过这一关"),
+        items.length ? h("div", {}, h("h5", {}, `逐项结果 · ${items.length - bad.length}/${items.length} 通过`),
+          h("div", { class: "gp-items" }, [...bad, ...items.filter((x) => x.ok)].map((x) => h("div", { class: "gp-item" + (x.ok ? "" : " no") },
+            h("i", {}, x.ok ? "✓" : "✕"), h("b", {}, x.check), x.detail ? h("span", {}, x.detail) : null)))) : null);
+    };
+    const grid = gs.map(seal), idx = gs.findIndex((g) => g.gate === open);
+    if (idx >= 0) grid.splice(Math.min(gs.length, (Math.floor(idx / 4) + 1) * 4), 0, panel(gs[idx]));
     this.qaEl.replaceChildren(
       h("div", { class: "verdict" + (all ? "" : " no") }, all ? (gs.some((g) => g.skipped) ? `🏵️ ${gs.filter((g) => !g.skipped).length} 道关通过，${gs.filter((g) => g.skipped).length} 道免检，可以交付` : `🏵️ ${gs.length} 道关全部通过，可以交付`) : `${ok} / ${gs.length} 道关通过`),
-      h("div", { class: "sealgrid" }, gs.map((g, i) => h("div", { class: "seal " + (g.run ? "run" : g.skipped ? "ok skip" : g.ok ? "ok" : g.ok === false ? "no" : ""), style: { animationDelay: i * 0.1 + "s" } },
-        h("div", { class: "wax", style: { animationDelay: i * 0.12 + "s" } }, g.skipped ? "免" : g.ok ? "印" : g.ok === false ? "✕" : i + 1), h("b", {}, g.gate), h("span", {}, g.skipped ? "这款游戏没有这一项，免检" : g.detail || (g.run ? "检查中…" : "等待验收"))))));
+      h("div", { class: "sealgrid" }, grid));
   }
 }
 
@@ -821,6 +956,7 @@ class Chat {
     if (rich && this.pv.studio) m.innerHTML = md(text.replace(/(?:\/[^\s`]*?)?projects\/[a-z0-9_]+\/([^\s`)]+)/g, "$1")); else m.textContent = text;
     this.msgs.append(m); this.msgs.scrollTop = 1e9; return m;
   }
+  ask(t) { this.input.value = t; this.send(); }
   async send() {
     const t = this.input.value.trim(); if (!t) return;
     if (!this.pv.v) { this.say("sys", "项目还没做好，稍等"); return; }
@@ -886,76 +1022,128 @@ class Chat {
 }
 
 /* ================================================================ 改动历史: snapshots, diffs, rollback */
-/* asset workbench: pick a character, change colours (ramps from the style) and parts, preview, compare, apply */
+/* asset workbench: every asset of the project. Characters: colours from the style's ramps and parts; other recipe-backed
+   assets (props, VFX, UI kit, scene kit, sounds, music): a form built from the recipe. Live preview next to the current
+   version, apply as one undoable step, and for any asset a box to tell the craftsman what to change. */
 const Workbench = {
-  async open(pv) {
+  async open(pv, pickName) {
     Sound.click();
     const o = await api.get(`/api/workbench/${pv.id}`);
-    if (o.error || !o.chars?.length) return toast("🎨", "没有可调的角色", o.error || "这个项目还没有角色配方");
+    if (o.error) return toast("🎨", "打不开素材工作台", o.error);
     const N = o.names || {};
-    let ch = o.chars[0], change = { colors: {}, parts: {} }, busy = false, timer = null;
+    const items = [...(o.chars || []).map((c) => ({ ...c, id: "char:" + c.name, kind: "character", kind_label: "角色", char: true })), ...(o.assets || [])];
+    if (!items.length) return toast("🎨", "还没有资产", "先构建一次项目");
+    let it = items.find((x) => x.name === pickName) || items[0], change = {}, busy = false, timer = null;
     const list = h("div", { class: "wblist" }), ctl = h("div", { class: "wbctl" }), cmp = h("div", { class: "wbcmp" });
     const box = h("div", { class: "hbox wb" },
-      h("div", { class: "mhd" }, h("b", {}, "素材工作台"), h("span", {}, "改颜色和部件，右边实时看前后对比；满意了再应用（会存快照，能撤回）"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
+      h("div", { class: "mhd" }, h("b", {}, "素材工作台"), h("span", {}, "选一个资产：直接调参数看前后对比，满意再应用（会存快照，能撤回）；也可以告诉工匠怎么改"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
       h("div", { class: "hbody" }, list, ctl, cmp));
     const veil = h("div", { class: "modal", onclick: (e) => { if (e.target === veil) close(); } }, box);
     const close = () => { veil.remove(); removeEventListener("keydown", escKey); Workbench.done = null; };
     const escKey = (e) => { if (e.key === "Escape") close(); };
     addEventListener("keydown", escKey);
     document.body.append(veil);
-    const pic = (imgs, label, empty) => h("figure", {}, imgs?.idle || imgs?.sheet ? h("img", { class: "px", src: imgs.idle || imgs.sheet }) : h("div", { class: "empty" }, empty),
-      imgs?.attack ? h("img", { class: "px", src: imgs.attack }) : null, h("figcaption", {}, label));
-    const dirty = () => Object.keys(change.colors).length + Object.keys(change.parts).length > 0;
+    const blank = () => (it.char ? { colors: {}, parts: {} } : {});
+    change = blank();
+    const dirty = () => (it.char ? Object.keys(change.colors).length + Object.keys(change.parts).length : Object.keys(change).length) > 0;
+    const media = (imgs) => {
+      if (!imgs) return [];
+      if (imgs.audio) return [h("audio", { controls: true, src: imgs.audio })];
+      const pick = it.char ? [imgs.idle || imgs.sheet, imgs.attack] : Object.values(imgs).filter((u) => /\.(png|gif)/.test(u)).sort((x, y) => /\.gif/.test(y) - /\.gif/.test(x)).slice(0, it.kind === "prop" ? 2 : 1);
+      return pick.filter(Boolean).map((u) => h("img", { class: "px", src: u }));
+    };
+    const pic = (imgs, label, empty) => { const m = media(imgs); return h("figure", {}, ...(m.length ? m : [h("div", { class: "empty" }, empty)]), h("figcaption", {}, label)); };
     const drawCmp = (after, note) => {
-      cmp.replaceChildren(h("div", { class: "pair" }, pic(ch.current, "现在", "还没渲染"), pic(after, dirty() ? "改后" : "改后（还没改）", note || "改点什么，这里会出现预览")),
+      cmp.replaceChildren(h("div", { class: "pair" }, pic(it.current, "现在", "还没渲染"), pic(after, dirty() ? "改后" : "改后（还没改）", note || (it.editable === false ? "这个资产没有配方，只能请工匠改" : "改点什么，这里会出现预览"))),
         h("div", { class: "wbact" },
-          h("button", { class: "btn", disabled: !dirty(), onclick: () => { change = { colors: {}, parts: {} }; drawCtl(); drawCmp(); } }, "还原"),
+          h("button", { class: "btn", disabled: !dirty(), onclick: () => { change = blank(); drawCtl(); drawCmp(); } }, "还原"),
           h("button", { class: "btn hot", disabled: !dirty() || busy, onclick: apply }, busy ? "应用中…" : "应用到游戏")));
     };
+    const body = () => (it.char ? { project: pv.id, name: it.name, ...change } : { project: pv.id, id: it.id, values: change });
     const preview = () => {
       clearTimeout(timer);
       if (!dirty()) return drawCmp();
       drawCmp(null, "渲染中…");
       timer = setTimeout(async () => {
-        const r = await api.post("/api/workbench/preview", { project: pv.id, name: ch.name, ...change });
+        const r = await api.post("/api/workbench/preview", body());
         if (r.error) return drawCmp(null, r.error);
-        drawCmp(r.images, r.ok ? "" : "自检有问题");
-      }, 250);
+        drawCmp(r.images, r.ok ? "" : "自检有问题：" + (r.check || "").split("\n").filter((l) => l.includes("FAIL")).join("；"));
+      }, 300);
     };
     const apply = async () => {
       busy = true; drawCmp(null, "应用中…"); Sound.whoosh();
-      const r = await api.post("/api/workbench/apply", { project: pv.id, name: ch.name, ...change });
-      if (r.error) { busy = false; return toast("⚠️", "没能应用", r.error); }
+      const r = await api.post("/api/workbench/apply", body());
+      if (r.error) { busy = false; drawCmp(); return toast("⚠️", "没能应用", r.error); }
       W.jobs[r.job] = pv.id; W.mine.add(r.job);
     };
     Workbench.done = async (ev) => {
-      if (ev.project !== pv.id || ev.name !== ch.name) return;
-      busy = false; ch.current = ev.images; change = { colors: {}, parts: {} };
-      for (const s of ch.slots) s.value = ch.recipe.colors?.[s.key] ?? s.value;
+      if (ev.project !== pv.id || ev.name !== it.name) return;
+      busy = false;
       const fresh = await api.get(`/api/workbench/${pv.id}`);
-      if (!fresh.error) { o.chars = fresh.chars; ch = o.chars.find((c) => c.name === ev.name) || ch; drawList(); }
-      drawCtl(); drawCmp();
+      if (!fresh.error) {
+        const all = [...fresh.chars.map((c) => ({ ...c, id: "char:" + c.name, kind: "character", kind_label: "角色", char: true })), ...fresh.assets];
+        items.splice(0, items.length, ...all);
+        it = items.find((x) => x.id === it.id) || items[0];
+      }
+      change = blank(); drawList(); drawCtl(); drawCmp();
     };
-    const drawList = () => list.replaceChildren(...o.chars.map((c) => h("button", { class: "hitem" + (c === ch ? " on" : ""), onclick: () => { if (busy) return; ch = c; change = { colors: {}, parts: {} }; drawList(); drawCtl(); drawCmp(); } },
-      c.current?.idle ? h("img", { class: "px", src: c.current.idle }) : h("i", { class: "dot" }), h("div", {}, h("b", {}, c.name), h("small", {}, { humanoid: "人形", skeleton: "骷髅", slime: "史莱姆", bat: "蝙蝠" }[c.rig] || c.rig)))));
+    const thumb = (x) => {
+      const u = x.char ? x.current?.idle : Object.values(x.current || {}).find((v) => /\.(png|gif)/.test(v));
+      return u ? h("img", { class: "px", src: u }) : h("i", { class: "dot" + (x.current?.audio ? " audio" : "") }, x.current?.audio ? "♪" : "");
+    };
+    const drawList = () => {
+      const groups = {};
+      for (const x of items) (groups[x.kind_label] ||= []).push(x);
+      list.replaceChildren(...Object.entries(groups).flatMap(([g, xs]) => [h("div", { class: "wbgroup" }, `${g} · ${xs.length}`),
+        ...xs.map((x) => h("button", { class: "hitem" + (x === it ? " on" : ""), onclick: () => { if (busy) return; it = x; change = blank(); drawList(); drawCtl(); drawCmp(); } },
+          thumb(x), h("div", {}, h("b", {}, x.name), h("small", {}, x.char ? ({ humanoid: "人形", skeleton: "骷髅", slime: "史莱姆", bat: "蝙蝠" }[x.rig] || x.rig) : x.kind_label))))]));
+    };
+    const rampPicker = (val, set) => {
+      const [ramp, lv] = val && val.includes(":") ? val.split(":") : [null, null];
+      return [h("div", { class: "ramps" }, Object.entries(o.ramps).map(([name, hexes]) =>
+        h("button", { class: "ramp" + (name === ramp ? " on" : ""), title: name, onclick: () => set(`${name}:${Math.min(+lv || 2, hexes.length - 1)}`) }, hexes.map((x) => h("i", { style: { background: "#" + x } }))))),
+        ramp && o.ramps[ramp] ? h("div", { class: "levels" }, o.ramps[ramp].map((x, i) =>
+          h("button", { class: "lv" + (String(i) === lv ? " on" : ""), style: { background: "#" + x }, title: `${ramp}:${i}`, onclick: () => set(`${ramp}:${i}`) }))) : null];
+    };
+    const askBox = () => {
+      const ta = h("textarea", { class: "field", rows: 3, placeholder: `告诉工匠怎么改「${it.name}」，例如：颜色更暖一点、加一帧收尾、音高低一点` });
+      const send = h("button", { class: "btn hot", onclick: () => {
+        const t = ta.value.trim(); if (!t) return ta.focus();
+        const where = it.char ? `配方 specs/char/${it.file}` : it.spec ? `配方 ${it.spec}` : `文件夹 assets/${it.name}/`;
+        pv.chat.ask(`请修改资产「${it.name}」（${it.kind_label}，${where}）：${t}\n改完重新渲染这个资产并验收，告诉我改了什么。`);
+        toast("💬", "已交给工匠", it.name); close();
+      } }, "交给工匠");
+      return h("div", { class: "wbask" }, h("div", { class: "grouph" }, "告诉工匠"), ta, h("div", { class: "wbact" }, send));
+    };
     const drawCtl = () => {
-      const rows = ch.slots.map((sl) => {
-        const val = change.colors[sl.key] ?? sl.value, [ramp, lv] = val.includes(":") ? val.split(":") : [null, null];
-        const ramps = h("div", { class: "ramps" }, Object.entries(o.ramps).map(([name, hexes]) =>
-          h("button", { class: "ramp" + (name === ramp ? " on" : ""), title: name, onclick: () => { const L = Math.min(+lv || 2, hexes.length - 1); setColor(sl.key, `${name}:${L}`); } },
-            hexes.map((x) => h("i", { style: { background: "#" + x } })))));
-        const levels = ramp && o.ramps[ramp] ? h("div", { class: "levels" }, o.ramps[ramp].map((x, i) =>
-          h("button", { class: "lv" + (String(i) === lv ? " on" : ""), style: { background: "#" + x }, title: `${ramp}:${i}`, onclick: () => setColor(sl.key, `${ramp}:${i}`) }))) : null;
-        return h("div", { class: "slot" + (change.colors[sl.key] ? " changed" : "") }, h("label", {}, sl.label, h("code", {}, val)), ramps, levels);
+      if (it.char) {
+        const rows = it.slots.map((sl) => {
+          const val = change.colors[sl.key] ?? sl.value;
+          return h("div", { class: "slot" + (change.colors[sl.key] ? " changed" : "") }, h("label", {}, sl.label, h("code", {}, val)),
+            ...rampPicker(val, (v) => { if (v === sl.value) delete change.colors[sl.key]; else change.colors[sl.key] = v; Sound.click(); drawCtl(); preview(); }));
+        });
+        const parts = Object.entries(it.parts).map(([k, pt]) => {
+          const val = change.parts[k] ?? pt.value;
+          return h("div", { class: "slot" + (change.parts[k] ? " changed" : "") }, h("label", {}, N[k] || k),
+            h("div", { class: "chips" }, pt.choices.map((c) => h("button", { class: "chip" + (c === val ? " on" : ""), onclick: () => { if (c === pt.value) delete change.parts[k]; else change.parts[k] = c; drawCtl(); preview(); } }, N[c] || c))));
+        });
+        return ctl.replaceChildren(parts.length ? h("div", { class: "grouph" }, "部件") : "", ...parts, h("div", { class: "grouph" }, "颜色（左右是同一色带的明暗）"), ...rows, askBox());
+      }
+      const set = (f, v) => { if (v === f.value) delete change[f.key]; else change[f.key] = v; drawCtl(); preview(); };
+      const rows = it.fields.map((f) => {
+        const val = change[f.key] ?? f.value;
+        let input;
+        if (f.type === "ramp") input = rampPicker(val, (v) => { Sound.click(); set(f, v); });
+        else if (f.type === "enum") input = [h("div", { class: "chips" }, f.choices.map((c) => h("button", { class: "chip" + (c === val ? " on" : ""), onclick: () => { Sound.click(); set(f, c); } }, c)))];
+        else {
+          const inp = h("input", { class: "field", type: "number", value: val, step: f.type === "int" ? 1 : "any", min: f.min, max: f.max,
+            onchange: (e) => { const x = f.type === "int" ? parseInt(e.target.value, 10) : parseFloat(e.target.value); if (!Number.isNaN(x)) set(f, x); } });
+          input = [inp];
+        }
+        return h("div", { class: "slot" + (f.key in change ? " changed" : "") }, h("label", {}, f.label, h("code", {}, String(val))), ...input);
       });
-      const parts = Object.entries(ch.parts).map(([k, pt]) => {
-        const val = change.parts[k] ?? pt.value;
-        return h("div", { class: "slot" + (change.parts[k] ? " changed" : "") }, h("label", {}, N[k] || k),
-          h("div", { class: "chips" }, pt.choices.map((c) => h("button", { class: "chip" + (c === val ? " on" : ""), onclick: () => { if (c === pt.value) delete change.parts[k]; else change.parts[k] = c; drawCtl(); preview(); } }, N[c] || c))));
-      });
-      ctl.replaceChildren(parts.length ? h("div", { class: "grouph" }, "部件") : "", ...parts, h("div", { class: "grouph" }, "颜色（左右是同一色带的明暗）"), ...rows);
+      ctl.replaceChildren(h("div", { class: "grouph" }, it.spec ? `参数 · ${it.spec}` : "参数"), ...(rows.length ? rows : [h("div", { class: "empty" }, "这个资产没有可直接调的参数")]), askBox());
     };
-    const setColor = (key, v) => { const sl = ch.slots.find((x) => x.key === key); if (v === sl.value) delete change.colors[key]; else change.colors[key] = v; Sound.click(); drawCtl(); preview(); };
     drawList(); drawCtl(); drawCmp();
   },
 };
@@ -978,9 +1166,9 @@ const Cloud = {
     const load = async () => {
       const o = await api.get(`/api/cloud/${pv.id}`);
       if (o.error) return body.replaceChildren(h("div", { class: "empty" }, o.error));
-      const kind = h("select", {}, Object.keys(o.kinds).map((k) => h("option", { value: k }, KN[k] || k)));
-      const style = h("select", {}, h("option", { value: "" }, "（不指定风格）"), Object.entries(o.styles).filter(([, s]) => !s.local).map(([k, s]) => h("option", { value: k }, `${{ realistic: "写实", anime: "二次元" }[k] || k} · 对标 ${s.benchmark.split("(")[0]}`)));
-      const name = h("input", { placeholder: "英文名，如 hero_portrait" }), prompt = h("textarea", { rows: 2, placeholder: "要什么：一句话描述画面、物体或曲子" });
+      const kind = h("select", { class: "field" }, Object.keys(o.kinds).map((k) => h("option", { value: k }, KN[k] || k)));
+      const style = h("select", { class: "field" }, h("option", { value: "" }, "（不指定风格）"), Object.entries(o.styles).filter(([, s]) => !s.local).map(([k, s]) => h("option", { value: k }, `${{ realistic: "写实", anime: "二次元" }[k] || k} · 对标 ${s.benchmark.split("(")[0]}`)));
+      const name = h("input", { class: "field", placeholder: "英文名，如 hero_portrait" }), prompt = h("textarea", { class: "field", rows: 2, placeholder: "要什么：一句话描述画面、物体或曲子" });
       const msg = h("div", { class: "k" });
       const make = h("button", { class: "btn hot", onclick: async () => {
         const r = await api.post("/api/cloud/job", { project: pv.id, kind: kind.value, style: style.value, name: name.value.trim(), prompt: prompt.value.trim() });
@@ -1074,11 +1262,13 @@ function lightbox(u) {
 }
 
 /* ================================================================ tiny markdown for the doc reader */
-function md(src) {
-  const lines = String(src || "").split("\n"), out = []; let inCode = false, list = false, table = [];
+function md(src, opt = {}) {
+  const lines = String(src || "").split("\n"), out = []; let inCode = false, list = false, table = [], inData = false;
   const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\[\[([^\]]+)\]\]/g, "<code>$1</code>");
   const flushTable = () => { if (!table.length) return; const rows = table.filter((r) => !/^\|\s*-/.test(r)).map((r) => r.replace(/^\||\|$/g, "").split("|")); out.push("<table>" + rows.map((r, i) => "<tr>" + r.map((c) => `<${i ? "td" : "th"}>${inline(c.trim())}</${i ? "td" : "th"}>`).join("") + "</tr>").join("") + "</table>"); table = []; };
   for (const l of lines) {
+    if (inData) { if (l.startsWith("```")) inData = false; continue; }
+    if (opt.data && !inCode && l.startsWith("```data")) { flushTable(); out.push('<div class="dslot"></div>'); inData = true; continue; }
     if (l.startsWith("```")) { flushTable(); out.push(inCode ? "</pre>" : "<pre>"); inCode = !inCode; continue; }
     if (inCode) { out.push(esc(l)); continue; }
     if (l.trim().startsWith("|")) { table.push(l.trim()); continue; } else flushTable();
@@ -1145,7 +1335,7 @@ class Replay {
     this.banner = h("div", { class: "banner" }, "");
     this.lvsel = h("div", { class: "lvsel" }, v.levels.map((l, i) => h("button", { onclick: () => this.load(i) }, `${i + 1}`)));
     this.el = h("div", {}, h("div", { class: "player" }, this.cv, this.banner, this.lvsel, h("div", { class: "ctl" }, this.pp, this.range, this.sp, this.tm)),
-      h("div", { class: "grouph", style: { marginTop: "14px" } }, "这是关卡生成器规划好的通关路线，在网页里按游戏同样的规则重放：地形自动拼接、敌人巡逻、萤火收集、灯笼点亮。"));
+      h("div", { class: "grouph mt" }, "这是关卡生成器规划好的通关路线，在网页里按游戏同样的规则重放：地形自动拼接、敌人巡逻、萤火收集、灯笼点亮。"));
     this.alive = true; this.ready = this.assets().then(() => { this.load(li); this.loop(); });
   }
   stop() { this.alive = false; }
@@ -1318,8 +1508,8 @@ class Tour {
     this.sp = h("button", { class: "btn", onclick: () => { this.speed = this.speed === 1 ? 2 : 1; this.sp.textContent = this.speed + "×"; } }, "1×");
     this.tm = h("span", { class: "tm" }, "");
     this.lvsel = h("div", { class: "lvsel" }, v.rooms.map((r, i) => h("button", { onclick: () => this.load(i) }, `${i + 1}`)));
-    this.el = h("div", {}, h("div", { class: "player" }, this.cv, this.banner, this.lvsel, h("div", { class: "ctl" }, this.pp, h("span", { style: { flex: 1, fontSize: "12px", color: "var(--dim)" } }, "房间巡礼"), this.sp, this.tm)),
-      h("div", { class: "grouph", style: { marginTop: "14px" } }, "按游戏里同样的规则摆出每个房间，并演示一遍：主角沿最短路线清掉敌人，再走向出口。这是示意演出，真实试玩数据看「验收」页里的机器人报告。"));
+    this.el = h("div", {}, h("div", { class: "player" }, this.cv, this.banner, this.lvsel, h("div", { class: "ctl" }, this.pp, h("span", { class: "grow note" }, "房间巡礼"), this.sp, this.tm)),
+      h("div", { class: "grouph mt" }, "按游戏里同样的规则摆出每个房间，并演示一遍：主角沿最短路线清掉敌人，再走向出口。这是示意演出，真实试玩数据看「验收」页里的机器人报告。"));
     this.assets().then(() => { this.load(0); this.loop(); });
   }
   stop() { this.alive = false; }
@@ -1558,7 +1748,7 @@ const Settings = {
     const d = this.draft, P = this.cat.find((p) => p.id === this.prov) || this.cat[0];
     const provs = h("div", { class: "provs" }, this.cat.map((p) => h("button", { class: "chip" + (p.id === P.id ? " on" : ""), onclick: () => { this.prov = p.id; Sound.click(); this.render(); } },
       p.name, p.has_key || (p.local && p.models.length) || p.key_optional ? h("i", { class: "ok" }, "●") : null)));
-    const q = h("input", { class: "search", placeholder: `在 ${P.models.length} 个模型里找…`, oninput: () => fill() });
+    const q = h("input", { class: "field search", placeholder: `在 ${P.models.length} 个模型里找…`, oninput: () => fill() });
     const list = h("div", { class: "models" });
     const fill = () => {
       const k = q.value.trim().toLowerCase();
@@ -1579,7 +1769,7 @@ const Settings = {
   keyRow(P) {
     if (!P.env) return null;
     const saved = this.s.keys?.[P.id];
-    const inp = h("input", { type: "password", class: "key", autocomplete: "off", placeholder: saved ? `已保存 ${saved}，留空不改` : (P.key_optional ? "可不填" : `填 ${P.name} 的 API Key`) });
+    const inp = h("input", { type: "password", class: "field key", autocomplete: "off", placeholder: saved ? `已保存 ${saved}，留空不改` : (P.key_optional ? "可不填" : `填 ${P.name} 的 API Key`) });
     const put = h("button", { class: "btn", onclick: async () => { if (!inp.value.trim()) return; const s = await api.post("/api/settings", { keys: { [P.id]: inp.value.trim() } }); inp.value = ""; this.s = { ...this.s, ...s }; P.has_key = true; Sound.chord(72); toast("🔑", "Key 存好了", `${P.name} · 只存在这台电脑上`); this.render(); } }, "保存 Key");
     const clr = saved ? h("button", { class: "btn ghost", onclick: async () => { const s = await api.post("/api/settings", { clear_keys: [P.id] }); this.s = { ...this.s, ...s }; P.has_key = false; this.render(); } }, "清除") : null;
     return h("div", { class: "row" }, inp, put, clr);
@@ -1592,7 +1782,7 @@ const Settings = {
       if (r.ok) { res.className = "result ok"; res.textContent = `通了 · ${r.seconds}s · 回答「${r.reply}」`; Sound.fanfare(); burstAt(test, 50, [PAL.mint, PAL.fly, PAL.sky]); }
       else { res.className = "result bad"; res.textContent = r.error || "没通"; Sound.fail(); }
     } }, "测试连接");
-    const concept = h("select", { onchange: (e) => (d.concept_model = e.target.value) },
+    const concept = h("select", { class: "field", onchange: (e) => (d.concept_model = e.target.value) },
       h("option", { value: "" }, "开炉定制：跟上面同一个"),
       this.cat.flatMap((p) => p.models.filter((m) => m.free || p.has_key || m.local).slice(0, 25).map((m) => h("option", { value: m.id, selected: d.concept_model === m.id }, `开炉定制：${p.name} · ${m.name}`))));
     this.pickEl.replaceChildren(h("div", { class: "row" }, h("b", { class: "cur" }, "当前：" + d.model), test, res), h("div", { class: "row" }, concept));

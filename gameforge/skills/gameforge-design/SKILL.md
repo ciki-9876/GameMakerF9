@@ -26,6 +26,10 @@ Required sections per type are in `forge/design.py` REQUIRED (e.g. system: 概�
 
 Data blocks: a fenced block with info string `data table=<name>` (JSON list or CSV; `mode=raw` for free-form JSON like rooms). Rows need an `id`.
 
+## Edits from the studio
+- The user can edit ```data tables in the studio's doc reader; the studio rewrites only that block (same JSON/CSV format) and re-exports. Don't reformat data blocks by hand: keep one JSON row per line so their edits diff cleanly.
+- Annotations arrive as a message "请按批注修改设计文稿 <ID>（<path>）" with numbered 原文 / 修改要求 pairs. Change only the quoted passages (find them by text), keep everything else, run design_lint, and say what changed per annotation.
+
 ## .dlg dialogue
 ```
 === keeper_intro
