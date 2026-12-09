@@ -1,0 +1,23 @@
+{
+ "name": "fx_flame",
+ "cell": [
+  20,
+  20
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 6,
+   "fps": 10,
+   "loop": true
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_flame",
+  "effect": "flame",
+  "size": 20,
+  "frames": 6
+ }
+}

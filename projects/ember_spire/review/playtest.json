@@ -1,0 +1,118 @@
+{
+ "sessions": 3,
+ "groups": {
+  "机器人(smart)": {
+   "sessions": 3,
+   "won": 3,
+   "time": [
+    400,
+    400,
+    400
+   ],
+   "quit_early": 0,
+   "consent_no": 0,
+   "win_rate": 1.0
+  }
+ },
+ "stages": {
+  "0": {
+   "starts": 3,
+   "wins": 3,
+   "losses": 0,
+   "deaths": 0,
+   "time": 1.8,
+   "quits": 0,
+   "turns": 2
+  },
+  "1": {
+   "starts": 3,
+   "wins": 3,
+   "losses": 0,
+   "deaths": 0,
+   "time": 2.7,
+   "quits": 0,
+   "turns": 3
+  },
+  "2": {
+   "starts": 3,
+   "wins": 3,
+   "losses": 0,
+   "deaths": 0,
+   "time": 5.4,
+   "quits": 0,
+   "turns": 6
+  },
+  "3": {
+   "starts": 3,
+   "wins": 3,
+   "losses": 0,
+   "deaths": 0,
+   "time": 4.5,
+   "quits": 0,
+   "turns": 5
+  },
+  "4": {
+   "starts": 3,
+   "wins": 3,
+   "losses": 0,
+   "deaths": 0,
+   "time": 7.2,
+   "quits": 0,
+   "turns": 8
+  }
+ },
+ "funnel": {
+  "机器人(smart)": [
+   [
+    0,
+    1.0
+   ],
+   [
+    1,
+    1.0
+   ],
+   [
+    2,
+    1.0
+   ],
+   [
+    3,
+    1.0
+   ],
+   [
+    4,
+    1.0
+   ]
+  ]
+ },
+ "picks": {
+  "cleave": 2,
+  "focus": 5,
+  "rage": 3,
+  "fortress": 2
+ },
+ "offered": {
+  "heavy": 2,
+  "barrier": 1,
+  "cleave": 3,
+  "inferno": 4,
+  "rage": 4,
+  "focus": 5,
+  "execute": 5,
+  "dodge": 1,
+  "flurry": 2,
+  "hex": 2,
+  "fortress": 4,
+  "twin": 3
+ },
+ "survey": {},
+ "findings": [
+  {
+   "severity": "提示",
+   "title": "3 个选项被看到多次却从没被选",
+   "detail": "inferno、execute、twin",
+   "fix": "检查性价比或描述是否看得懂（T-CHOICE、L-MEC-02）"
+  }
+ ],
+ "heatmaps": {}
+}

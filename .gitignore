@@ -40,3 +40,5 @@ pixel-refs/
 vendor/fusion-pixel/fp.zip
 projects/*/review/workbench/
 projects/*/playtest/sessions/
+projects/*/playtest/kit/
+projects/*/playtest/inbox/

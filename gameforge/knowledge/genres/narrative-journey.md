@@ -84,6 +84,25 @@ use_when: 做“以角色故事为核心、轻经营和轻跳跃为载体、没�
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 4,
+ "hours_note": "按通关一遍算",
+ "items": [
+  {"item": "角色（完整故事线）", "table": "characters", "min": 3, "per_hour": 1.5, "cost": 90, "kind": "角色卡+对话+美术+告别"},
+  {"item": "对话行", "min": 200, "per_hour": 250, "cost": 0.3, "kind": "文本（.dlg）"},
+  {"item": "地点", "table": "places", "min": 3, "per_hour": 2, "cost": 40, "kind": "场景"},
+  {"item": "活动/小游戏", "min": 2, "per_hour": 1, "cost": 60, "kind": "代码+手感"},
+  {"item": "音乐曲目", "glob": "specs/music/*.json", "min": 3, "per_hour": 2, "cost": 8, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **经营压过故事**：采集和管理太繁琐，玩家忘了为什么在做。

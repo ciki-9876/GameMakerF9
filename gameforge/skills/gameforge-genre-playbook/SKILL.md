@@ -20,6 +20,8 @@ G-BRAWLER, G-SURVIVAL, G-NARRATIVE-JOURNEY. Each has machine-readable blocks: ``
 - `design_review` reads the project's playbook (VISION `playbook:`, project.json `playbook`, or genre pack: cards →
   G-DECKBUILDER, platformer → G-PLATFORMER) and flags must-have systems that are missing. A system listed in VISION's
   不做什么 is reported as a 提示 (declined), not a gap.
+- Each playbook has a ```scope block (content per hour of play, minutes of agent work per unit): `scope_estimate`
+  turns it into the project's content list and milestones (skill gameforge-playtest).
 
 ## Using a playbook well
 

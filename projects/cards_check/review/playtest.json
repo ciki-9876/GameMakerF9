@@ -1,0 +1,200 @@
+{
+ "sessions": 7,
+ "groups": {
+  "机器人(random)": {
+   "sessions": 3,
+   "won": 0,
+   "time": [
+    400,
+    400,
+    400
+   ],
+   "quit_early": 0,
+   "consent_no": 0,
+   "win_rate": 0.0
+  },
+  "机器人(smart)": {
+   "sessions": 3,
+   "won": 3,
+   "time": [
+    400,
+    400,
+    400
+   ],
+   "quit_early": 0,
+   "consent_no": 0,
+   "win_rate": 1.0
+  },
+  "真人": {
+   "sessions": 1,
+   "won": 0,
+   "time": [
+    37.6
+   ],
+   "quit_early": 1,
+   "consent_no": 0,
+   "win_rate": 0.0
+  }
+ },
+ "stages": {
+  "0": {
+   "starts": 7,
+   "wins": 7,
+   "losses": 0,
+   "deaths": 0,
+   "time": 2.7,
+   "quits": 1,
+   "turns": 3
+  },
+  "1": {
+   "starts": 6,
+   "wins": 5,
+   "losses": 1,
+   "deaths": 1,
+   "time": 4.5,
+   "quits": 0,
+   "turns": 5.0
+  },
+  "2": {
+   "starts": 5,
+   "wins": 4,
+   "losses": 1,
+   "deaths": 1,
+   "time": 6.3,
+   "quits": 0,
+   "turns": 7
+  },
+  "3": {
+   "starts": 4,
+   "wins": 3,
+   "losses": 1,
+   "deaths": 1,
+   "time": 5.4,
+   "quits": 0,
+   "turns": 6.0
+  },
+  "4": {
+   "starts": 3,
+   "wins": 3,
+   "losses": 0,
+   "deaths": 0,
+   "time": 5.4,
+   "quits": 0,
+   "turns": 6
+  }
+ },
+ "funnel": {
+  "机器人(random)": [
+   [
+    0,
+    1.0
+   ],
+   [
+    1,
+    1.0
+   ],
+   [
+    2,
+    0.67
+   ],
+   [
+    3,
+    0.33
+   ],
+   [
+    4,
+    0.0
+   ]
+  ],
+  "机器人(smart)": [
+   [
+    0,
+    1.0
+   ],
+   [
+    1,
+    1.0
+   ],
+   [
+    2,
+    1.0
+   ],
+   [
+    3,
+    1.0
+   ],
+   [
+    4,
+    1.0
+   ]
+  ],
+  "真人": [
+   [
+    0,
+    1.0
+   ],
+   [
+    1,
+    0.0
+   ],
+   [
+    2,
+    0.0
+   ],
+   [
+    3,
+    0.0
+   ],
+   [
+    4,
+    0.0
+   ]
+  ]
+ },
+ "picks": {
+  "fortress": 1,
+  "rage": 6,
+  "execute": 2,
+  "cleave": 1,
+  "dodge": 1,
+  "hex": 2,
+  "heavy": 2,
+  "inferno": 2,
+  "focus": 1
+ },
+ "offered": {
+  "fortress": 2,
+  "twin": 9,
+  "execute": 6,
+  "rage": 6,
+  "dodge": 3,
+  "hex": 8,
+  "inferno": 5,
+  "cleave": 1,
+  "flurry": 4,
+  "mend": 2,
+  "heavy": 3,
+  "barrier": 4,
+  "focus": 1
+ },
+ "survey": {
+  "again": 4,
+  "clear": 4,
+  "hard": 2
+ },
+ "findings": [
+  {
+   "severity": "建议",
+   "title": "1 名真人在第一段结束前就退出",
+   "detail": "前五分钟没留住人",
+   "fix": "按 P-ONBOARD 检查开场：30 秒内第一次有意义的操作、目标是否清楚"
+  },
+  {
+   "severity": "提示",
+   "title": "3 个选项被看到多次却从没被选",
+   "detail": "twin、flurry、barrier",
+   "fix": "检查性价比或描述是否看得懂（T-CHOICE、L-MEC-02）"
+  }
+ ],
+ "heatmaps": {}
+}

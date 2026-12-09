@@ -34,6 +34,9 @@ Tools (MCP `gameforge` or `gameforge/forge.sh <tool> key=value`):
   `settingsMenu`).
 - All on-screen text goes through `tr()` with keys in the strings table (QA scans `web/**/*.js` for hard-coded CJK).
 - URL switches for testing: `?bot=1`, `?level=N`, `?shot=S`, `?check=S`, `?mute=1`, `?lang=en`.
+- Playtest telemetry: call `Engine.log(type, data)` at moments worth counting — at least `stage_start {stage, id}`,
+  `stage_end {stage, won}`, `death {stage, x?, y?}`, `run_end {won, stage}` (more in gameforge-playtest). It is a no-op
+  unless the build is a `playtest_kit` kit, so it is safe in Node tests. Cards bots: `?bot=random` plays randomly.
 - Platformer web pack = exact port of the Godot integer-pixel physics (`game/sim.js` PixelBody), so routes planned by
   `platformer_levels` replay identically in Godot, in Node and in the browser.
 

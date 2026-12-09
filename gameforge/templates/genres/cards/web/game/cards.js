@@ -3,7 +3,12 @@
 // no clock and no DOM, so the Node tests and the playtest bots run the very same rules. Numbers live in the design docs.
 import { rng } from "../core/engine.js";
 
-export const rules = (Data) => ({ hp: 60, energy: 3, hand: 5, heal_after: 6, reward_choices: 3, deck: [], ...Data.row("duel", "rules") });
+export const rules = (Data) => ({ hp: 60, energy: 3, hand: 5, heal_after: 6, reward_choices: 3, deck: [], lantern: null, ...Data.row("duel", "rules") });
+/** Lantern (SYS-LANTERN, optional): rules.lantern = {max, start, burn_energy, per_turn, dark_bonus, after_fight}. Burning a
+ *  card from the hand gives energy and dims the lantern; at 1 the intents lose their numbers, at 0 they are hidden but the
+ *  hero's attacks hit harder. Without rules.lantern nothing changes. */
+export const LANTERN = { max: 5, start: 4, burn_energy: 1, per_turn: 1, dark_bonus: 3, after_fight: 0 };
+export const sightOf = (lantern) => lantern == null || lantern >= 2 ? 2 : lantern;
 export const fights = (Data) => [...Data.rows("fights")].sort((a, b) => a.n - b.n);
 export const card = (Data, id) => Data.row("cards", id);
 
@@ -35,6 +40,9 @@ export class Run {
     this.Data = Data; this.R = rules(Data); this.rand = rng(seed); this.seed = seed;
     this.hp = this.R.hp; this.maxHp = this.R.hp; this.deck = [...this.R.deck];
     this.floor = 0; this.done = false; this.won = false; this.log = [];
+    this.L = this.R.lantern ? { ...LANTERN, ...this.R.lantern } : null;
+    this.lantern = this.L ? this.L.start : null;
+    this.burns = 0;
   }
   pick(n, pool) {
     const p = [...pool], out = [];
@@ -61,6 +69,7 @@ export class Run {
     if (!f.won) { this.done = true; this.won = false; return; }
     this.floor++;
     this.hp = Math.min(this.maxHp, this.hp + this.R.heal_after);
+    if (this.L) this.lantern = Math.min(this.L.max, this.lantern + (this.L.after_fight || 0));
     if (this.floor >= fights(this.Data).length) { this.done = true; this.won = true; }
   }
 }
@@ -96,8 +105,25 @@ export class Fight {
     h.block = h.turn_block || 0;
     this.energy = this.run.R.energy;
     for (const e of this.alive()) e.intent = this.intentOf(e);
+    this.burnedThisTurn = 0;
     this.drawCards(this.run.R.hand);
     this.emit("turn", { n: this.turn });
+  }
+  /** 2 = intents in full, 1 = kind only, 0 = hidden (lantern rule). */
+  sight() { return sightOf(this.run.lantern); }
+  canBurn(c) { const L = this.run.L; return !!L && !this.done && !!c && this.hand.includes(c) && this.burnedThisTurn < L.per_turn; }
+  /** Burn a card from the hand: out of this fight, +energy, the lantern dims one step. */
+  burn(c) {
+    if (!this.canBurn(c)) return false;
+    const L = this.run.L;
+    this.hand.splice(this.hand.indexOf(c), 1);
+    this.exhaust.push(c);
+    this.burnedThisTurn++;
+    this.run.burns++;
+    this.energy += L.burn_energy;
+    if (this.run.lantern > 0) this.run.lantern--;
+    this.emit("burn", { id: c.C.id, uid: c.uid, lantern: this.run.lantern });
+    return true;
   }
   canPlay(c) { return !this.done && c && this.hand.includes(c) && (c.C.cost ?? 1) <= this.energy; }
   /** Play a card from the hand; target = enemy index for single-target cards (defaults to the first alive). */
@@ -128,6 +154,7 @@ export class Fight {
     return true;
   }
   hit(from, to, base) {
+    if (from === this.hero && this.run.L && this.run.lantern === 0) base += this.run.L.dark_bonus;
     let d = damage(base, from, to);
     const blocked = Math.min(to.block, d);
     to.block -= blocked; d -= blocked;

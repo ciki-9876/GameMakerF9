@@ -54,6 +54,7 @@
 | 音频 | sfx_render、music_render |
 | 设计 | design_init / lint / export / index / changelog、story_compile |
 | 设计大脑 | knowledge_search（查知识库）、genre_playbook（8 类品类手册，可直接生成文稿骨架）、loop_map（循环图与正负反馈）、design_review（按知识库审查文稿，严重问题让 QA 设计审查关不通过）。知识库在 `knowledge/`：理论卡 15、自查卡 48、品类手册 8、系统模式 10、暗模式底线，全部自写并标出处。技能 gameforge-design-theory、gameforge-genre-playbook、gameforge-level-design、gameforge-narrative、gameforge-ux、gameforge-playtest、gameforge-launch |
+| 验证闭环 | scope_estimate（按品类手册的范围块估内容量和 Agent 工作量，写原型 → 垂直切片 → Alpha → Beta → 上线里程碑）、playtest_kit（网页试玩包：先征得同意，匿名记录关卡、死亡位置、选择、用时，结尾 6 题问卷，数据只回本机工作室或存成文件寄回；可让机器人自动试玩）、playtest_ingest（卡关点、死亡热图、漏斗、选择率、问卷、模拟基线、真人与机器人对照 → 建议任务）。游戏用 `Engine.log` 埋点。技能 gameforge-playtest |
 | 关卡与数值 | level_generate、balance_sim（俯视角）；platformer_levels、movement_check（横版） |
 | 数值设计（任意题材） | numbers_tables、numbers_set、numbers_curve、numbers_check、numbers_sim、numbers_init：数值表留在文稿里，曲线生成列、列规则护栏，成长/经济/抽卡/掉落/战斗/关卡节奏六种模拟（技能 gameforge-numbers） |
 | 引擎 | godot_new、godot_import、godot_run、godot_test、godot_screenshot |

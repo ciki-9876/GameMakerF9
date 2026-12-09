@@ -328,7 +328,10 @@ def design_review(args):
     eth = K.card("E-DARK")
     rules = K.json_block(eth["body"], "rules", []) if eth else []
     for d in docs:
-        t = _plain(d["body"]).lower()
+        body = re.sub(r"^##\s*不做什么\s*\n.*?(?=^## |\Z)", "", d["body"], flags=re.S | re.M)
+        # sentences that say we will NOT do something ("不做抽卡、体力") must not trigger the rule they rule out
+        t = "。".join(x for x in re.split(r"[。；;\n]", _plain(body))
+                     if not re.search(r"不做|不会|不加|不用|没有|禁止|拒绝|不含|不设|绝不|never|no ", x)).lower()
         for r in rules:
             trig = [k for k in r["any"] if k.lower() in t]
             if not trig or (r["context"] and not any(k.lower() in t for k in r["context"])):

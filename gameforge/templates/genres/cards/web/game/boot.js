@@ -9,7 +9,7 @@ import { Audio } from "../core/audio.js";
 import { text, panel, icon, COL, measure, wrap } from "../core/ui.js";
 import { TitleScene, pauseMenu } from "../core/scenes.js";
 import { Run, fights, effects, needsTarget } from "./cards.js";
-import { smartTurn, pickReward } from "./bot.js";
+import { smartTurn, randomTurn, pickReward } from "./bot.js";
 
 const CW = 44, CH = 58, HAND_Y = 122, FEET = 92, HERO_X = 62;
 
@@ -67,13 +67,15 @@ export function drawCard(c, C, x, y, o = {}) {
   }
 }
 
-function intentDraw(c, it, x, y) {
+function intentDraw(c, it, x, y, sight = 2) {
   if (!it) return;
+  if (sight === 0) { text(c, "?", x, y, { align: "center", color: COL.dim }); return; }
   const parts = [];
   if (it.atk) parts.push(["sword", it.hits > 1 ? `${it.atk}×${it.hits}` : String(it.atk), COL.rose]);
   if (it.blk) parts.push(["shield", String(it.blk), COL.sky]);
   if (it.buff) parts.push(["amulet", "↑" + it.buff, COL.gold]);
   if (it.weak || it.vuln) parts.push(["potion", tr(it.weak ? "duel.tag_weak" : "duel.tag_vuln"), COL.dim]);
+  if (sight === 1) for (const p of parts) p[1] = "";
   const w = parts.reduce((a, p) => a + 16 + measure(c, p[1]) + 2, 0);
   let xx = x - w / 2;
   for (const [ic, s, col] of parts) { icon(c, ic, xx, y - 3) || (c.fillStyle = col, c.fillRect(xx + 3, y, 10, 10)); text(c, s, xx + 16, y, { color: col }); xx += 16 + measure(c, s) + 2; }
@@ -92,6 +94,7 @@ export class DuelScene {
     const boss = this.f.enemies.some((e) => e.E.boss);
     Audio.music(boss ? Data.project().music?.boss || "music_boss" : Data.project().music?.level || "music_duel");
     this.banner = { text: tr("duel.fight", this.run.floor + 1, Data.field(this.f.def, "title")), t: 2 };
+    Engine.log("stage_start", { stage: this.run.floor, id: this.f.def?.id || "", hp: this.f.hero.hp, deck: this.run.deck?.length });
     this.layout();
   }
   layout() {
@@ -129,7 +132,7 @@ export class DuelScene {
     this.botT += 1 / 60;
     if (this.botT < 0.9) return;
     this.botT = 0;
-    smartTurn(this.f);
+    (this.opts.bot === "random" ? randomTurn : smartTurn)(this.f);
   }
   playable(c) { return this.f.canPlay(c); }
   tryPlay(c) {
@@ -170,6 +173,16 @@ export class DuelScene {
       else { const i = hitCard(); if (i >= 0) { this.sel = i; this.tryPlay(f.hand[i]); } }
     }
     if (Input.keyPressed("KeyE")) this.endTurn();
+    if (this.f.run.L) {
+      const burnBtn = m.x >= W - 50 && m.y >= H - 44 && m.y < H - 26;
+      if (Input.keyPressed("KeyB") || (Input.clicked(0) && burnBtn)) this.tryBurn(f.hand[this.sel]);
+    }
+  }
+  tryBurn(c) {
+    if (!c) return;
+    if (!this.f.canBurn(c)) { this.float(tr("duel.burn_used"), W / 2, HAND_Y - 14, COL.rose); Audio.play("ui_click"); return; }
+    this.f.burn(c);
+    this.sel = clamp(this.sel, 0, Math.max(0, this.f.hand.length - 1));
   }
   float(s, x, y, color, delay = 0) { this.floats.push({ s, x, y, color, t: 0.9, delay }); }
   posOf(who) { return who === "hero" ? [HERO_X, FEET - 30] : [this.f.enemies[who]?.x ?? W / 2, FEET - 30]; }
@@ -180,6 +193,7 @@ export class DuelScene {
       const e = f.events[this.seen];
       switch (e.type) {
         case "play": {
+          Engine.log("card", { stage: this.run.floor, id: e.id, turn: this.f.turn });
           const C = Data.row("cards", e.id);
           Audio.play(C.dmg ? "slash" : "card");
           if (C.dmg) { this.heroLunge = 10; this.hero.play("attack_e", true); }
@@ -198,9 +212,10 @@ export class DuelScene {
         case "debuff": { const [x, y] = this.posOf(e.target); Fx.spawn(this.fx, "fx_flame", x, y + 8); break; }
         case "kill": this.foes[e.who].s.play("death_w", true); Fx.spawn(this.fx, "fx_explosion", this.f.enemies[e.who].x, FEET - 16); Audio.play("death"); break;
         case "act": this.foes[e.who].lunge = 10; this.foes[e.who].s.play("attack_w", true); if (e.intent.atk) Audio.play("enemy_attack"); delay += 0.25; break;
+        case "burn": Engine.log("burn", { stage: this.run.floor, id: e.id, lantern: e.lantern, turn: this.f.turn }); Audio.play("card"); Fx.spawn(this.fx, "fx_flame", 18, HAND_Y + 14); this.float(e.lantern === 0 ? tr("duel.dark") : "+1", 18, HAND_Y + 6, e.lantern === 0 ? COL.rose : COL.gold); break;
         case "turn": if (e.n > 1) this.banner = { text: tr("duel.your_turn"), t: 1 }; break;
-        case "win": Audio.play("fanfare"); this.banner = { text: tr("duel.win"), t: 3 }; break;
-        case "lose": Audio.play("death"); Engine.flash("#e43b44", 0.5); this.hero.play("death_e", true); break;
+        case "win": Engine.log("stage_end", { stage: this.run.floor, won: true, hp: this.f.hero.hp, turns: this.f.turn }); Audio.play("fanfare"); this.banner = { text: tr("duel.win"), t: 3 }; break;
+        case "lose": Engine.log("stage_end", { stage: this.run.floor, won: false, hp: 0, turns: this.f.turn }); Engine.log("death", { stage: this.run.floor, id: this.f.def?.id || "" }); Audio.play("death"); Engine.flash("#e43b44", 0.5); this.hero.play("death_e", true); break;
       }
     }
     // idle again after one-shot animations
@@ -226,7 +241,7 @@ export class DuelScene {
       if (dead) return;
       bar(c, e.x - 20, FEET + 6, 40, o.shown, e.maxHp, e.block);
       const top = FEET - headOf(e.E.sprite || e.id) - 14 + air;
-      if (!f.done) intentDraw(c, e.intent, e.x, top);
+      if (!f.done) intentDraw(c, e.intent, e.x, top, f.sight());
       statuses(c, e, e.x - 18, top + 12);
       if (this.targeting && this.tsel === e.i) {
         const b = Math.floor(this.t * 4) % 2;
@@ -253,6 +268,14 @@ export class DuelScene {
     c.fillStyle = COL.ink; c.beginPath(); c.arc(ex, ey, 13, 0, 7); c.fill();
     c.fillStyle = f.energy > 0 ? COL.gold : "#3a4466"; c.beginPath(); c.arc(ex, ey, 11, 0, 7); c.fill();
     text(c, `${f.energy}/${this.run.R.energy}`, ex, ey - 5, { align: "center", color: COL.ink, shadow: false });
+    if (this.run.L) {   // lantern: one pip per step, the label says what the light still shows
+      const L = this.run.L, lx = 4, ly = HAND_Y - 6;
+      for (let k = 0; k < L.max; k++) { c.fillStyle = k < this.run.lantern ? COL.gold : "#3a4466"; c.fillRect(lx + k * 6, ly, 4, 4); }
+      text(c, tr(["duel.lantern_0", "duel.lantern_1", "duel.lantern_2"][f.sight()]), lx, ly - 10, { color: this.run.lantern >= 2 ? COL.gold : this.run.lantern === 1 ? COL.dim : COL.rose });
+      const bx = W - 50, by = H - 44, can = f.hand.length && f.canBurn(f.hand[clamp(this.sel, 0, f.hand.length - 1)]);
+      panel(c, can ? "button_normal" : "button_disabled", bx, by, 46, 16);
+      text(c, tr("duel.burn"), bx + 23, by + 2, { align: "center", color: can ? COL.ink : COL.dim, shadow: false });
+    }
     // hand
     for (let i = 0; i < n; i++) {
       const c_ = f.hand[i], [x, y] = this.handPos(i, n), on = !this.bot && i === this.sel && !f.done;
@@ -264,7 +287,7 @@ export class DuelScene {
       drawCard(c, c_.C, x, y - 10, { on: true, dim: !this.playable(c_) });
       // the full card text in a strip under the top line (plus the controls on the first turn)
       const line = Data.field(c_.C, "name") + "：" + describe(c_.C).split("\n").join(" · ");
-      const hint = !this.targeting && f.turn === 1 && this.t < 12 ? tr("duel.hint") : null;
+      const hint = !this.targeting && f.turn === 1 && this.t < 12 ? tr(this.run.L ? "duel.hint_lantern" : "duel.hint") : null;
       const w = Math.max(measure(c, line), hint ? measure(c, hint) : 0) + 12, h = hint ? 30 : 18;
       panel(c, "panel", W / 2 - w / 2, 14, w, h); text(c, line, W / 2, 18, { align: "center" });
       if (hint) text(c, hint, W / 2, 30, { align: "center", color: COL.dim });
@@ -281,7 +304,7 @@ export class DuelScene {
 export class RewardScene {
   constructor(run, opts = {}) { this.run = run; this.opts = opts; this.name = "reward"; }
   enter() { this.ch = this.run.rewards(); this.sel = 0; this.t = 0; Audio.play("chest"); }
-  take(id) { this.run.take(id); Audio.play(id ? "coin" : "ui_click"); Engine.go(new DuelScene(this.run, this.opts)); }
+  take(id) { Engine.log("pick", { stage: this.run.floor, card: id || "", offered: this.ch }); this.run.take(id); Audio.play(id ? "coin" : "ui_click"); Engine.go(new DuelScene(this.run, this.opts)); }
   tick() {
     this.t += 1 / 60;
     if (this.t < 0.4) return;
@@ -315,7 +338,7 @@ export class RewardScene {
 
 export class ResultScene {
   constructor(run, opts) { this.run = run; this.opts = opts; this.t = 0; this.name = "result"; }
-  enter() { Audio.music(Data.project().music?.title || "music_title"); }
+  enter() { Engine.log("run_end", { won: !!this.run.won, stage: this.run.floor }); Audio.music(Data.project().music?.title || "music_title"); }
   tick() {
     this.t += 1 / 60;
     if (this.t < 0.8) return;
@@ -359,6 +382,6 @@ export async function boot(engine) {
     const run = new Run(Data, seed);
     // ?level=N jumps to fight N with the bot's deck from the fights before it (for screenshots and testing)
     for (let i = 0; i < +(q.level || 0); i++) { run.floor = i + 1; run.take(run.rewards()[0]); }
-    engine.go(new DuelScene(run, { bot: !!q.bot }));
+    engine.go(new DuelScene(run, { bot: q.bot ? (q.bot === "random" ? "random" : "smart") : false }));
   } else engine.go(title());
 }

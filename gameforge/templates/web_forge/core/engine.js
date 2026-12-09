@@ -19,6 +19,15 @@ export const Engine = {
   canvas: null, ctx: null, scene: null, frame: 0, time: 0, errors: [],
   hitstop: 0, trauma: 0, shakeOn: true, flashA: 0, flashColor: "#fff", timeScale: 1,
   _acc: 0, _last: 0, _raf: 0, scale: 1,
+  taps: [],
+
+  /** Playtest telemetry: games call Engine.log(type, data) at moments worth counting (stage start/end, death, pick,
+   *  run end). A no-op unless a listener is attached (core/playtest.js, only in playtest kits). */
+  log(type, d = {}) {
+    if (!this.taps.length) return;
+    const e = { type, t: Math.round(this.time * 100) / 100, ...d };
+    for (const f of this.taps) { try { f(e); } catch (_) { /* telemetry never breaks the game */ } }
+  },
 
   init(canvas) {
     this.canvas = canvas;
@@ -41,6 +50,7 @@ export const Engine = {
   go(scene) {
     this.scene?.leave?.();
     this.scene = scene;
+    this.log("scene", { name: scene.name || "" });
     scene.enter?.();
   },
 

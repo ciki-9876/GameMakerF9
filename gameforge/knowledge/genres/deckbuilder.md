@@ -104,6 +104,28 @@ use_when: 做“回合制出牌、局内构筑牌组、爬一张分支地图”�
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 3,
+ "hours_note": "一局 20–40 分钟，按玩家愿意重玩 5–8 局算总内容时长",
+ "items": [
+  {"item": "卡牌", "table": "cards", "min": 20, "per_hour": 15, "cost": 4, "kind": "数据+图标"},
+  {"item": "普通敌人", "table": "enemies", "min": 4, "per_hour": 4, "cost": 12, "kind": "数据+角色美术+动画", "not": {"boss": true}},
+  {"item": "战斗编排", "table": "fights", "min": 5, "per_hour": 6, "cost": 3, "kind": "数据"},
+  {"item": "首领", "min": 1, "per_hour": 0.7, "cost": 40, "kind": "数据+美术+专属机制", "table": "enemies", "where": {"boss": true}},
+  {"item": "遗物", "table": "relics", "min": 0, "per_hour": 8, "cost": 5, "kind": "数据+图标+效果代码"},
+  {"item": "事件节点", "table": "events", "min": 0, "per_hour": 4, "cost": 8, "kind": "文本+选择"},
+  {"item": "音乐曲目", "glob": "specs/music/*.json", "min": 2, "per_hour": 1, "cost": 8, "kind": "音频"},
+  {"item": "音效", "json_len": "specs/sfx.json", "min": 15, "per_hour": 4, "cost": 1, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **主导牌或无限组合**：某张牌永远拿，或者两张牌组合成无限循环。用机器人 + 胜率矩阵找，必要时加“消耗”。

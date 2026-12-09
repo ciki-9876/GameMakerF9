@@ -67,3 +67,20 @@ export function test_run_moves_on(t) {
   t.ok(new Set(ch).size === ch.length, "no duplicates");
   t.ok(fights(Data).length >= 3, "a run has several fights");
 }
+
+// SYS-LANTERN (optional rule): burning a card gives energy and dims the lantern; the light decides what intents show.
+export function test_lantern_burn(t) {
+  const run = fresh(), f = run.fight();
+  if (!run.L) { run.L = { max: 5, start: 4, burn_energy: 1, per_turn: 1, dark_bonus: 3, after_fight: 1 }; run.lantern = 4; }
+  const e0 = f.energy, c = f.hand[0], L0 = run.lantern;
+  t.ok(f.burn(c), "burns a card");
+  t.eq(f.energy, e0 + run.L.burn_energy, "gains energy");
+  t.eq(run.lantern, L0 - 1, "the lantern dims");
+  t.ok(f.exhaust.includes(c) && !f.hand.includes(c), "the card is out of this fight");
+  t.ok(!f.burn(f.hand[0]), "only one burn per turn");
+  run.lantern = 1; t.eq(f.sight(), 1, "dim: intent kinds only");
+  run.lantern = 0; t.eq(f.sight(), 0, "dark: intents hidden");
+  const e = f.enemies[0], hp = e.hp; e.block = 0; e.vuln = 0; f.hero.strength = 0; f.hero.weak = 0;
+  f.hit(f.hero, e, 2);
+  t.eq(hp - e.hp, Math.min(hp, 2 + run.L.dark_bonus), "attacks hit harder in the dark");
+}

@@ -1,0 +1,66 @@
+{
+ "sessions": 2,
+ "groups": {
+  "机器人(smart)": {
+   "sessions": 2,
+   "won": 2,
+   "time": [
+    299.9,
+    299.9
+   ],
+   "quit_early": 0,
+   "consent_no": 0,
+   "win_rate": 1.0
+  }
+ },
+ "stages": {
+  "0": {
+   "starts": 2,
+   "wins": 2,
+   "losses": 0,
+   "deaths": 0,
+   "time": 17.9,
+   "quits": 0,
+   "turns": null
+  },
+  "1": {
+   "starts": 2,
+   "wins": 2,
+   "losses": 0,
+   "deaths": 0,
+   "time": 25.1,
+   "quits": 0,
+   "turns": null
+  },
+  "2": {
+   "starts": 2,
+   "wins": 2,
+   "losses": 0,
+   "deaths": 0,
+   "time": 27.8,
+   "quits": 0,
+   "turns": null
+  }
+ },
+ "funnel": {
+  "机器人(smart)": [
+   [
+    0,
+    1.0
+   ],
+   [
+    1,
+    1.0
+   ],
+   [
+    2,
+    1.0
+   ]
+  ]
+ },
+ "picks": {},
+ "offered": {},
+ "survey": {},
+ "findings": [],
+ "heatmaps": {}
+}

@@ -100,6 +100,25 @@ use_when: 做“在一块紧凑、互相连通的小世界里探索，靠观察�
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 3,
+ "hours_note": "按通关一遍算",
+ "items": [
+  {"item": "谜题", "table": "puzzles", "min": 8, "per_hour": 12, "cost": 30, "kind": "设计+验证解法唯一"},
+  {"item": "规则/机制", "min": 2, "per_hour": 1.5, "cost": 60, "kind": "代码+教学"},
+  {"item": "区域", "min": 1, "per_hour": 1.5, "cost": 50, "kind": "场景+连通设计"},
+  {"item": "线索文本", "min": 10, "per_hour": 15, "cost": 3, "kind": "文本"},
+  {"item": "音乐曲目", "glob": "specs/music/*.json", "min": 2, "per_hour": 1, "cost": 8, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **软锁**：消耗了钥匙或者机关状态错乱，导致再也过不去。必须做可达性检查。

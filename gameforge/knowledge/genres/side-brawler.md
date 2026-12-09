@@ -96,6 +96,25 @@ use_when: 做“横版视角、以近战连招和闪避为核心、一路打到�
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 1.5,
+ "hours_note": "按通关一遍算",
+ "items": [
+  {"item": "招式", "table": "moves", "min": 8, "per_hour": 4, "cost": 15, "kind": "动画+判定框+手感"},
+  {"item": "敌人", "table": "enemies", "min": 4, "per_hour": 4, "cost": 20, "kind": "美术+动画+AI"},
+  {"item": "关卡段", "table": "stages", "min": 3, "per_hour": 4, "cost": 30, "kind": "场景+遭遇编排"},
+  {"item": "首领", "min": 1, "per_hour": 2, "cost": 60, "kind": "美术+AI"},
+  {"item": "音效", "json_len": "specs/sfx.json", "min": 20, "per_hour": 6, "cost": 1, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **按键响应慢**：为了动画好看拉长起手，手感变钝。

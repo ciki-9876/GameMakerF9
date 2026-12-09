@@ -3,6 +3,8 @@
 //   ?level=N   start at level N        ?bot=1   let the playtest bot play     ?lang=en   language
 //   ?mute=1    no sound                ?shot=S  run S seconds instantly, draw one frame, then stop (screenshots)
 //   ?check=S   run S seconds instantly and report errors in document.title (the studio's "engine run" gate)
+// Playtest kits (playtest_kit) set window.GF_PLAYTEST before this script; core/playtest.js then records anonymous
+// events (Engine.log) after the player agrees, asks the short questionnaire and hands the session back.
 import { Engine } from "./core/engine.js";
 import { Data } from "./core/data.js";
 import { Assets } from "./core/assets.js";
@@ -23,9 +25,12 @@ Engine.errors = errors;
     document.title = Data.tr("title.name");
     Engine.init(document.getElementById("screen"));
     document.getElementById("boot").remove();
+    const pt = globalThis.GF_PLAYTEST ? await import("./core/playtest.js") : null;
+    if (pt) await pt.start(Engine);
     await boot(Engine);
     if (q.check != null) {
       Engine.runFor(Number(q.check) || 5);
+      if (pt) await pt.finish("check");
       document.title = "CHECK:" + JSON.stringify({ ok: errors.length === 0, errors, frames: Engine.frame, scene: Engine.scene?.name || "" });
     } else if (q.shot != null) {
       Engine.runFor(Number(q.shot) || 0);

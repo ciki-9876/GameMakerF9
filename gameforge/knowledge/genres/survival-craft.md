@@ -90,6 +90,26 @@ use_when: 做“在危险的世界里采集、合成、建基地、熬过夜晚�
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 5,
+ "hours_note": "按一个存档玩到“稳定”的时长算",
+ "items": [
+  {"item": "资源", "table": "resources", "min": 6, "per_hour": 2, "cost": 5, "kind": "数据+图标"},
+  {"item": "配方", "table": "recipes", "min": 15, "per_hour": 6, "cost": 3, "kind": "数据"},
+  {"item": "建筑", "table": "buildings", "min": 6, "per_hour": 2, "cost": 15, "kind": "数据+美术"},
+  {"item": "生物/威胁", "table": "enemies", "min": 4, "per_hour": 1.5, "cost": 15, "kind": "数据+美术+AI"},
+  {"item": "生物群系", "min": 1, "per_hour": 0.6, "cost": 60, "kind": "地块+生成规则"},
+  {"item": "音乐曲目", "glob": "specs/music/*.json", "min": 2, "per_hour": 0.8, "cost": 8, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **开局太慢**：前十分钟只在砍树。第一次合成和第一次危险要早。

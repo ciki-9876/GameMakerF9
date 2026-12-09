@@ -1,0 +1,94 @@
+{
+ "claude": {
+  "project": "accept2_claude_12090124",
+  "agent": {
+   "job": "agent-8262718",
+   "ok": true,
+   "seconds": 76.9,
+   "agent_runs": 1,
+   "steps": 18,
+   "cost": 0.5993,
+   "tokens": {
+    "input": 557513,
+    "output": 6559
+   },
+   "qa": null,
+   "project": "accept2_claude_12090124",
+   "tools": 16,
+   "error": null
+  },
+  "code_changed": [],
+  "proto": [
+   "proto/proto-01.md",
+   "proto/proto-02.md",
+   "proto/proto-03.md"
+  ],
+  "scope": 29.9,
+  "scope_target_hours": 3.0,
+  "kit": true,
+  "sessions": 3,
+  "summary": [
+   "SUMMARY-2026-12-09.md"
+  ],
+  "playtest_groups": {
+   "机器人(smart)": {
+    "sessions": 3,
+    "won": 2,
+    "time": [
+     400,
+     400,
+     400
+    ],
+    "quit_early": 0,
+    "consent_no": 0,
+    "win_rate": 0.67
+   }
+  }
+ },
+ "opencode": {
+  "project": "accept2_opencode_12090124",
+  "agent": {
+   "job": "agent-8343303",
+   "ok": true,
+   "seconds": 332.2,
+   "agent_runs": 1,
+   "steps": 33,
+   "cost": 0.0,
+   "tokens": {
+    "input": 1711207,
+    "output": 7729
+   },
+   "qa": null,
+   "project": "accept2_opencode_12090124",
+   "tools": 63,
+   "error": null
+  },
+  "code_changed": [],
+  "proto": [
+   "proto/proto-01.md",
+   "proto/proto-02.md",
+   "proto/proto-03.md"
+  ],
+  "scope": 29.9,
+  "scope_target_hours": 3.0,
+  "kit": true,
+  "sessions": 3,
+  "summary": [
+   "SUMMARY-2026-12-09.md"
+  ],
+  "playtest_groups": {
+   "机器人(smart)": {
+    "sessions": 3,
+    "won": 2,
+    "time": [
+     400,
+     400,
+     400
+    ],
+    "quit_early": 0,
+    "consent_no": 0,
+    "win_rate": 0.67
+   }
+  }
+ }
+}

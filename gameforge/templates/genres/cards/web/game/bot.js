@@ -7,9 +7,25 @@ import { Run, Fight, effects, needsTarget, damage, fights } from "./cards.js";
 const value = (C) => (C.dmg || 0) * (C.hits || 1) * (C.target === "all" ? 1.6 : 1) + (C.block || 0) * 0.9 + (C.draw || 0) * 4 +
   (C.energy || 0) * 5 + (C.heal || 0) * 0.8 + (C.strength || 0) * 6 + (C.turn_block || 0) * 6 + (C.weak || 0) * 3 + (C.vuln || 0) * 4;
 
+/** Lantern: burn the weakest other card when the extra energy pays for a card we can't afford yet, and either the
+ *  lantern stays bright enough to read intents or that card finishes an enemy. */
+function smartBurn(f) {
+  const L = f.run.L;
+  if (!L || f.burnedThisTurn >= L.per_turn || f.hand.length < 2) return false;
+  const short = f.hand.filter((c) => !f.canPlay(c) && (c.C.cost ?? 1) <= f.energy + L.burn_energy);
+  if (!short.length) return false;
+  const alive = f.alive();
+  const lethal = (c) => c.C.dmg && alive.some((e) => damage(c.C.dmg + (f.run.lantern === 1 ? L.dark_bonus : 0), f.hero, e) * (c.C.hits || 1) >= e.hp + e.block);
+  const want = short.sort((a, b) => value(b.C) - value(a.C))[0];
+  if (f.run.lantern <= 2 && !lethal(want)) return false;
+  const fuel = f.hand.filter((c) => c !== want).sort((a, b) => value(a.C) / Math.max(0.5, a.C.cost ?? 1) - value(b.C) / Math.max(0.5, b.C.cost ?? 1))[0];
+  return fuel ? f.burn(fuel) : false;
+}
+
 export function smartTurn(f) {
   for (let guard = 0; guard < 30 && !f.done; guard++) {
-    const playable = f.hand.filter((c) => f.canPlay(c));
+    let playable = f.hand.filter((c) => f.canPlay(c));
+    if (smartBurn(f)) playable = f.hand.filter((c) => f.canPlay(c));
     if (!playable.length) break;
     const alive = f.alive(), need = Math.max(0, f.incoming() - f.hero.block);
     let pick = null;
@@ -54,6 +70,7 @@ function target(f, C) {
 export function randomTurn(f) {
   for (let guard = 0; guard < 30 && !f.done; guard++) {
     const playable = f.hand.filter((c) => f.canPlay(c));
+    if (f.run.L && f.hand.length > 1 && f.rand() < 0.2) f.burn(f.hand[Math.floor(f.rand() * f.hand.length)]);
     if (!playable.length || f.rand() < 0.15) break;
     const c = playable[Math.floor(f.rand() * playable.length)], alive = f.alive();
     f.play(c, alive[Math.floor(f.rand() * alive.length)]?.i);
@@ -78,7 +95,7 @@ export function playRun(Data, seed, mode = "smart") {
       else run.take(ch[Math.floor(run.rand() * ch.length)]);
     }
   }
-  return { won: run.won, floor: run.floor, hp: run.hp, turns, perFight, deck: run.deck.length };
+  return { won: run.won, floor: run.floor, hp: run.hp, turns, perFight, deck: run.deck.length, burns: run.burns };
 }
 
 /** The reward a careful player takes: the most value per energy. */
@@ -88,8 +105,8 @@ export function pickReward(Data, ch) {
 }
 
 export function winRate(Data, mode, n = 40) {
-  let w = 0, floors = 0, turns = 0, fightsN = 0;
-  for (let s = 1; s <= n; s++) { const r = playRun(Data, s * 7919, mode); w += r.won; floors += r.floor; turns += r.turns; fightsN += r.perFight.length; }
-  return { rate: w / n, floor: floors / n, turnsPerFight: turns / Math.max(1, fightsN), fights: fights(Data).length };
+  let w = 0, floors = 0, turns = 0, fightsN = 0, burns = 0;
+  for (let s = 1; s <= n; s++) { const r = playRun(Data, s * 7919, mode); w += r.won; floors += r.floor; turns += r.turns; fightsN += r.perFight.length; burns += r.burns; }
+  return { rate: w / n, floor: floors / n, turnsPerFight: turns / Math.max(1, fightsN), fights: fights(Data).length, burnShare: burns / Math.max(1, turns) };
 }
 export { effects, needsTarget };

@@ -250,6 +250,12 @@ def qa_report(args):
     md = [f"# QA 验收报告：{project}", "", f"生成时间 {time.strftime('%Y-%m-%d %H:%M')}，结论：**{'全部通过' if passed else '有未通过项'}**"
           f"（{sum(g['ok'] for g in gates)}/{len(gates)}）", "", "| 关卡 | 结果 | 说明 | 用时 |", "|---|---|---|---|"]
     md += [f"| {g['gate']} | {'通过' if g['ok'] else '未通过'} | {g['detail'].replace('|', '/')} | {g['seconds']}s |" for g in gates]
+    pt = root / "review" / "playtest.json"            # not a gate: playtest evidence shown next to the gates
+    if pt.exists():
+        p = json.loads(pt.read_text())
+        md += ["", "## 试玩数据（不算关卡，见 playtest/SUMMARY-*.md）", "",
+               "、".join(f"{g} {v['sessions']} 局 通关率 {v['win_rate']:.0%}" for g, v in p.get("groups", {}).items()) +
+               (f"；问卷 {p['survey']}" if p.get("survey") else "") + f"；发现 {len(p.get('findings', []))} 条"]
     out = root / "review" / "QA_REPORT.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(md) + "\n")

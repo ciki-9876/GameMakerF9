@@ -1,0 +1,16 @@
+{
+ "name": "ember_spire",
+ "title": "烬塔",
+ "title_en": "Ember Spire",
+ "genre": "cards",
+ "style": "ember",
+ "platform": "web",
+ "brief": "背着一盏会熄灭的灯爬一座烧焦的塔：牌组越厚灯火越旺也越难控制，每层在三条路里选一条，二十分钟一局。",
+ "ui_kit": "ember_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title",
+  "level": "music_duel",
+  "boss": "music_boss"
+ }
+}

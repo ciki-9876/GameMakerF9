@@ -97,6 +97,26 @@ use_when: 做以跳跃为核心操作的横版游戏
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 2,
+ "hours_note": "按通关一遍算",
+ "items": [
+  {"item": "关卡", "table": "levels", "min": 6, "per_hour": 10, "cost": 25, "kind": "生成+手调+节拍图"},
+  {"item": "新机制（四步教学）", "min": 2, "per_hour": 2, "cost": 60, "kind": "代码+教学关"},
+  {"item": "敌人/机关", "table": "enemies", "min": 3, "per_hour": 3, "cost": 12, "kind": "数据+美术"},
+  {"item": "场景主题", "min": 1, "per_hour": 1.5, "cost": 40, "kind": "地块+视差+装饰"},
+  {"item": "音乐曲目", "glob": "specs/music/*.json", "min": 2, "per_hour": 2, "cost": 8, "kind": "音频"},
+  {"item": "音效", "json_len": "specs/sfx.json", "min": 15, "per_hour": 4, "cost": 1, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **飘或硬**：加速太慢像滑冰，太快像没有惯性。用 movement_check 对标。

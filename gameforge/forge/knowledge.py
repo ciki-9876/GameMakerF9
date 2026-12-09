@@ -199,7 +199,7 @@ def playbook(gid):
             "sources": c["sources"], "one_line": secs.get("一句话", ""),
             "pillars": json_block(body, "pillars", []), "loops": loops,
             "systems": json_block(body, "systems", []), "baseline": json_block(body, "baseline", []),
-            "metrics": json_block(body, "metrics", []),
+            "metrics": json_block(body, "metrics", []), "scope": json_block(body, "scope", {}),
             "traps": re.sub(r"\n+", "\n", secs.get("常见陷阱", "")), "file": str(KDIR / c["path"])}
 
 

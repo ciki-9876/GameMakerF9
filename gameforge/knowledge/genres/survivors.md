@@ -115,6 +115,27 @@ use_when: 做“只管走位、武器自动打、越来越强、满屏敌人”�
 ]
 ```
 
+## 范围估算
+
+内容量 = 最少量 + 每小时内容 × 目标时长；cost 是 Agent 每件大约分钟数（含检查）。scope_estimate 工具读这个块。
+
+```scope
+{
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "default_hours": 2,
+ "hours_note": "一局 15–30 分钟，按 5–8 局算",
+ "items": [
+  {"item": "武器", "table": "weapons", "min": 6, "per_hour": 6, "cost": 10, "kind": "数据+特效+代码"},
+  {"item": "被动升级", "table": "upgrades", "min": 6, "per_hour": 5, "cost": 3, "kind": "数据+图标"},
+  {"item": "敌人", "table": "enemies", "min": 5, "per_hour": 5, "cost": 10, "kind": "数据+角色美术"},
+  {"item": "地图", "min": 1, "per_hour": 1, "cost": 40, "kind": "地块+波次表"},
+  {"item": "首领", "min": 1, "per_hour": 1, "cost": 40, "kind": "数据+美术+机制"},
+  {"item": "音乐曲目", "glob": "specs/music/*.json", "min": 2, "per_hour": 1, "cost": 8, "kind": "音频"},
+  {"item": "音效", "json_len": "specs/sfx.json", "min": 15, "per_hour": 4, "cost": 1, "kind": "音频"}
+ ]
+}
+```
+
 ## 常见陷阱
 
 - **起飞太晚或不起飞**：前 10 分钟一直在逃，玩家感受不到成长。用模拟看击杀速度何时超过刷怪速度。

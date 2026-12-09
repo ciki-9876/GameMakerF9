@@ -864,6 +864,14 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self._safe(PROJECTS / parts[0] / "web", parts[1] or "index.html")
+        if path.startswith("/playtest/"):      # playtest kits: /playtest/<p>/... → projects/<p>/playtest/kit/...
+            parts = path[10:].split("/", 1)
+            if len(parts) == 1:
+                self.send_response(302)
+                self.send_header("Location", f"/playtest/{parts[0]}/")
+                self.end_headers()
+                return
+            return self._safe(PROJECTS / parts[0] / "playtest" / "kit", parts[1] or "index.html")
         if path == "/api/projects":
             ps = sorted((d.name for d in PROJECTS.iterdir() if d.is_dir() and not d.name.startswith(".")),
                         key=lambda p: -project_card(p)["updated"])
@@ -950,6 +958,15 @@ class H(BaseHTTPRequestHandler):
             return self._json(s)
         if path == "/api/settings/test":
             return self._json(AB.test_connection(req.get("model") or AB.load()["model"]))
+        if path == "/api/playtest":            # a playtest session from a kit served here (local files only)
+            from forge.playtest import save_session
+            try:
+                f = save_session(str(req.get("project", "")), req)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            emit(f"pt-{int(time.time() * 1000) % 10 ** 8}", "playtest_session", project=req.get("project"), file=f.name,
+                 events=len(req.get("events") or []), survey=bool(req.get("survey")))
+            return self._json({"ok": True})
         if path == "/api/agent/stop":
             return self._json({"stopped": stop_agent()})
         if path == "/api/agent/new_session":

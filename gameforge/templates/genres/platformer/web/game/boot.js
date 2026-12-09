@@ -34,12 +34,14 @@ export class PlayScene {
     this.view = new LevelView(this.sim);
     this.banner = null; this.nextIn = -1; this.levelDeaths = 0;
     this.bot?.attach(this.sim);
+    Engine.log("stage_start", { stage: i, id: ls[i].name || String(i) });
     Audio.music(ls[i].music || Data.project().music?.level || "music_level");
     const intro = ls[i].intro;
     if (intro && !this.useBot && !this.flags["seen_" + intro]) { this.flags["seen_" + intro] = true; this.dialog.open(intro); }
   }
   finish() {
     this.results = true; this.report.won = true;
+    Engine.log("run_end", { won: true, stage: this.index });
     Audio.play("fanfare");
     Engine.onFinish?.(this.report);
   }
@@ -58,7 +60,8 @@ export class PlayScene {
       if (SFX[e.type]) Audio.play(SFX[e.type]);
       if (e.type === "stomp") { Engine.stop(0.045); Engine.shake(0.2); }
       if (e.type === "hurt") { Engine.stop(0.09); Engine.shake(0.35); }
-      if (e.type === "death") { Engine.shake(0.4); this.levelDeaths++; }
+      if (e.type === "death") { Engine.shake(0.4); this.levelDeaths++; Engine.log("death", { stage: this.index, x: Math.round(e.x), y: Math.round(e.y), cause: e.cause }); }
+      if (e.type === "checkpoint") Engine.log("checkpoint", { stage: this.index, x: Math.round(e.x), y: Math.round(e.y) });
       if (e.type === "checkpoint") this.toast = { t: 1.6, s: tr("toast.checkpoint") };
       this.bot?.onEvent(e);
     }
@@ -71,6 +74,7 @@ export class PlayScene {
       this.nextIn = 132;
       this.report.levels++;
       this.report.per_level.push({ level: this.index, time: Math.round((this.sim.ticks / 60) * 10) / 10, deaths: this.levelDeaths });
+      Engine.log("stage_end", { stage: this.index, won: true, time: Math.round((this.sim.ticks / 60) * 10) / 10, deaths: this.levelDeaths });
     }
     if (this.nextIn > 0 && --this.nextIn === 0) this.load(this.index + 1);
   }
