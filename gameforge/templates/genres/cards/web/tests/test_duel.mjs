@@ -53,6 +53,14 @@ export function test_reshuffle(t) {
   t.ok(f.draw.length + f.discard.length + f.hand.length + f.exhaust.length === fresh().deck.length, "no card is lost while reshuffling");
 }
 
+export function test_hand_limit(t) {
+  const f = fresh().fight(), max = rules(Data).max_hand;
+  f.hero.hp = 999;
+  f.drawCards(99);
+  t.ok(f.hand.length <= max, `the hand never holds more than ${max} cards`);
+  t.eq(f.draw.length + f.discard.length + f.hand.length + f.exhaust.length, fresh().deck.length, "cards over the limit are not lost");
+}
+
 export function test_run_moves_on(t) {
   const run = fresh(), f = run.fight();
   f.hero.hp = 30;

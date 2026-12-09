@@ -3,7 +3,7 @@
 // no clock and no DOM, so the Node tests and the playtest bots run the very same rules. Numbers live in the design docs.
 import { rng } from "../core/engine.js";
 
-export const rules = (Data) => ({ hp: 60, energy: 3, hand: 5, heal_after: 6, reward_choices: 3, deck: [], lantern: null, ...Data.row("duel", "rules") });
+export const rules = (Data) => ({ hp: 60, energy: 3, hand: 5, max_hand: 10, heal_after: 6, reward_choices: 3, deck: [], lantern: null, ...Data.row("duel", "rules") });
 /** Lantern (SYS-LANTERN, optional): rules.lantern = {max, start, burn_energy, per_turn, dark_bonus, after_fight}. Burning a
  *  card from the hand gives energy and dims the lantern; at 1 the intents lose their numbers, at 0 they are hidden but the
  *  hero's attacks hit harder. Without rules.lantern nothing changes. */
@@ -94,7 +94,7 @@ export class Fight {
   drawCards(n) {
     for (let k = 0; k < n; k++) {
       if (!this.draw.length) { if (!this.discard.length) return; this.draw = this.shuffle(this.discard); this.discard = []; this.emit("reshuffle"); }
-      if (this.hand.length >= 10) return;
+      if (this.hand.length >= this.run.R.max_hand) return;
       this.hand.push(this.draw.pop());
     }
   }

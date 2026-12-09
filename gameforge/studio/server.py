@@ -19,6 +19,13 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
                                           every other asset with a form built from its recipe (props, VFX, UI, kit, sounds, music)
   POST /api/workbench/preview {project, name, colors, parts} | {project, id, values}   render the tweak into review/workbench/
   POST /api/workbench/apply   {project, name, colors, parts}   job: snapshot, write the recipe, re-render, re-import
+  GET  /api/library                       asset library (all projects): items, type and use categories, projects
+  GET  /api/library/offers/<p>            "add to library?" offers the craftsman made in this project
+  POST /api/library/{suggest|add|dismiss|update|remove}   library edits (add copies files and recipe in)
+  POST /api/library/use {id, project, overwrite?}   job: snapshot, copy the item and its recipe in, re-import
+  GET  /api/library/docs                  every project's design docs, grouped by project (read live)
+  GET  /api/design/raw?project=&path=     a design doc's full text, for the whole-doc editor
+  POST /api/design/doc {project, path, text}   job: snapshot, save the doc, lint, then the craftsman gets the diff and builds it
   POST /api/design/table {project, path, index, table, rows}   job: snapshot, rewrite one ```data block, lint, export, rebuild
   POST /api/agent/new_session {project}   forget the craftsman's conversation for this project (next turn starts fresh)
   POST /api/run_local {project, bot?}     play on this Mac: Godot window, or the web build in the default browser
@@ -58,6 +65,7 @@ from forge import tools as forge_tools  # noqa: E402
 import agent_backends as AB  # noqa: E402
 import history as HIST  # noqa: E402
 import workbench as WB  # noqa: E402
+from forge import library as LIBR  # noqa: E402
 
 forge_tools.load_all()
 
@@ -713,10 +721,15 @@ def job_agent(job, req):
     m = manifest(p)
     badge(job, "collaborator")
     before = snapshot(job, p, "对话前的状态", "base")
+    since = LIBR._now()
     prompt = load_prompt("pro" if m.get("genre") == "custom" else "agent")
     code_rules = load_prompt("code_web" if m.get("platform") == "web" else "code_godot").format(p=p)
     run_agent(job, p, req["message"], prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules),
               resume=True)
+    try:
+        emit_offers(job, p, since)
+    except Exception as e:                       # the library is a convenience: never fail a turn because of it
+        emit(job, "log", text=f"入库提示没发出：{e}")
     after = snapshot(job, p, req["message"].strip().splitlines()[0][:60] if req["message"].strip() else "工匠的改动", "turn")
     if after:
         emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
@@ -752,6 +765,44 @@ def job_workbench(job, req):
     return p
 
 
+def job_docedit(job, req):
+    """The whole design doc edited in the studio: save it as one undoable step, then hand the before/after diff to the
+    craftsman, who builds whatever part of the change needs development."""
+    import difflib
+    p = req["project"]
+    root = PROJECTS / p
+    f = (root / str(req.get("path", ""))).resolve()
+    if not (str(f).startswith(str((root / "design").resolve())) and f.suffix == ".md" and f.exists()):
+        emit(job, "doc_saved", project=p, ok=False, error="文稿路径不对")
+        return p
+    old, new = f.read_text(), str(req.get("text", ""))
+    if not new.endswith("\n"):
+        new += "\n"
+    rp = str(f.relative_to(root))
+    if old == new:
+        emit(job, "doc_saved", project=p, ok=True, path=rp, changed=False)
+        return p
+    before = snapshot(job, p, f"手改文稿 {rp} 前", "base")
+    f.write_text(new)
+    diff = list(difflib.unified_diff(old.splitlines(), new.splitlines(), f"{rp}（改前）", f"{rp}（改后）", n=2, lineterm=""))
+    add = sum(1 for l in diff if l.startswith("+") and not l.startswith("+++"))
+    rem = sum(1 for l in diff if l.startswith("-") and not l.startswith("---"))
+    dl = call("design_lint", project=p)
+    emit(job, "doc_saved", project=p, ok=True, path=rp, changed=True, added=add, removed=rem, lint_ok=dl["check"]["passed"])
+    after = snapshot(job, p, f"手改文稿 {rp}", "turn")
+    if after:
+        emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
+    body = "\n".join(diff[:260]) + ("\n…（改动太长，后面省略，完整内容请直接读文件）" if len(diff) > 260 else "")
+    lint = "" if dl["check"]["passed"] else "\ndesign_lint 当前有问题：" + "；".join(
+        f"{i['check']}：{i.get('detail', '')}" for i in dl["check"]["items"] if not i["ok"])[:400]
+    msg = (f"我直接改了设计文稿 {rp}（已保存，改动前后都存了快照）。下面是前后对比：\n```diff\n{body}\n```{lint}\n"
+           "请先用几行列出你理解的改动，并分成两类：只改文字、不需要开发的；需要开发的（规则、数值、数据表、资产、关卡、界面、代码）。"
+           "然后把需要开发的部分逐条做完：改代码或数据，导出、重建，跑相关测试和验收，最后告诉我每条改动落实在哪里。"
+           "文稿已经是新版本，不要把它改回去；如果某条改动和其他文稿冲突，先指出来。")
+    job_agent(job, {"project": p, "message": msg})
+    return p
+
+
 def job_table(job, req):
     """Design doc data table edited in the studio: write the block, check the doc set, export and rebuild, as one undoable step."""
     from forge.design import write_table
@@ -774,6 +825,52 @@ def job_table(job, req):
     emit(job, "table_saved", project=p, ok=True, table=table, path=str(req.get("path")), lint_ok=dl["check"]["passed"], warnings=fails[:8])
     run_build(job, p, ("design", "engine"))
     after = snapshot(job, p, f"改数据表 {table}", "turn")
+    if after:
+        emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
+    return p
+
+
+def lib_url(path):
+    """URL for a file in the asset library or a project (previews)."""
+    if not path:
+        return ""
+    f = Path(path)
+    try:
+        return "/lib/" + str(f.relative_to(LIBR.LIB))
+    except ValueError:
+        return rel(f) + f"?t={int(time.time())}"
+
+
+def lib_item_view(m):
+    return {**m, "type_label": LIBR.TYPES.get(m["type"], m["type"]), "scene_label": LIBR.SCENES.get(m["scene"], m["scene"]),
+            "preview_url": lib_url(LIBR.LIB / "items" / m["id"] / m["preview"]) if m.get("preview") else ""}
+
+
+def lib_offer_view(o):
+    return {**o, "items": [{**i, "preview_url": lib_url(i.get("preview"))} for i in o["items"]]}
+
+
+def emit_offers(job, p, since):
+    """Library offers the craftsman made during this turn become cards in the chat."""
+    for o in LIBR.offers(p):
+        if o["status"] == "pending" and o["created"] >= since:
+            emit(job, "library_offer", project=p, offer=lib_offer_view(o))
+
+
+def job_libuse(job, req):
+    """Copy a library item into a project as one undoable step, then re-import."""
+    p = req["project"]
+    m = LIBR.get(str(req.get("id", "")))
+    emit(job, "status", text=f"从库里取用 {m['name']}", project=p)
+    before = snapshot(job, p, "从库取用前", "base")
+    try:
+        r = LIBR.use(m["id"], p, bool(req.get("overwrite")))
+    except ValueError as e:
+        emit(job, "library_used", project=p, ok=False, error=str(e), name=m["name"])
+        return p
+    emit(job, "library_used", project=p, ok=True, name=m["name"], copied=r["copied"], recipe=r["recipe"])
+    run_build(job, p, ("engine",))
+    after = snapshot(job, p, f"从库取用 {m['name']}", "turn")
     if after:
         emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
     return p
@@ -841,7 +938,7 @@ def worker():
         t0 = time.time()
         try:
             out = {"forge": job_forge, "agent": job_agent, "create": job_create, "export": job_export, "rollback": job_rollback,
-                   "workbench": job_workbench, "table": job_table,
+                   "workbench": job_workbench, "table": job_table, "libuse": job_libuse, "docedit": job_docedit,
                    "rebuild": lambda j, r: run_build(j, r["project"], tuple(r.get("steps") or
                                                                            ("art", "audio", "levels", "design", "engine", "qa")))}[kind](job, req)
             emit(job, "job_done", kind=kind, project=out if isinstance(out, str) else req.get("project"),
@@ -928,6 +1025,26 @@ class H(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[0-9a-f]{7,40}", parts[1]):
                 return self._json({"error": "bad id"}, 400)
             return self._json(HIST.diff(root, parts[1]))
+        if path.startswith("/lib/"):
+            return self._safe(LIBR.LIB, path[5:])
+        if path == "/api/library":
+            ps = sorted(d.name for d in PROJECTS.iterdir() if d.is_dir() and not d.name.startswith("."))
+            return self._json({"items": [lib_item_view(m) for m in LIBR.items()], "types": LIBR.TYPES, "scenes": LIBR.SCENES,
+                               "projects": [{"id": x, "title": manifest(x).get("title", x)} for x in ps if (PROJECTS / x / "project.json").exists()]})
+        if path == "/api/library/docs":
+            return self._json({"projects": LIBR.docs()})
+        if path == "/api/design/raw":
+            qs = parse_qs(u.query)
+            p, f = qs.get("project", [""])[0], qs.get("path", [""])[0]
+            fp = (PROJECTS / p / f).resolve()
+            if not (re.fullmatch(r"[a-z0-9_]+", p) and fp.suffix == ".md" and (PROJECTS / p / "design").resolve() in fp.parents and fp.exists()):
+                return self._json({"error": "no such doc"}, 404)
+            return self._json({"text": fp.read_text(), "path": f})
+        if path.startswith("/api/library/offers/"):
+            p = path[len("/api/library/offers/"):].strip("/")
+            if not re.fullmatch(r"[a-z0-9_]+", p):
+                return self._json({"error": "no such project"}, 404)
+            return self._json({"offers": [lib_offer_view(o) for o in LIBR.offers(p)]})
         if path.startswith("/api/cloud/"):
             p = path[len("/api/cloud/"):].strip("/")
             if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
@@ -996,6 +1113,32 @@ class H(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             return self._json({"error": "bad json"}, 400)
         path = urlparse(self.path).path
+        if path.startswith("/api/library/") and path != "/api/library/use":
+            try:
+                act = path[len("/api/library/"):]
+                if act == "suggest":
+                    sg = LIBR.suggest(str(req.get("project", "")), str(req.get("asset", "")))
+                    return self._json({**sg, "preview_url": lib_url(sg["preview"]), "types": LIBR.TYPES, "scenes": LIBR.SCENES})
+                if act == "add":
+                    p = str(req.get("project", ""))
+                    added = [lib_item_view(LIBR.add(p, i["asset"], i.get("name"), i.get("type"), i.get("scene"), i.get("tags")))
+                             for i in req.get("items") or []]
+                    if req.get("offer"):
+                        LIBR.resolve(p, req["offer"], "done", [a["id"] for a in added])
+                    return self._json({"added": added})
+                if act == "dismiss":
+                    LIBR.resolve(str(req.get("project", "")), str(req.get("offer", "")), "dismissed")
+                    return self._json({"ok": True})
+                if act == "update":
+                    return self._json({"item": lib_item_view(LIBR.update(str(req.get("id", "")), req.get("name"), req.get("type"),
+                                                                       req.get("scene"), req.get("tags"), req.get("star")))})
+                if act == "doc_copy":
+                    return self._json(LIBR.copy_doc(str(req.get("project", "")), str(req.get("path", "")), str(req.get("to", ""))))
+                if act == "remove":
+                    return self._json(LIBR.remove(str(req.get("id", ""))))
+            except (ValueError, KeyError) as e:
+                return self._json({"error": str(e)}, 400)
+            return self.send_error(404)
         if path == "/api/settings":
             s = AB.update(req)
             AB._CAT["t"] = 0
@@ -1051,10 +1194,10 @@ class H(BaseHTTPRequestHandler):
             return self._json(r)
         kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create",
                 "/api/export": "export", "/api/rollback": "rollback", "/api/workbench/apply": "workbench",
-                "/api/design/table": "table"}.get(path)
+                "/api/design/table": "table", "/api/library/use": "libuse", "/api/design/doc": "docedit"}.get(path)
         if not kind:
             return self.send_error(404)
-        if kind in ("agent", "rebuild", "export", "rollback", "workbench", "table") and not (PROJECTS / str(req.get("project", ""))).is_dir():
+        if kind in ("agent", "rebuild", "export", "rollback", "workbench", "table", "libuse", "docedit") and not (PROJECTS / str(req.get("project", ""))).is_dir():
             return self._json({"error": "no such project"}, 404)
         job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
         JOBS.put((kind, job, req))

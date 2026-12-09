@@ -232,11 +232,12 @@ function onEvent(ev) {
 }
 
 /* ================================================================ router */
-function route() { const m = location.hash.match(/^#\/p\/([\w]+)(?:\/(\w+))?/); return m ? { view: "p", id: m[1], tab: m[2] } : { view: "home" }; }
+function route() { if (/^#\/library/.test(location.hash)) return { view: "library" }; const m = location.hash.match(/^#\/p\/([\w]+)(?:\/(\w+))?/); return m ? { view: "p", id: m[1], tab: m[2] } : { view: "home" }; }
 let P = null;
 async function render() {
   const r = route(), app = $("#app");
   if (r.view === "p") { if (P && P.id === r.id) { if (r.tab) P.tab(r.tab); return; } P = new ProjectView(r.id, r.tab); app.replaceChildren(P.el); await P.load(); }
+  else if (r.view === "library") { P = null; app.replaceChildren(Library.el()); }
   else { P = null; app.replaceChildren(Home.el()); Home.refreshShelf(); }
   scrollTo({ top: 0 });
 }
@@ -629,6 +630,11 @@ class ProjectView {
         this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
       case "job_error": this.setLive("出错了：" + ev.text); for (const s of Object.keys(STAGE_NAMES)) { const el = $(`.stage[data-s="${s}"]`, this.pipeEl); if (el?.classList.contains("run")) this.setStage(s, "fail", true); } break;
       case "log": this.setLive(ev.text); break;
+      case "library_used": if (!quiet) ev.ok ? toast("📚", `「${ev.name}」已放进项目`, (ev.copied || []).join("、")) : toast("⚠️", "没能取用", ev.error || ""); break;
+      case "doc_saved":
+        if (!quiet && ev.ok && ev.changed) toast("📄", `${ev.path} 已保存`, `+${ev.added} / -${ev.removed} 行` + (ev.lint_ok ? "，文稿检查通过" : "，文稿检查有问题，工匠会一起看"));
+        else if (!quiet && !ev.ok) toast("⚠️", "文稿没保存", ev.error || "");
+        if (ev.ok && ev.changed) this.refresh(); break;
       case "table_saved":
         if (!quiet) ev.ok ? toast("📋", `数据表 ${ev.table} 已保存`, ev.lint_ok ? "文稿检查通过，正在导出并重建" : "文稿检查有问题：" + (ev.warnings || []).join("；").slice(0, 120)) : toast("⚠️", "数据表没保存", ev.error || "");
         this.tableSaved?.(ev); break;
@@ -637,7 +643,7 @@ class ProjectView {
         if (!quiet) ev.ok ? toast("📦", `${{ mac: "Mac", windows: "Windows", web: "网页" }[ev.target] || ""} 版导出好了`, `${ev.mb} MB`) : toast("⚠️", "导出没成功", (ev.text || "").slice(0, 100));
         break;
     }
-    if (ev.type.startsWith("agent") || ev.type === "snapshot" || ev.type === "rolled_back") this.chat?.onEvent(ev, quiet);
+    if (ev.type.startsWith("agent") || ev.type === "snapshot" || ev.type === "rolled_back" || ev.type === "library_offer") this.chat?.onEvent(ev, quiet);
   }
   /* the cartridge comes out of the forge: cover, seals, and the two things you want to do next */
   reveal(seconds) {
@@ -823,8 +829,36 @@ class ProjectView {
       if (!s.rangeCount || s.isCollapsed || !page.contains(s.anchorNode) || s.anchorNode.parentElement?.closest(".dgrid")) return tip.classList.contains("open") ? null : hideTip();
       showTip(s.getRangeAt(0));
     }, 0));
+    const bar = h("div", { class: "rbar" });
+    const edit = async () => {
+      const r = await api.get(`/api/design/raw?project=${encodeURIComponent(this.id)}&path=${encodeURIComponent(doc.path)}`);
+      if (r.error) return toast("⚠️", "打不开文稿", r.error);
+      const ta = h("textarea", { class: "field rawedit", spellcheck: "false", value: r.text });
+      ta.value = r.text;
+      const dirty = () => ta.value !== r.text;
+      const leave = () => { if (dirty() && !confirm("放弃这次修改？")) return; open(doc); };
+      const save = async (btn) => {
+        if (!dirty()) return open(doc);
+        btn.disabled = true;
+        const j = await api.post("/api/design/doc", { project: this.id, path: doc.path, text: ta.value });
+        if (j.error) { btn.disabled = false; return toast("⚠️", "没能保存", j.error); }
+        W.jobs[j.job] = this.id; W.mine.add(j.job);
+        toast("📄", "文稿已保存，交给工匠", "工匠会对比前后版本，把需要开发的改动做出来");
+        doc.body = ta.value.replace(/^---\n[\s\S]*?\n---\n/, ""); open(doc);
+      };
+      ta.onkeydown = (e) => { if (e.key === "s" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(saveBtn); } };
+      const saveBtn = h("button", { class: "btn small hot", onclick: (e) => save(e.currentTarget) }, "保存并交给工匠");
+      bar.replaceChildren(h("b", {}, "编辑整份文稿"), h("span", { class: "note s grow" }, `${doc.path} · Markdown，含开头的 front matter 和数据表 · ⌘S 保存`),
+        h("button", { class: "btn small", onclick: leave }, "取消"), saveBtn);
+      tray.classList.add("hidden"); hideTip();
+      page.replaceChildren(ta);
+      ta.focus();
+    };
     const open = this.openDoc = (d) => {
       doc = d; notes.length = 0; hideTip();
+      tray.classList.remove("hidden");
+      bar.replaceChildren(h("b", {}, d.title || d.id), h("span", { class: "note s grow" }, "选中文字可批注；数据表格子可直接改"),
+        h("button", { class: "btn small", title: "整份文稿进入编辑；保存后工匠会对比前后版本，开发涉及的改动", onclick: edit }, "✎ 编辑整份文稿"));
       this.reader.classList.remove("hidden");
       page.innerHTML = `<div class="rmeta">${esc(d.id)} · ${esc(d.type || "")} · ${esc(d.status || "")} · ${esc(d.path || "")}</div>` + md(d.body, { data: true });
       $$(".dslot", page).forEach((el, i) => el.replaceWith(dataGrid(d, i)));
@@ -880,9 +914,10 @@ class ProjectView {
       draw();
       return el;
     };
-    this.reader.append(tray, page, tip);
+    this.reader.append(bar, tray, page, tip);
     wrap.append(h("div", { class: "doclist" }, v.design.map((d) => h("button", { class: "doc", onclick: () => open(d) }, h("b", {}, d.title || d.id), h("span", {}, `${d.id} · ${d.type || ""} · ${d.links.length} 个链接` + (d.tables?.length ? ` · ${d.tables.length} 张表` : ""))))), this.reader);
     requestAnimationFrame(() => constellation(cv, v.design, open));
+    if (Library.openAfter) { const d = v.design.find((x) => x.path === Library.openAfter); Library.openAfter = null; if (d) setTimeout(() => open(d), 60); }
     return wrap;
   }
 
@@ -1015,11 +1050,201 @@ class Chat {
         this.msgs.append(row); this.msgs.scrollTop = 1e9;
         break;
       }
+      case "library_offer": stopTyping(); this.msgs.append(Library.offerCard(this.pv, ev.offer)); this.msgs.scrollTop = 1e9; if (!quiet) Sound.chime?.(); break;
       case "rolled_back": this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, `↶ 已回到快照 ${ev.id.slice(0, 7)}，正在重新构建`))); this.msgs.scrollTop = 1e9; break;
       case "agent_done": stopTyping(); this.setRunning(false); if (ev.stopped) this.say("sys", "工匠停下了"); else if (ev.error) this.say("sys", "工匠这次没做完"); else { this.say("sys", `完成 · ${ev.turns || "?"} 步${usageLine(ev)}`); if (!quiet) { Sound.chord(67); burstAt(this.el, 40); } } this.pv.refresh(); break;
     }
   }
 }
+
+/* ================================================================ 素材库: assets kept across projects
+   Two ways to browse: by asset type (图片 / 动画 / 模型 / 音效 / 音乐) and by use (角色 / 怪物 / 场景 …). Items come in
+   from the craftsman's "add to library?" cards, or from the asset workbench; any item can be copied into a project. */
+const Library = {
+  by: localStorage.getItem("studio.lib.by") || "type", tab: "assets", sort: "new", starOnly: false,
+  cat: "", q: "",
+  el() {
+    const wrap = h("div", { class: "view libview" });
+    Library.load(wrap);
+    return wrap;
+  },
+  async load(wrap) {
+    const [o, dd] = await Promise.all([api.get("/api/library"), api.get("/api/library/docs")]);
+    Library.o = o; o.docs = dd.projects || [];
+    const tabs = Library.tab === "docs" ? "docs" : "assets";
+    const grid = h("div", { class: "libgrid" }), side = h("div", { class: "libside" });
+    const search = h("input", { class: "field", placeholder: tabs === "docs" ? "按文稿标题、编号搜索" : "按名称、资产名或标签搜索", value: Library.q, oninput: (e) => { Library.q = e.target.value.trim().toLowerCase(); draw(); } });
+    const sort = h("select", { class: "field", onchange: (e) => { Library.sort = e.target.value; draw(); } },
+      [["new", "最新入库"], ["name", "按名称"], ["used", "用得最多"]].map(([k, n]) => h("option", { value: k, selected: (Library.sort || "new") === k }, n)));
+    const projTitle = Object.fromEntries(o.projects.map((p) => [p.id, p.title]));
+    const facets = { type: ["按类型", o.types, (m) => m.type], scene: ["按场景", o.scenes, (m) => m.scene],
+      project: ["按项目", Object.fromEntries([...new Set(o.items.map((m) => m.source.project))].map((p) => [p, projTitle[p] || p])), (m) => m.source.project] };
+    const drawDocs = () => {
+      const q = Library.q, ps = o.docs.map((p) => ({ ...p, docs: p.docs.filter((d) => !q || (d.title + " " + d.id + " " + p.title).toLowerCase().includes(q)) })).filter((p) => p.docs.length);
+      const total = o.docs.reduce((n, p) => n + p.docs.length, 0);
+      side.replaceChildren(h("button", { class: "libcat" + (Library.cat ? "" : " on"), onclick: () => { Library.cat = ""; draw(); } }, h("span", {}, "全部项目"), h("b", {}, total)),
+        ...o.docs.map((p) => h("button", { class: "libcat" + (Library.cat === p.project ? " on" : ""), onclick: () => { Library.cat = p.project; Sound.click(); draw(); } }, h("span", {}, p.title), h("b", {}, p.docs.length))));
+      const shown = ps.filter((p) => !Library.cat || p.project === Library.cat);
+      grid.className = "libdocs";
+      grid.replaceChildren(...(shown.length ? shown.map((p) => h("div", { class: "libdocproj" }, h("div", { class: "grouph" }, `${p.title} · ${p.docs.length} 篇`),
+        h("div", { class: "doclist" }, p.docs.map((d) => h("div", { class: "doc" },
+          h("b", {}, d.title), h("span", {}, `${d.id} · ${d.type || "note"} · ${d.status || "—"}${d.tables ? ` · ${d.tables} 张表` : ""} · ${d.updated}`),
+          h("div", { class: "row" },
+            h("button", { class: "btn small", onclick: () => { location.hash = `#/p/${p.project}/docs`; Library.openAfter = d.path; } }, "打开"),
+            h("button", { class: "btn small ghost", title: "把这篇文稿复制到另一个项目，当作起点", onclick: () => Library.copyDoc(p.project, d) }, "复制到项目…")))))))
+        : [h("div", { class: "empty compact" }, "没有找到文稿")]));
+    };
+    const draw = () => {
+      if (tabs === "docs") return drawDocs();
+      grid.className = "libgrid";
+      const by = facets[Library.by] ? Library.by : "type", [, cats, keyOf] = facets[by];
+      const match = (m) => (!Library.q || (m.name + " " + m.asset + " " + (m.tags || []).join(" ") + " " + m.source.project).toLowerCase().includes(Library.q)) && (!Library.starOnly || m.star);
+      const pool = o.items.filter(match);
+      const order = { new: (a, b) => (b.created || "").localeCompare(a.created || ""), name: (a, b) => a.name.localeCompare(b.name, "zh"), used: (a, b) => (b.used_in?.length || 0) - (a.used_in?.length || 0) }[Library.sort || "new"];
+      const shown = pool.filter((m) => !Library.cat || keyOf(m) === Library.cat).sort(order);
+      side.replaceChildren(
+        h("div", { class: "seg three" }, Object.entries(facets).map(([k, [n]]) =>
+          h("button", { class: by === k ? "on" : "", onclick: () => { Library.by = k; Library.cat = ""; localStorage.setItem("studio.lib.by", k); Sound.click(); draw(); } }, n))),
+        h("button", { class: "libcat" + (Library.cat ? "" : " on"), onclick: () => { Library.cat = ""; draw(); } }, h("span", {}, "全部"), h("b", {}, pool.length)),
+        ...Object.entries(cats).map(([k, n]) => {
+          const c = pool.filter((m) => keyOf(m) === k).length;
+          return h("button", { class: "libcat" + (Library.cat === k ? " on" : "") + (c ? "" : " zero"), onclick: () => { Library.cat = k; Sound.click(); draw(); } }, h("span", {}, n), h("b", {}, c));
+        }),
+        h("label", { class: "libstar" }, h("input", { type: "checkbox", checked: !!Library.starOnly, onchange: (e) => { Library.starOnly = e.target.checked; draw(); } }), "只看收藏 ★"));
+      grid.replaceChildren(...(shown.length ? shown.map((m) => Library.card(m, () => Library.load(wrap))) :
+        [h("div", { class: "empty compact" }, h("div", {}, h("b", {}, o.items.length ? "这一类还没有资产" : "素材库还空着"),
+          o.items.length ? "换个分类或搜索词看看" : "工匠做出新素材后，会在对话里问你要不要入库；素材工作台里也可以手动入库。"))]));
+    };
+    const ndocs = o.docs.reduce((n, p) => n + p.docs.length, 0);
+    wrap.replaceChildren(
+      h("div", { class: "phead" }, h("button", { class: "iconbtn back", title: "回货架", onclick: () => (location.hash = "#/") }, "←"),
+        h("div", {}, h("h1", {}, "素材库", h("small", {}, "Library")), h("p", {}, `${o.items.length} 件资产、${ndocs} 篇文稿，所有项目共用。工匠做的新素材经你确认后存到这里，可以取用到任何项目。`))),
+      h("div", { class: "tabs libtabs" }, [["assets", "资产", o.items.length], ["docs", "文稿", ndocs]].map(([k, n, c]) =>
+        h("button", { class: tabs === k ? "on" : "", onclick: () => { Library.tab = k; Library.cat = ""; Library.q = ""; Sound.click(); Library.load(wrap); } }, n, h("span", { class: "n" }, c)))),
+      h("div", { class: "libbody" }, side, h("div", {}, h("div", { class: "toolbar" }, search, tabs === "assets" ? sort : null), grid)));
+    draw();
+  },
+  async copyDoc(project, d) {
+    const o = Library.o;
+    const to = h("select", { class: "field" }, o.projects.filter((p) => p.id !== project).map((p) => h("option", { value: p.id }, `${p.title} · ${p.id}`)));
+    const { close, body } = Sheet.open(`复制「${d.title}」`, `${project}/${d.path} → 另一个项目的同一位置；目标项目已有同名文稿时不会覆盖`);
+    body.append(h("div", { class: "row" }, to, h("button", { class: "btn hot", onclick: async () => {
+      const r = await api.post("/api/library/doc_copy", { project, path: d.path, to: to.value });
+      if (r.error) return toast("⚠️", "没能复制", r.error);
+      toast("📄", "已复制", `${r.project}/${r.copied}`); close();
+    } }, "复制")));
+  },
+  media(m, big) {
+    const u = m.preview_url;
+    if (!u) return h("div", { class: "libthumb empty" }, "无预览");
+    if (/\.(wav|mp3|ogg)$/.test(u)) return h("div", { class: "libthumb audio" }, h("span", {}, m.type === "music" ? "♫" : "♪"), big ? h("audio", { controls: true, src: u }) : null);
+    return h("div", { class: "libthumb" }, h("img", { class: "px", src: u, loading: "lazy" }));
+  },
+  card(m, reload) {
+    const star = h("span", { class: "libstarbtn" + (m.star ? " on" : ""), title: m.star ? "取消收藏" : "收藏", onclick: async (e) => {
+      e.stopPropagation(); const r = await api.post("/api/library/update", { id: m.id, star: !m.star }); if (!r.error) { m.star = r.item.star; star.classList.toggle("on", m.star); Sound.click(); } } }, "★");
+    return h("button", { class: "libcard", onclick: () => Library.detail(m, reload) }, star,
+      Library.media(m), h("div", { class: "t" }, m.name), h("div", { class: "tagrow" }, h("span", { class: "tag" }, m.type_label), h("span", { class: "tag" }, m.scene_label)),
+      h("small", { class: "note s" }, `${m.asset} · 来自 ${m.source.project}`));
+  },
+  detail(m, reload) {
+    const o = Library.o;
+    const name = h("input", { class: "field", value: m.name });
+    const type = h("select", { class: "field" }, Object.entries(o.types).map(([k, n]) => h("option", { value: k, selected: k === m.type }, n)));
+    const scene = h("select", { class: "field" }, Object.entries(o.scenes).map(([k, n]) => h("option", { value: k, selected: k === m.scene }, n)));
+    const tags = h("input", { class: "field", value: (m.tags || []).join("，"), placeholder: "标签，用逗号分开" });
+    const proj = h("select", { class: "field" }, o.projects.map((p) => h("option", { value: p.id, selected: p.id === P?.id }, `${p.title} · ${p.id}`)));
+    const { close, body } = Sheet.open(m.name, `${m.asset} · ${m.type_label} · ${m.scene_label}${m.recipe ? " · 带配方，可在素材工作台继续调" : ""}`);
+    body.append(
+      h("div", { class: "libdetail" }, Library.media(m, true),
+        h("div", { class: "libform" },
+          h("label", {}, "名称"), name, h("label", {}, "资产类型"), type, h("label", {}, "应用场景"), scene, h("label", {}, "标签"), tags,
+          h("div", { class: "row end" },
+            h("button", { class: "btn small ghost", onclick: async () => {
+              if (!confirm(`把「${m.name}」移出素材库？文件会放进 library/.trash，不会删除。`)) return;
+              const r = await api.post("/api/library/remove", { id: m.id }); if (r.error) return toast("⚠️", "没能移出", r.error);
+              toast("📚", "已移出素材库", m.name); close(); reload();
+            } }, "移出库"),
+            h("button", { class: "btn small hot", onclick: async () => {
+              const r = await api.post("/api/library/update", { id: m.id, name: name.value, type: type.value, scene: scene.value, tags: tags.value.split(/[,，\s]+/) });
+              if (r.error) return toast("⚠️", "没能保存", r.error); toast("📚", "已保存", r.item.name); close(); reload();
+            } }, "保存")))),
+      h("div", { class: "grouph" }, "取用到项目"),
+      h("div", { class: "row" }, proj, h("button", { class: "btn hot", onclick: async () => {
+        const r = await api.post("/api/library/use", { id: m.id, project: proj.value });
+        if (r.error) return toast("⚠️", "没能取用", r.error);
+        W.jobs[r.job] = proj.value; W.mine.add(r.job); toast("📚", `正在把「${m.name}」放进 ${proj.value}`, "复制文件和配方，然后重新导入"); close();
+      } }, "取用")),
+      h("p", { class: "note" }, `来自 ${m.source.project} · 入库于 ${m.created}` + (m.used_in?.length ? ` · 用在 ${m.used_in.join("、")}` : "")));
+  },
+  /* the form behind both the chat card and the workbench's 入库 button: one row per asset, all editable */
+  rows(items, types, scenes) {
+    return items.map((s) => {
+      const on = h("input", { type: "checkbox", checked: !s.in_library });
+      const name = h("input", { class: "field", value: s.name });
+      const type = h("select", { class: "field" }, Object.entries(types).map(([k, n]) => h("option", { value: k, selected: k === s.type }, n)));
+      const scene = h("select", { class: "field" }, Object.entries(scenes).map(([k, n]) => h("option", { value: k, selected: k === s.scene }, n)));
+      const prev = s.preview_url ? (/\.(wav|mp3|ogg)$/.test(s.preview_url) ? h("audio", { controls: true, src: s.preview_url }) : h("img", { class: "px", src: s.preview_url })) : h("i", { class: "dot" });
+      const el = h("div", { class: "librow" }, on, h("div", { class: "libprev" }, prev), h("div", { class: "libfields" }, name, h("div", { class: "row" }, type, scene),
+        h("small", { class: "note s" }, s.asset + (s.in_library ? " · 库里已有一份" : ""))));
+      return { el, get: () => (on.checked ? { asset: s.asset, name: name.value.trim(), type: type.value, scene: scene.value, tags: s.tags || [] } : null) };
+    });
+  },
+  /* the craftsman's offer, shown in the chat */
+  offerCard(pv, offer) {
+    const T = Library.o?.types, S = Library.o?.scenes;
+    const box = h("div", { class: "msg libofferbox" });
+    const done = (txt) => box.replaceChildren(h("div", { class: "libdone" }, "📚 ", txt));
+    const draw = (types, scenes) => {
+      const rows = Library.rows(offer.items, types, scenes);
+      box.replaceChildren(h("div", { class: "libofferhd" }, h("b", {}, "📚 要把这些新素材存进素材库吗？"), h("small", { class: "note s" }, offer.note || "名称和分类是工匠猜的，可以改")),
+        ...rows.map((r) => r.el),
+        h("div", { class: "row end" },
+          h("button", { class: "btn small ghost", onclick: async () => { await api.post("/api/library/dismiss", { project: pv.id, offer: offer.id }); done("这次不入库"); } }, "都不入"),
+          h("button", { class: "btn small hot", onclick: async (e) => {
+            const items = rows.map((r) => r.get()).filter(Boolean);
+            if (!items.length) return toast("📚", "没选中任何素材", "勾选要入库的素材");
+            e.currentTarget.disabled = true;
+            const r = await api.post("/api/library/add", { project: pv.id, offer: offer.id, items });
+            if (r.error) { e.currentTarget.disabled = false; return toast("⚠️", "没能入库", r.error); }
+            Sound.chime?.(); burstAt(box, 24); done(`已入库：${r.added.map((a) => a.name).join("、")}`);
+          } }, "入库所选")));
+    };
+    if (T && S) draw(T, S);
+    else api.get("/api/library").then((o) => { Library.o = o; draw(o.types, o.scenes); });
+    // a card replayed from history shows what was decided
+    api.get(`/api/library/offers/${pv.id}`).then((r) => { const o = (r.offers || []).find((x) => x.id === offer.id);
+      if (o?.status === "done") done(`已入库 ${o.added?.length || 0} 件`); else if (o?.status === "dismissed") done("这次不入库"); });
+    return box;
+  },
+  /* 入库 from the asset workbench / asset cards */
+  async addFromProject(pv, asset) {
+    const s = await api.post("/api/library/suggest", { project: pv.id, asset });
+    if (s.error) return toast("⚠️", "没法入库", s.error);
+    const { close, body } = Sheet.open("存进素材库", "名称和分类已经猜好，可以改；会复制文件和配方");
+    const [row] = Library.rows([s], s.types, s.scenes);
+    body.append(row.el, h("div", { class: "row end" }, h("button", { class: "btn hot", onclick: async () => {
+      const it = row.get(); if (!it) return close();
+      const r = await api.post("/api/library/add", { project: pv.id, items: [it] });
+      if (r.error) return toast("⚠️", "没能入库", r.error);
+      toast("📚", "已入库", r.added[0].name); close();
+    } }, "入库")));
+  },
+};
+
+/* a plain sheet (modal) with a title line: used by the library */
+const Sheet = {
+  open(title, sub) {
+    const body = h("div", { class: "sheet-body" });
+    const box = h("div", { class: "hbox sheet" }, h("div", { class: "sheet-hd" }, h("div", {}, h("b", {}, title), h("span", {}, sub || "")), h("button", { class: "iconbtn", onclick: () => close() }, "✕")), body);
+    const veil = h("div", { class: "modal", onclick: (e) => { if (e.target === veil) close(); } }, box);
+    const escKey = (e) => { if (e.key === "Escape") close(); };
+    const close = () => { veil.remove(); removeEventListener("keydown", escKey); };
+    addEventListener("keydown", escKey);
+    document.body.append(veil);
+    return { close, body };
+  },
+};
 
 /* ================================================================ 改动历史: snapshots, diffs, rollback */
 /* asset workbench: every asset of the project. Characters: colours from the style's ramps and parts; other recipe-backed
@@ -1113,7 +1338,8 @@ const Workbench = {
         pv.chat.ask(`请修改资产「${it.name}」（${it.kind_label}，${where}）：${t}\n改完重新渲染这个资产并验收，告诉我改了什么。`);
         toast("💬", "已交给工匠", it.name); close();
       } }, "交给工匠");
-      return h("div", { class: "wbask" }, h("div", { class: "grouph" }, "告诉工匠"), ta, h("div", { class: "wbact" }, send));
+      const keep = h("button", { class: "btn", title: "复制这个资产（和它的配方）到素材库，所有项目都能取用", onclick: () => Library.addFromProject(pv, it.name) }, "📚 入库");
+      return h("div", { class: "wbask" }, h("div", { class: "grouph" }, "告诉工匠"), ta, h("div", { class: "wbact" }, keep, send));
     };
     const drawCtl = () => {
       if (it.char) {

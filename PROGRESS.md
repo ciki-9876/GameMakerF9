@@ -167,6 +167,16 @@ Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
 - [x] 设计系统统一：新增 .field（输入框、下拉、文本框统一一套）、.btn.small、.chip.ghost、.toolbar、.note 等基础件；去掉 14 处临时内联样式和 3 套各自为政的输入框样式；20 多处写死的颜色收进变量；“网页”“自由创作”标签从实心色块改成描边小标签，与按钮垂直居中。
 - 测试：新增 tests/test_studio_edit.py（数据表往返、CSV/JSON 改写、工作台列全并预览、每道关有标准）；Python 31/31；ember_spire 九道关全过。
 
+## 素材库与整份文稿编辑（2026-12-09）
+- [x] 素材库（顶栏“📚 素材库”，数据在 游戏工坊/library/，不进 git）：资产按类型、应用场景、项目三种分类；搜索、排序、收藏、改名和分类、取用到任何项目（连配方一起，能撤回）、移出库进 .trash。文稿按项目列出所有项目的设计文稿，可打开、可复制到别的项目。素材工作台每个资产有“📚 入库”。
+- [x] 入库选项卡：工匠做完新素材调用 library_offer（可带中文名和场景），回合结束对话里出现卡片，名称、类型、场景可改，勾选入库或都不入。工具 library_offer / library_add / library_list / library_use，技能 gameforge-library。
+- [x] 整份文稿编辑：读者里“✎ 编辑整份文稿”，保存是面板任务（快照、写入、lint），然后把 diff 自动发给工匠，工匠分“只改文字 / 需要开发”并把开发部分做完。
+- 验收（两个后端，同一套话）：
+  - 做铜灯笼：Claude Code 0.7 分钟、10 步，OpenCode 1.6 分钟、10 步；两边都先 library_list 再渲染，最后调用 library_offer，卡片正常出现。名称当时没翻成中文，已加 names 参数和词表。
+  - 文稿把“手牌最多 10 张”改成 8：Claude Code 1.2 分钟、22 步，OpenCode 3.2 分钟、20 步；两边都先列改动分类，把上限做成数据表字段 max_hand=8，重建后 QA 9/9。
+  - Claude Code 顺手改了共用卡牌模板 cards.js（上限改为读数据，默认仍是 10，并加了 test_hand_limit）。改动向后兼容、测试通过，保留；同时在 code_web 规则里禁止改 gameforge/ 下的共用模板，要改就复制到 code/。
+- 测试：tests/test_library.py（建议分类、入库/改/取用/移出、提议、文稿列表与复制）；Python 36/36。
+
 ## 对标差距（留给用户后续调）
 - 角色表现力仍低于《挺进地牢 Enter the Gungeon》：动作已加蓄力和前冲，但面部细节少、没有刀光拖影帧；Boss 已放大，侧面看仍偏薄
 - 地面已减噪、HUD 已加底板；地面仍缺大块变化（裂缝、地毯、积水），不如《Moonlighter》有层次
