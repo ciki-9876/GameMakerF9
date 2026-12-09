@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏工坊 · 一句话，开炉造游戏</title>
+<meta name="description" content="游戏工坊：一个会画画、会写曲、会搭关卡、会写代码、还会自己试玩验收的游戏生产 Agent。">
+<link rel="preload" href="/font/fusion-pixel-10px-proportional-zh_hans.otf.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/landing.css">
+<script>/* old links like /#/p/echo still open the workshop */ if (/^#\/./.test(location.hash)) location.replace("/studio" + location.hash);</script>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="embers"></canvas>
+<canvas id="fx"></canvas>
+<div class="heatbar" aria-hidden="true"><i id="heat"></i><span id="heatTxt">20°</span></div>
+
+<header class="bar" id="bar">
+  <a class="logo" href="/"><canvas id="logoFlame" class="px" width="15" height="15"></canvas>游戏工坊<small>GAME FORGE</small></a>
+  <nav class="nav">
+    <a href="#demo">开炉演示</a><a href="#modes">两种玩法</a><a href="#art">美术音乐</a><a href="#qa">试玩验收</a><a href="#ship">发布</a><a href="#engines">双后端</a>
+  </nav>
+  <button class="iconbtn" id="soundBtn" title="声音">♪</button>
+  <a class="enter small" href="/studio" data-enter>进入工坊 →</a>
+</header>
+
+<!-- ============================================================ hero -->
+<section class="hero" id="top">
+  <canvas id="forge" class="px" width="240" height="135" aria-hidden="true"></canvas>
+  <div class="hero-in">
+    <p class="kicker reveal">游戏生产 Agent · 跑在你自己的 Mac 上</p>
+    <h1 class="reveal" style="--d:.08s">说一句话，<br>炉火替你<em>造出一款游戏</em></h1>
+    <div class="brief reveal" style="--d:.16s"><span class="caret-label">你说</span><span id="typed"></span><i class="caret"></i></div>
+    <p class="sub reveal" style="--d:.24s">工坊里的工匠会画角色、写音乐、搭关卡、写文稿、写代码，再亲自通关一遍，八道验收全过才交到你手上。</p>
+    <div class="cta reveal" style="--d:.32s">
+      <a class="enter" href="/studio" data-enter>进入工坊</a>
+      <a class="ghost" href="#demo">先看它怎么干活 ↓</a>
+    </div>
+  </div>
+  <div class="scrollhint">向下滚动，添一把柴</div>
+</section>
+<div class="factsbar">
+    <ul class="facts reveal" >
+      <li><b data-count="8">0</b><span>道自动验收</span></li>
+      <li><b data-count="2">0</b><span>个平台：网页 · Godot</span></li>
+      <li><b data-count="2">0</b><span>个工匠后端</span></li>
+      <li><b>0</b><span>个必填 Key</span></li>
+    </ul>
+</div>
+
+<!-- ============================================================ demo -->
+<section class="sec" id="demo">
+  <div class="head reveal"><span class="no">01</span><h2>一句话开炉</h2><p>挑一个点子，或者自己写一句。按下开炉，看看工匠一轮里要做多少件事。<small>（页面内演示，不会真的开工）</small></p></div>
+  <div class="demo reveal">
+    <div class="demo-l">
+      <div class="mouth">
+        <textarea id="dBrief" rows="3" maxlength="80">暴雨夜，守塔的小机器人沿着悬崖一路点亮熄灭的航标灯。</textarea>
+        <div class="row">
+          <div class="chips" id="dChips"></div>
+          <button class="ignite" id="dGo">开 炉</button>
+        </div>
+      </div>
+      <ol class="lanterns" id="dSteps"></ol>
+    </div>
+    <div class="demo-r">
+      <div class="screen">
+        <canvas id="dCanvas" class="px" width="192" height="108"></canvas>
+        <div class="screen-tag" id="dTag">等待开炉</div>
+        <div class="scan"></div>
+      </div>
+      <div class="log" id="dLog"><p class="dim">工匠的工作记录会出现在这里。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ modes -->
+<section class="sec" id="modes">
+  <div class="head reveal"><span class="no">02</span><h2>新手开炉，老手自由创作</h2><p>不会做游戏也能玩出一款；会做游戏的，可以把工匠当成整支小团队。</p></div>
+  <div class="modes reveal">
+    <div class="switch" role="tablist">
+      <button class="on" data-m="easy" role="tab">新手 · 一句话开炉</button>
+      <button data-m="free" role="tab">开发者 · 自由创作</button>
+      <i class="knob"></i>
+    </div>
+    <div class="mode-body">
+      <div class="mode on" data-m="easy">
+        <div class="mode-text">
+          <h3>挑题材，说一句，喝口茶</h3>
+          <p>题材包帮你把骨架搭好：俯视角动作、横版平台、塔防、卡牌构筑。工匠按你那句话定制主角、场景、配色、音乐和故事，一轮下来就是一款能玩、能通关的小游戏。</p>
+          <ul class="ticks"><li>四个题材包，各带一套验收关</li><li>主题、角色、关卡名都按你的话来</li><li>做完放上货架，随时再玩</li></ul>
+        </div>
+        <div class="genre-grid" id="genreGrid"></div>
+      </div>
+      <div class="mode" data-m="free">
+        <div class="mode-text">
+          <h3>原创玩法，不套模板</h3>
+          <p>和工匠一起把玩法想清楚，它把计划拆成任务板，一项项去做：画美术、管文稿、写代码、跑测试。你随时插话、改方向，它接着干。</p>
+          <ul class="ticks"><li>任务板跟着计划文档走</li><li>代码写在项目自己的 code/ 里</li><li>每一轮都能看改动、一键回退</li></ul>
+        </div>
+        <div class="board">
+          <div class="col"><h5>待办</h5><div class="tk">第 3 个洞穴：回声惊醒石像</div><div class="tk">结局对白</div></div>
+          <div class="col"><h5>进行中</h5><div class="tk hot">声波碰墙发光，再慢慢暗下去<i class="bar2"></i></div></div>
+          <div class="col"><h5>完成</h5><div class="tk done">蝙蝠角色 8 方向动画</div><div class="tk done">洞穴瓷砖与回声音效</div><div class="tk done">玩法设计文稿</div></div>
+          <div class="chat">
+            <p class="me">声波能不能也把沉睡的东西吵醒？</p>
+            <p class="ai" id="freeReply"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ art + music -->
+<section class="sec" id="art">
+  <div class="head reveal"><span class="no">03</span><h2>美术和音乐，工坊自己做</h2><p>像素角色、体素小物、低多边形 3D、特效和界面，全部按同一套调色板生成，整款游戏像一个世界。音乐和音效当场合成，不用素材库。</p></div>
+  <div class="art reveal">
+    <div class="card art-hero">
+      <canvas id="hero8" class="px" width="32" height="32"></canvas>
+      <div class="card-f"><b>像素角色</b><span>8 个方向 · 待机 / 奔跑 / 攻击</span>
+        <div class="btns"><button class="mini" id="heroSkin">换一身</button><button class="mini" id="heroTurn">转个身</button></div></div>
+    </div>
+    <div class="card art-vox">
+      <canvas id="vox" class="px" width="320" height="260"></canvas>
+      <div class="card-f"><b>体素 / 3D 像素</b><span>拖动旋转，体素模型渲染成精灵</span>
+        <div class="btns"><button class="mini" id="voxNext">下一个</button></div></div>
+    </div>
+    <div class="card art-seq">
+      <div class="seq" id="seq"></div>
+      <div class="card-f"><b>芯片音乐</b><span>点格子写一段旋律，循环播放</span>
+        <div class="btns"><button class="mini hot" id="seqPlay">▶ 播放</button><button class="mini" id="seqRand">随机</button><button class="mini" id="seqClear">清空</button></div></div>
+    </div>
+    <div class="card art-sfx">
+      <div class="sfx" id="sfx"></div>
+      <div class="card-f"><b>音效</b><span>挥砍、跳跃、拾取、宝箱……点一下听听</span></div>
+    </div>
+  </div>
+  <p class="foot reveal">还能做：特效序列帧、界面套件、地牢瓷砖、横版地形与视差背景、低多边形与卡通渲染 3D。写实、二次元和 AI 配音留好了云端接口，接上服务就能用。</p>
+</section>
+
+<!-- ============================================================ docs + levels -->
+<section class="sec" id="docs">
+  <div class="head reveal"><span class="no">04</span><h2>文稿和关卡，有据可查</h2><p>设计不是写完就扔：数值表直接导进游戏，关卡每一跳都模拟过，改了文稿，游戏跟着变。</p></div>
+  <div class="docs reveal">
+    <div class="doc">
+      <div class="doc-h"><i class="dot"></i>DATA-ENEMIES.md<span>已定稿</span></div>
+      <pre class="fm">---
+id: DATA-ENEMIES
+status: final
+exports: enemies.json
+---</pre>
+      <table id="enemyTbl"><thead><tr><th>敌人</th><th>生命</th><th>攻击</th><th>速度</th></tr></thead><tbody></tbody></table>
+      <div class="sim"><span>数值模拟（新手玩家通关率）</span><i><b id="winBar"></b></i><em id="winTxt">—</em></div>
+      <p class="hint">拖动表里的数字试试，模拟会立刻重算。</p>
+    </div>
+    <div class="lvl">
+      <canvas id="lvlCanvas" class="px" width="240" height="96"></canvas>
+      <div class="lvl-c">
+        <label>难度 <input type="range" id="lvlDiff" min="1" max="5" value="2"><b id="lvlDiffTxt">2</b></label>
+        <button class="mini hot" id="lvlGen">生成关卡</button>
+      </div>
+      <ul class="checks" id="lvlChecks"><li>终点可达</li><li>没有卡死点</li><li>没有像素级跳跃</li><li>检查点间距合理</li><li>难度逐关上升</li></ul>
+      <p class="hint">关卡规格写在项目清单里。调难度曲线，工匠整关重新生成，再从头验一遍。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ QA -->
+<section class="sec" id="qa">
+  <div class="head reveal"><span class="no">05</span><h2>自己通关，八道验收</h2><p>做完不算完。试玩机器人会把每一关真的跑一遍，再过八道关卡式验收，全亮才算交付；哪一道没过，工匠会接着修。</p></div>
+  <div class="qa reveal">
+    <div class="screen wide">
+      <canvas id="botCanvas" class="px" width="256" height="80"></canvas>
+      <div class="screen-tag" id="botTag">试玩机器人 · 第 1 关</div>
+      <div class="screen-tag r" id="botScore">萤火 0 · 通关 0 · 卡住 0</div>
+    </div>
+    <div class="seals" id="seals"></div>
+  </div>
+</section>
+
+<!-- ============================================================ ship -->
+<section class="sec" id="ship">
+  <div class="head reveal"><span class="no">06</span><h2>网页和 Godot，两条路都通</h2><p>同一套美术、文稿和验收，出两种游戏。</p></div>
+  <div class="ship reveal">
+    <div class="plat" data-tilt>
+      <div class="plat-ic">◎</div><h3>网页</h3>
+      <p>纯 Canvas，不用打包、不装依赖。在面板里直接试玩，导出一个 zip 就能放到任何网站上。</p>
+      <code>web_new → web_test → web_export</code>
+    </div>
+    <div class="plat" data-tilt>
+      <div class="plat-ic">◆</div><h3>Godot 4</h3>
+      <p>数据驱动的工程模板，无头运行抓脚本错误、跑单元测试和试玩机器人，导出 Mac、Windows 和网页版。</p>
+      <code>godot_new → godot_test → godot_export</code>
+    </div>
+    <div class="plat local" data-tilt>
+      <div class="plat-ic">▶</div><h3>本机运行与导出</h3>
+      <p>一键在这台 Mac 上开玩：Godot 窗口，或者用默认浏览器打开网页版。发布包都放在项目的 export/ 里。</p>
+      <code>POST /api/run_local · /api/export</code>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ snapshots + workbench -->
+<section class="sec" id="undo">
+  <div class="head reveal"><span class="no">07</span><h2>每一轮都有快照，随时回到过去</h2><p>工匠每动一次手，前后都会拍一张快照。哪一轮改坏了，看一眼改了什么，一键回退。资产工作台里调角色，也一样能撤销。</p></div>
+  <div class="undo reveal">
+    <div class="tl">
+      <input type="range" id="tlRange" min="0" max="4" value="4" step="1" aria-label="快照时间线">
+      <ol id="tlMarks"></ol>
+    </div>
+    <div class="tl-view">
+      <canvas id="tlCanvas" class="px" width="96" height="54"></canvas>
+      <div class="tl-info"><b id="tlTitle"></b><p id="tlDiff"></p><button class="mini" id="tlBack">回退到这一轮</button></div>
+    </div>
+    <div class="bench">
+      <h4>资产工作台</h4>
+      <p>从调色板里换颜色、换发型和武器、调体型，预览满意了再应用。应用之前，项目里什么都不变。</p>
+      <div class="swatches" id="swatches"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ engines -->
+<section class="sec" id="engines">
+  <div class="head reveal"><span class="no">08</span><h2>两个工匠后端，随你挑</h2><p>干活的大脑可以换。默认用本机登录的 Claude Code，不用填 API Key；也可以切到开源的 OpenCode，接免费或你自己的模型。</p></div>
+  <div class="engines reveal">
+    <div class="eng-toggle"><button class="on" data-e="cc">Claude Code</button><button data-e="oc">OpenCode</button><i class="knob"></i></div>
+    <div class="eng-card">
+      <div class="term"><div class="term-h"><i></i><i></i><i></i><span id="termTitle">工匠 · Claude Code</span></div><pre id="term"></pre></div>
+      <dl class="eng-dl" id="engDl"></dl>
+    </div>
+    <p class="foot">同一套工具、提示词和权限，两个后端都能用。切换只在面板设置里点一下，改动、用量和花费都有记录。</p>
+  </div>
+</section>
+
+<!-- ============================================================ shelf -->
+<section class="sec" id="shelfSec" hidden>
+  <div class="head reveal"><span class="no">09</span><h2>工坊货架上已经有的</h2><p>这些都是工坊在这台 Mac 上做出来的。</p></div>
+  <div class="shelf" id="shelf"></div>
+</section>
+
+<!-- ============================================================ final -->
+<section class="final" id="go">
+  <canvas id="furnace" class="px" width="64" height="48" aria-hidden="true"></canvas>
+  <h2 class="reveal">炉子已经热了</h2>
+  <p class="reveal" style="--d:.1s">想好那一句了吗？</p>
+  <a class="enter big reveal" style="--d:.2s" href="/studio" data-enter>进入工坊</a>
+  <footer>游戏工坊 · 全部在本机运行，不依赖外部服务 · <a href="/studio">工坊</a> · <a href="#top">回到顶部</a></footer>
+</section>
+
+<script src="/web/landing.js"></script>
+</body>
+</html>

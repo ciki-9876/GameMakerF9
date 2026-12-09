@@ -565,3 +565,5 @@ h2.sec small { font: 12px var(--sans); color: var(--faint); }
 .cloud .drop { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--faint); }
 .cloud .drop code { color: var(--text, #ead4aa); }
 .cloud .drop .btn { margin-left: auto; }
+a.iconbtn { color: var(--dim); text-decoration: none; font-size: 18px; }
+a.iconbtn:hover { color: var(--gold); }

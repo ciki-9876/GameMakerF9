@@ -16,7 +16,7 @@
 ## 网页面板「炉火工坊」
 
 ```bash
-./studio/start.sh      # 然后打开 http://localhost:8790
+./studio/start.sh      # 然后打开 http://localhost:8790（介绍页），工坊在 http://localhost:8790/studio
 ```
 
 一句话开炉，看着工坊把角色、音乐、关卡、文稿、工程一件件做出来并通过 8 道验收；在项目页里看会动的资产、试听音乐、在浏览器里重放机器人通关，在右侧对“工匠”说想改什么。

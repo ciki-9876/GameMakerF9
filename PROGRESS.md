@@ -12,7 +12,7 @@ Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
   - 验收：qa（一键跑全部检查，写 review/QA_REPORT.md；按题材切换关卡与数值检查）
   - 整体：project（project_new 一句话按题材包建项目；project_build 一键构建资产→关卡→文稿→Godot→QA）
   - 横版：platformer（Celeste 式整数像素物理、手感对标 movement_check、按节奏生成关卡并逐跳模拟 platformer_levels、机器人路线）；side_kit（自动拼接地形、四层视差、装饰、萤火、灯笼、神龛）
-- `gameforge/studio/`：网页面板「炉火工坊」（Agent 产品本身）。`studio/start.sh` → http://localhost:8790。server.py 只用标准库（任务队列、事件流 SSE、经验/等级/徽章、读项目数据）；web/ 是无构建步骤的单页应用（index.html、style.css、app.js）
+- `gameforge/studio/`：网页面板「炉火工坊」（Agent 产品本身）。`studio/start.sh` → http://localhost:8790。server.py 只用标准库（任务队列、事件流 SSE、经验/等级/徽章、读项目数据）；web/ 是无构建步骤的单页应用（index.html、style.css、app.js）。首页 / 是功能介绍落地页（landing.html/css/js，页内演示全部本地绘制与合成），工坊本体在 /studio（旧链接 /#/p/... 自动跳转）
 - `gameforge/forge/concept.py`：离线构思 project_concept，按一句话需求选场景主题、给主角和开场 NPC 配色换造型、定音乐调式速度、给关卡起名
 - `gameforge/templates/genres/`：题材包（topdown、platformer）：genre.json（替换哪些共用文件）、files/ 覆盖层、design/ 文稿模板、specs/ 资产配方
   - 其他风格：toon（3D 卡通角色/道具 + 动画 glTF + Godot 卡通材质）；lowpoly（程序低模 → glTF + 预览 + 像素化版本）；cloud（写实/二次元/AI 3D/AI 音乐/配音的任务单接口，未接服务商）

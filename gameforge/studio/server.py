@@ -2,7 +2,7 @@
 
   ./gameforge/studio/start.sh            → http://localhost:8790
 
-Serves the single-page app (studio/web), the projects folder read-only (/files/...), and a small JSON API:
+Serves the landing page at / (web/landing.html), the workshop single-page app at /studio (web/index.html), the projects folder read-only (/files/...), and a small JSON API:
   GET  /api/projects                      shelf: every project with cover, genre, QA seals, counts
   GET  /api/project/<p>                   everything the forge view shows (assets, docs, levels, QA, review images)
   GET  /api/state                         workshop level / XP / badges / recent jobs
@@ -846,7 +846,9 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         path = unquote(u.path)
-        if path == "/" or path == "/index.html":
+        if path == "/" or path == "/index.html":       # landing page; the workshop itself lives at /studio
+            return self._file(WEB / "landing.html")
+        if path in ("/studio", "/studio/"):
             return self._file(WEB / "index.html")
         if path.startswith("/web/"):
             return self._safe(WEB, path[5:])
