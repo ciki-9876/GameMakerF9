@@ -7,7 +7,7 @@ Gates (each pass/fail, with detail):
   story    story_compile lint (reachability, endings, dead ends, flags)
   level    room checks (connectivity, exit reachable, spawn distance, difficulty curve); platformer genre: every jump
            simulated (goal reachable, no softlock, fireflies collectable, no pixel-perfect jumps, rising difficulty)
-  balance  balance_sim targets (TTK bands, win rate per skill profile); platformer genre: movement_check (Celeste bands)
+  balance  numbers_sim (any sim/curve/schema block in the design docs) plus balance_sim targets (TTK bands, win rate per skill profile); platformer genre: movement_check (Celeste bands)
   engine   godot_run headless: 0 script/runtime errors
   tests    godot_test: unit tests + playtest bot clears the whole run without softlock
 Writes review/QA_REPORT.md + review/qa.json.
@@ -195,7 +195,18 @@ def qa_report(args):
         runs = r.get("runs") or {}
         win = "，".join(f"{k} {v['win']:.0%}" for k, v in runs.items()) if runs else ""
         return r["check"]["passed"], ("；".join(_fails(r["check"])) or "目标全部命中") + (f"（胜率 {win}）" if win else ""), {}
-    gates.append(_gate("数值", b_check))
+    def b_all():
+        ok, detail, extra = b_check()
+        from .numbers import scan
+        S = scan(project)
+        if not S["sims"] and not S["curves"] and not S["schemas"]:
+            return ok, detail, extra
+        r = _call("numbers_sim", project)
+        n_ok = r["check"]["passed"]
+        nd = "；".join(_fails(r["check"])) or f"{len(r['sims'])} 项数值模拟（{'、'.join(s['name'] for s in r['sims'])}）目标全部命中"
+        base = "" if extra.get("skipped") else detail + "；"
+        return (n_ok if extra.get("skipped") else ok and n_ok), base + "数值模块：" + nd, {}
+    gates.append(_gate("数值", b_all))
 
     if args.get("engine", True):
         def eng():

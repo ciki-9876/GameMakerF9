@@ -20,6 +20,9 @@ description: Generate rooms/levels by difficulty budget and pacing curve, check 
   average 60–90 %, expert 95–100 % (roguelite norm, benchmarks Enter the Gungeon / Hades / Vampire Survivors).
 - Writes BAL-CURVES doc + review/balance.png, and `suggestions` (which number to move and which way).
 
+For numbers outside this top-down model (XP curves, economy, gacha, loot, stat combat, pacing for any genre) use the
+gameforge-numbers skill and its numbers_* tools.
+
 ## Loop
 Change numbers in the design docs (DATA-ENEMIES / DATA-PLAYER) → `balance_sim` until 7/7 → `level_generate` if budgets moved
 → `design_export` → `godot_test` (the playtest bot must still win). Never tune numbers in godot/data directly.

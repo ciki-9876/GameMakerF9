@@ -34,20 +34,20 @@
   {
    "gate": "数值",
    "ok": true,
-   "detail": "目标全部命中（胜率 新手 6%，普通 78%，熟练 100%）",
-   "seconds": 0.6
+   "detail": "目标全部命中（胜率 新手 6%，普通 78%，熟练 100%）；数值模块：2 项数值模拟（meta_shards、room_pacing）目标全部命中",
+   "seconds": 1.5
   },
   {
    "gate": "引擎运行",
    "ok": true,
    "detail": "0 个错误",
-   "seconds": 2.4
+   "seconds": 2.7
   },
   {
    "gate": "测试与试玩",
    "ok": true,
-   "detail": "单元测试 21/21；机器人 通关，清 6 间，剩 5 血，56.0 秒，买了 iron_buckler、potion",
-   "seconds": 18.5,
+   "detail": "单元测试 21/21；机器人 通关，清 6 间，剩 5 血，59.0 秒，买了 iron_buckler、potion",
+   "seconds": 19.3,
    "bots": [
     {
      "bought": [
@@ -59,7 +59,7 @@
      "died": false,
      "events": [],
      "file": "bot_clear_rooms.gd",
-     "game_time": 56.0,
+     "game_time": 59.0,
      "hp_left": 5,
      "hurt_by": {
       "slime@r0": 1,
@@ -74,7 +74,7 @@
       "damage_taken": 6,
       "kills": 13,
       "rooms": 6,
-      "time": 54.6607677888298
+      "time": 57.5886634984118
      },
      "stuck": false,
      "timeouts": 0,

@@ -35,14 +35,14 @@
   {
    "gate": "数值",
    "ok": true,
-   "detail": "聪明机器人胜率 75%（平均打到第 4.8 场），随机出牌 0%，每场 5.9 回合",
-   "seconds": 0.0
+   "detail": "聪明机器人胜率 75%（平均打到第 4.8 场），随机出牌 0%，每场 5.9 回合；数值模块：2 项数值模拟（fight_pacing、rare_rewards）目标全部命中",
+   "seconds": 1.4
   },
   {
    "gate": "引擎运行",
    "ok": true,
    "detail": "0 个错误",
-   "seconds": 1.7
+   "seconds": 2.8
   },
   {
    "gate": "测试与试玩",
@@ -63,7 +63,7 @@
       "seed 15838: lost at fight 5",
       "seed 39595: lost at fight 5"
      ],
-     "wall_s": 0.006
+     "wall_s": 0.005
     }
    ]
   }

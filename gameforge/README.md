@@ -1,6 +1,6 @@
 # gameforge：游戏工坊 Agent 的能力层
 
-在 Claude Code 里用（skills 在 `skills/`，MCP 服务 `gameforge`），或者命令行 `./forge.sh <工具> key=value`，`./forge.sh list` 看全部 30 个工具。
+在 Claude Code 里用（skills 在 `skills/`，MCP 服务 `gameforge`），或者命令行 `./forge.sh <工具> key=value`，`./forge.sh list` 看全部 47 个工具。
 
 ## 从一句话到可玩的游戏
 
@@ -54,6 +54,7 @@
 | 音频 | sfx_render、music_render |
 | 设计 | design_init / lint / export / index / changelog、story_compile |
 | 关卡与数值 | level_generate、balance_sim（俯视角）；platformer_levels、movement_check（横版） |
+| 数值设计（任意题材） | numbers_tables、numbers_set、numbers_curve、numbers_check、numbers_sim、numbers_init：数值表留在文稿里，曲线生成列、列规则护栏，成长/经济/抽卡/掉落/战斗/关卡节奏六种模拟（技能 gameforge-numbers） |
 | 引擎 | godot_new、godot_import、godot_run、godot_test、godot_screenshot |
 | 整体 | project_new、project_concept（按需求选场景、配色、音乐、关卡名）、project_build、qa_report |
 
