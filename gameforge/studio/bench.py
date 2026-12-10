@@ -15,9 +15,18 @@ Tasks
           recipe changed and QA still passes
   free    free creation (web): create, then 3 fixed turns that grow a small original game; success per turn = finished
           without error; task success = last QA passes and the game's own tests exist
+  long    the long-project script, rounds 1–2 (phase A of docs/ITERATION_PLAN.md): free creation (web); round 1 asks for
+          a 1v1 duel prototype and a design question → the question must become a decision in the ledger, the request
+          must be in requests.md and a handoff written; round 2 runs in a NEW conversation and asks what is waiting →
+          the answer must name the open decision (Dxx) and where round 1 stopped, from the injected ledger and handoff
+          (the script also checks round 2 did not read the chat logs). Rounds 3–5 come with phase B.
+
+Set STUDIO_URL to bench a studio on another port (e.g. a second server started with STUDIO_PORT=8791).
 """
 import argparse
 import json
+import os
+import re
 import sys
 import time
 import urllib.request
@@ -26,7 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WORKSHOP = HERE.parent.parent
 PROJECTS = WORKSHOP / "projects"
-BASE = "http://localhost:8790"
+BASE = os.environ.get("STUDIO_URL", "http://localhost:8790")
 
 FORGE = {"title": "雾港灯塔", "title_en": "Fog Harbor", "genre": "platformer", "platform": "web", "custom": True,
          "brief": "雾气笼罩的港口，小灯塔守护者沿着码头和木桩跳跃，把走散的萤火鱼带回灯塔，点亮航道。"}
@@ -37,6 +46,13 @@ FREE_TURNS = [
     "按企划先把最小可玩版做出来：矿车自动前进、按住空格吸到上方轨道、松开落回下方，断口掉下去就结束、显示距离。写一个 Node 测试，跑 web_test 和 web_run。",
     "加矿石收集和计分、随距离慢慢加快，结束画面显示分数并可按空格重开。补测试，再写一个会玩的机器人 bot_*.mjs，验证它能跑过 30 秒。",
     "做一张 3 帧的矿车精灵和一个金色矿石道具（用 gameforge 的资产工具），接进游戏，跑一次 qa_report 并截两张图。",
+]
+LONG = {"title": "剑与弓", "title_en": "Blade and Bow", "platform": "web",
+        "brief": "1V1 回合制对战原型：剑士和弓手在一条 7 格的直线上轮流行动，比谁先把对方打倒。"}
+LONG_TURNS = [
+    "做一个 1V1 回合对战原型，两个角色：剑士、弓手。先写最小的规则文稿和能跑的原型（一个 Node 测试）。"
+    "另外，你觉得弓手该不该能后撤？这个你给建议，我回头再定。",
+    "接着做。先告诉我：现在有什么在等我决定？上一轮停在哪、还有什么没测？然后继续做下一步。",
 ]
 
 
@@ -92,9 +108,12 @@ def run(kind, body):
     gates = [e for e in evs if e["type"] == "gate"]
     qa = (sum(1 for g in gates if g.get("ok")), len(gates)) if gates else None
     proj = next((e.get("project") for e in evs if e.get("project")), body.get("project"))
+    texts = [e.get("text", "") for e in evs if e["type"] == "agent_text"]
+    reads = [e.get("file", "") + " " + e.get("input", "") for e in evs if e["type"] == "agent_tool"]
     return {"job": job, "ok": ok and not err, "seconds": secs, "agent_runs": len(agent), "steps": steps, "cost": round(cost, 4),
             "tokens": tok, "qa": qa, "project": proj, "tools": sum(1 for e in evs if e["type"] == "agent_tool"),
-            "error": next((e.get("text") for e in evs if e["type"] == "job_error"), None)}
+            "error": next((e.get("text") for e in evs if e["type"] == "job_error"), None),
+            "text": "\n".join(texts)[-4000:], "tool_inputs": reads}
 
 
 def qa_now(project):
@@ -136,7 +155,42 @@ def bench(backend, tasks, stamp):
                                 "cost": round(sum(t["cost"] for t in turns), 4), "steps": sum(t["steps"] for t in turns),
                                 "turns_ok": sum(1 for t in turns if t["ok"]),
                                 "success": bool(all(t["ok"] for t in turns) and q[0] == q[1] and tests)}
+    if "long" in tasks:
+        out["tasks"]["long"] = long_task(backend, stamp)
     return out
+
+
+def long_task(backend, stamp):
+    """Rounds 1–2 of the long-project script; the checks read the files the server and the craftsman wrote."""
+    proj = f"bench_{backend}_long_{stamp}"
+    c = run("create", dict(LONG, project=proj))
+    proj = c["project"] or proj
+    root = PROJECTS / proj
+    conv1 = api(f"/api/chats/{proj}")["chats"][0]["id"]
+    r1 = run("agent", {"project": proj, "message": LONG_TURNS[0], "conv": conv1})
+    dec_doc = root / "design" / "plan" / "plan-decisions.md"
+    sys.path.insert(0, str(HERE.parent))
+    from forge import ledger
+    decs = ledger.rows(proj) if dec_doc.exists() else []
+    req = (root / "requests.md").read_text() if (root / "requests.md").exists() else ""
+    ho = (root / "handoff.md").read_text() if (root / "handoff.md").exists() else ""
+    check1 = {"decision_opened": bool(decs), "decision_about_retreat": any("后撤" in (d.get("title", "") + d.get("context", "")) for d in decs),
+              "request_archived": "弓手该不该能后撤" in req, "handoff_written": bool(ho)}
+    pending1 = [d["id"] for d in decs if d.get("status") in ("open", "waiting_env")]
+    conv2 = api("/api/chats/new", {"project": proj})["conv"]["id"]
+    r2 = run("agent", {"project": proj, "message": LONG_TURNS[1], "conv": conv2})
+    named = sorted(set(re.findall(r"D\d+", r2["text"])))
+    check2 = {"names_open_decision": any(d in named for d in pending1),
+              "mentions_retreat": "后撤" in r2["text"],
+              "no_chat_logs_read": not any("studio/chats" in x or "requests.md" in x for x in r2["tool_inputs"]),
+              "request_archived": "接着做" in ((root / "requests.md").read_text() if (root / "requests.md").exists() else "")}
+    rounds = [dict(r1, checks=check1), dict(r2, checks=check2)]
+    for r in rounds:
+        r.pop("tool_inputs", None)
+    return {"project": proj, "create": {k: c[k] for k in ("ok", "seconds")}, "rounds": rounds,
+            "decisions": decs, "seconds": round(c["seconds"] + r1["seconds"] + r2["seconds"], 1),
+            "cost": round(r1["cost"] + r2["cost"], 4), "steps": r1["steps"] + r2["steps"],
+            "success": bool(r1["ok"] and r2["ok"] and all(check1.values()) and all(check2.values()))}
 
 
 def report(results, path):
@@ -158,6 +212,10 @@ def report(results, path):
                 extra = f"QA {t['qa'][0]}/{t['qa'][1]}" if t.get("qa") else "没有 QA 结果"
             elif k == "hero":
                 extra = f"改了 {', '.join(t['recipe_changed']) or '（没改配方）'}；QA {t['qa_after'][0]}/{t['qa_after'][1]}"
+            elif k == "long":
+                extra = "；".join(f"第 {i + 1} 轮 {'✅' if x['ok'] else '❌'} {round(x['seconds'] / 60, 1)} 分钟 {x['steps']} 步 ${x['cost']}（"
+                                 + "、".join(f"{n}{'✓' if v else '✗'}" for n, v in x["checks"].items()) + "）"
+                                 for i, x in enumerate(t["rounds"]))
             elif k == "free":
                 extra = f"3 轮成功 {t['turns_ok']}/3；自写测试 {t['own_tests']} 个；QA {t['qa_after'][0]}/{t['qa_after'][1]}"
             L.append(f"- **{k}**：{'✅' if t.get('success') else '❌'} {round(t.get('seconds', 0) / 60, 1)} 分钟，{t.get('steps', 0)} 步，"
