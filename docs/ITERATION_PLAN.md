@@ -72,12 +72,12 @@
 - [ ] G4 第二条后台队列（仅当出现 10 分钟以上批量任务）
 
 **阶段 H　3D 风格**（计划见 `docs/3D_ROLLOUT_PLAN.md`，随 PR #2 待合并）
-- [ ] H1 三轴字段 render/style3d/camera、`templates/web3d/core`、three 离线化 · 进行中 · 云端线程
-- [ ] H2 玩法包 drive、arena 与 3D 版 web_run/test/screenshot/export
-- [ ] H3 Blender 管线：blender_build、model_check、model_preview、示例配方 · 进行中 · 云端线程
-- [ ] H4 素材库 3D 数据模型、model_override、工作台 model3d、3D→2D 精灵
+- [x] H1 三轴字段 render/style3d/camera、`templates/web3d/core`、three 离线化 · 提交 `8c61e8b`（PR #2 待合并）
+- [x] H2 玩法包 drive、arena 与 3D 版 web_run/test/screenshot/export · 提交 `8c61e8b`（PR #2 待合并）
+- [x] H3 Blender 管线：blender_build、model_check、model_preview、示例配方 · 提交 `8c61e8b`（PR #2 待合并；本机未试装 bpy）
+- [ ] H4 素材库 3D 数据模型、model_override、工作台 model3d、3D→2D 精灵 · 前两项完成 `8c61e8b`（PR #2 待合并），工作台 model3d 和 3D→2D 精灵未做
 - [ ] H5 面板 3D 查看器、参数表单、素材库 3D 分类（等面板布局改版合并后）
-- [ ] H6 3D 技能与提示词
+- [ ] H6 3D 技能与提示词 · 技能 gameforge-web3d 完成 `8c61e8b`，提示词未做（等阶段 A 改完）
 - [ ] H7 双后端验收 + PROGRESS
 
 ---
