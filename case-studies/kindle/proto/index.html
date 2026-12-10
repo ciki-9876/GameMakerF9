@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>最小复现 · 漂浮小岛 + 会蔓延的山火</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;
+    /* 背景不是天空盒，而是一张径向渐变：把小岛“摆”在黑丝绒上，立刻有展台/微缩模型的感觉 */
+    background:radial-gradient(ellipse at 50% 42%, #1c2420 0%, #0b0f0e 70%)}
+  canvas{display:block}
+  #hud{position:fixed;left:16px;bottom:14px;color:#efe9de;font-size:13px;line-height:1.7;opacity:.85;
+    background:rgba(8,10,10,.45);padding:8px 12px;border-radius:8px}
+  #hud b{color:#ffcf86}
+  #bar{position:fixed;right:18px;top:16px;color:#efe9de;font:300 15px/1.4 Georgia,serif;letter-spacing:.12em;text-align:right}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="bar"></div>
+<div id="hud"><b>WASD</b> 移动水灵 · <b>空格</b> 喷水 · <b>F</b> 随机点火 · <b>R</b> 重置<br>
+数字键：<b>1</b> 窄视角/广角 <b>2</b> 泛光 <b>3</b> 调色+暗角+颗粒</div>
+<script type="module">
+/*
+ * 独立实现（非拷贝），只复现 Kindle 最打动人的一点：
+ *   “一块漂浮在黑暗里的微缩小岛，上面的火会按风向一格一格蔓延，你用水把它浇灭”。
+ * 手法：
+ *   A 窄视角（FOV 24°）+ 远距离 + 45° 斜俯视 → 微缩模型 / 桌面展台的观感
+ *   B 小岛做成“切开的蛋糕”：顶面草地 + 侧面土层随深度变暗 + 底部参差 + 垂下的根须
+ *   C 96×96 的火场元胞自动机（燃料 / 燃烧 / 焦土 / 湿度），每 0.05s 一步，结果写进一张
+ *     RGBA 数据纹理；地面材质直接采样这张纹理，烧过的地方变焦黑、着火处发光
+ *   D 火焰 = 大量加色混合的公告板，只在“正在燃烧”的格子上生成
+ *   E 后期：泛光 + 暖色调 + 暗角 + 胶片颗粒；火势越大，画面边缘越红（紧迫感）
+ * 公开数值（视角 24°、相机距离 62、俯仰 0.58、格子 96、步长 0.05s、泛光 0.35）取自对原作的观察，
+ * 代码、模型、贴图全部自写；原作用的 Poly Haven CC0 贴图这里换成了程序化颜色。
+ * URL 参数：?t=秒 先离线模拟这么久再停住（截图用），&fov=wide、&bloom=0、&grade=0 做对照。
+ */
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const Q = new URLSearchParams(location.search);
+const opt = { narrow: Q.get('fov') !== 'wide', bloom: Q.get('bloom') !== '0', grade: Q.get('grade') !== '0' };
+const frozen = Q.has('t') ? parseFloat(Q.get('t')) : null;
+
+function rng(seed){ let s=seed>>>0; return ()=>{ s=(s+0x6D2B79F5)>>>0; let t=s; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+const vnoise = (x,z) => Math.sin(x*1.7+Math.sin(z*1.3))*0.5 + Math.sin(z*2.1+x*0.7)*0.3 + Math.sin(x*4.3-z*3.7)*0.2;
+
+// ---------------- 渲染器 / 场景 / 相机 ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(24, innerWidth/innerHeight, 1, 260);
+const camState = { yaw: Math.PI*0.25, pitch: 0.58, dist: 70 };
+function placeCamera(){
+  const fov = opt.narrow ? 24 : 70;
+  camera.fov = fov;
+  // 同一块岛在画面里占同样大小：视角越窄，相机就要退得越远（透视被“压平”）
+  const d = opt.narrow ? camState.dist : camState.dist * Math.tan(12*Math.PI/180) / Math.tan(35*Math.PI/180);
+  camera.position.set(Math.sin(camState.yaw)*Math.cos(camState.pitch)*d, Math.sin(camState.pitch)*d, Math.cos(camState.yaw)*Math.cos(camState.pitch)*d);
+  camera.lookAt(0, -0.5, 0);
+  camera.updateProjectionMatrix();
+}
+placeCamera();
+
+// 灯：一个暖色主光（投影，静态阴影只算一次）+ 半球光
+const key = new THREE.DirectionalLight(0xffe2b8, 2.6);
+key.position.set(-14, 26, 10);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left:-16, right:16, top:16, bottom:-16, near:1, far:80 });
+key.shadow.bias = -4e-4; key.shadow.normalBias = 0.03;
+scene.add(key);
+scene.add(new THREE.HemisphereLight(0x9fb7c9, 0x2a2016, 0.9));
+
+// ---------------- 火场元胞自动机 ----------------
+const N = 96, HALF = 12, CELL = 2*HALF/N, STEP = 0.05;
+const toCell = v => Math.max(0, Math.min(N-1, Math.floor((v+HALF)/CELL)));
+const toWorld = i => -HALF + (i+0.5)*CELL;
+const riverX = z => Math.sin(z*0.28)*3.2 + 1.5;          // 一条斜穿小岛的小河
+const inRiver = (x,z) => Math.abs(x - riverX(z)) < 1.1;
+const fire = {
+  fuel: new Float32Array(N*N), burn: new Float32Array(N*N), char: new Float32Array(N*N), wet: new Float32Array(N*N),
+  data: new Uint8Array(N*N*4), wind: [0.7, 0.25], acc: 0, rand: rng(11), burning: 0, burnt: 0, total: 0,
+};
+fire.tex = new THREE.DataTexture(fire.data, N, N, THREE.RGBAFormat);
+fire.tex.magFilter = fire.tex.minFilter = THREE.LinearFilter;
+function fireReset(){
+  fire.rand = rng(11); fire.total = 0;
+  for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+    const k=j*N+i, x=toWorld(i), z=toWorld(j);
+    const f = inRiver(x,z) ? 0 : 0.45 + 0.55*Math.max(0, Math.min(1, (vnoise(x*0.35+11, z*0.35-4)+0.2)*1.4));
+    fire.fuel[k]=f; fire.burn[k]=0; fire.char[k]=0; fire.wet[k]=0; if (f>0) fire.total++;
+  }
+  fireWrite();
+}
+function ignite(x, z, r=0.6){
+  const ci=toCell(x), cj=toCell(z), R=Math.ceil(r/CELL);
+  for (let j=cj-R;j<=cj+R;j++) for (let i=ci-R;i<=ci+R;i++){
+    if (i<0||j<0||i>=N||j>=N||(i-ci)**2+(j-cj)**2>R*R) continue;
+    const k=j*N+i; if (fire.fuel[k]>0.05 && fire.wet[k]<0.3) fire.burn[k]=Math.max(fire.burn[k],0.4);
+  }
+}
+function douse(x, z, r, amount){
+  const ci=toCell(x), cj=toCell(z), R=Math.ceil(r/CELL); let put=0;
+  for (let j=cj-R;j<=cj+R;j++) for (let i=ci-R;i<=ci+R;i++){
+    if (i<0||j<0||i>=N||j>=N) continue; const d=((i-ci)**2+(j-cj)**2)/(R*R); if (d>1) continue;
+    const k=j*N+i, a=amount*(1-d*0.6); const b=fire.burn[k]; if (b>0){ const nb=Math.max(0,b-a*1.6); put+=b-nb; fire.burn[k]=nb; }
+    fire.wet[k]=Math.min(1, fire.wet[k]+a);
+  }
+  return put;
+}
+const next = new Float32Array(N*N);
+function fireStep(){
+  const { fuel, burn, char, wet, wind } = fire;
+  let burning=0, burnt=0;
+  for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+    const k=j*N+i; let b=burn[k];
+    if (b>0){
+      fuel[k]=Math.max(0, fuel[k]-STEP*0.09*(0.5+b));               // 烧掉燃料
+      b = fuel[k] <= 0.01 ? Math.max(0, b-STEP*1.5) : Math.min(1, b+STEP*0.6);
+      char[k]=Math.min(1, char[k]+STEP*0.35*b);
+      if (b>0.02) burning++;
+    } else if (fuel[k]>0.05 && wet[k]<0.35){
+      // 向邻居“取火”：上风方向的邻居权重更大
+      let heat=0;
+      for (const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+        const ii=i-di, jj=j-dj; if (ii<0||jj<0||ii>=N||jj>=N) continue;
+        const nb=burn[jj*N+ii]; if (nb<=0) continue;
+        const along=(di*wind[0]+dj*wind[1])/Math.hypot(di,dj);   // 火从 (ii,jj) 吹向 (i,j)
+        heat += nb*(0.55+Math.max(-0.4, along)*1.1)/(di&&dj?1.41:1);
+      }
+      if (heat>0 && fire.rand() < heat*STEP*0.9*fuel[k]*(1-wet[k])) b=0.25;
+    }
+    wet[k]=Math.max(0, wet[k]-STEP*0.02);                          // 地面慢慢变干
+    if (char[k]>0.5 && b<=0.02) burnt++;
+    next[k]=b;
+  }
+  burn.set(next); fire.burning=burning; fire.burnt=burnt;
+  // 飞火：顺风把火星甩到几米外
+  if (burning>6 && fire.rand()<0.06){
+    let k=-1; for (let t=0;t<60;t++){ const c=Math.floor(fire.rand()*N*N); if (burn[c]>0.3){ k=c; break; } }
+    if (k>=0){ const a=Math.atan2(wind[1],wind[0])+(fire.rand()-0.5)*1.2, d=2+fire.rand()*3;
+      const x=toWorld(k%N)+Math.cos(a)*d, z=toWorld((k/N)|0)+Math.sin(a)*d; if (Math.abs(x)<11.7&&Math.abs(z)<11.7) ignite(x,z,0.4); }
+  }
+  fireWrite();
+}
+function fireWrite(){
+  const d=fire.data;
+  for (let k=0;k<N*N;k++){ d[k*4]=fire.burn[k]*255; d[k*4+1]=fire.char[k]*255; d[k*4+2]=fire.wet[k]*255; d[k*4+3]=fire.fuel[k]*255; }
+  fire.tex.needsUpdate = true;
+}
+
+// ---------------- 小岛 ----------------
+const T = 2.4;   // 土层厚度
+const island = new THREE.Group(); scene.add(island);
+const fireUniforms = { uFire: { value: fire.tex }, uTime: { value: 0 } };
+
+// 顶面：草地，颜色来自程序化噪声；材质里采样火场纹理
+{
+  const g = new THREE.PlaneGeometry(2*HALF, 2*HALF, 96, 96); g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position, col=new Float32Array(pos.count*3);
+  for (let i=0;i<pos.count;i++){
+    const x=pos.getX(i), z=pos.getZ(i);
+    const edge = Math.min(HALF-Math.abs(x), HALF-Math.abs(z));
+    let y = 0.12*vnoise(x*0.8, z*0.8);
+    if (inRiver(x,z)) y -= 0.35*Math.min(1, (1.1-Math.abs(x-riverX(z)))*2);
+    if (edge<0.05) y = Math.min(y, 0);
+    pos.setY(i, y);
+    const n = 0.5+0.5*vnoise(x*2.3, z*2.1);
+    const c = new THREE.Color().setRGB(0.10+0.06*n, 0.24+0.10*n, 0.07+0.03*n);
+    if (inRiver(x,z)) c.setRGB(0.16,0.15,0.12);
+    col.set([c.r,c.g,c.b], i*3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col,3)); g.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, fireUniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFireUv;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFireUv = (position.xz + ${HALF.toFixed(1)}) / ${(2*HALF).toFixed(1)};`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFire; uniform float uTime; varying vec2 vFireUv;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec4 F = texture2D(uFire, vFireUv);               // r=燃烧 g=焦化 b=湿 a=燃料
+        vec3 ash = mix(vec3(0.07,0.06,0.05), vec3(0.16,0.13,0.10), F.a);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ash, smoothstep(0.05, 0.6, F.g));
+        diffuseColor.rgb *= 1.0 - F.b*0.35;               // 被浇湿的地面更深
+      `)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float flick = 0.75 + 0.25*sin(uTime*13.0 + vFireUv.x*90.0) * sin(uTime*7.0 + vFireUv.y*70.0);
+        totalEmissiveRadiance += vec3(1.0,0.38,0.08) * smoothstep(0.05,0.5,F.r) * 2.2 * flick;
+        totalEmissiveRadiance += vec3(0.9,0.25,0.05) * smoothstep(0.4,0.9,F.g) * (1.0-F.r) * 0.08 * (0.5+0.5*sin(uTime*2.0+vFireUv.x*40.0)); // 余烬
+      `);
+  };
+  const top = new THREE.Mesh(g, m); top.receiveShadow = true; island.add(top);
+}
+// 河水：一条略发光的带子，表面做流动噪声
+{
+  const pts=[], idx=[]; const S=60;
+  for (let s=0;s<=S;s++){ const z=-HALF+2*HALF*s/S, x=riverX(z); pts.push(x-1.0,-0.12,z, x+1.0,-0.12,z); if (s<S) idx.push(s*2,s*2+1,s*2+2, s*2+1,s*2+3,s*2+2); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts,3)); g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.ShaderMaterial({ transparent:true, side:THREE.DoubleSide, uniforms: fireUniforms,
+    vertexShader:`varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`uniform float uTime; varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      void main(){ vec2 p=vec2(vP.x*2.2, vP.z*1.2 - uTime*1.4);
+        float foam = smoothstep(.62,.9, n(p*1.7) * n(p*0.6+3.));
+        vec3 c = mix(vec3(.05,.22,.26), vec3(.20,.55,.55), n(p*0.5)) + foam*vec3(.7,.9,.9);
+        gl_FragColor = vec4(c*1.2, .88); }` });
+  island.add(new THREE.Mesh(g,m));
+}
+// 侧面土层：越往下越暗，带横向土层纹；底面参差不齐
+{
+  const m = new THREE.MeshStandardMaterial({ color: 0x5a4130, roughness: 1, side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float depth = clamp(-vW.y / ${(T+1).toFixed(1)}, 0., 1.);
+        float strata = 0.5+0.5*sin(vW.y*9. + sin((vW.x+vW.z)*1.7)*1.5);
+        diffuseColor.rgb *= mix(0.95, 0.30, depth) * (0.85 + 0.15*strata);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10,0.20,0.06), smoothstep(-0.35, 0.0, vW.y)); // 顶部一圈草皮
+      `);
+  };
+  const g = new THREE.BoxGeometry(2*HALF, T, 2*HALF, 48, 6, 48); g.translate(0, -T/2, 0);
+  const p = g.attributes.position;
+  for (let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    if (y < -T+0.01){ const e=Math.min(HALF-Math.abs(x), HALF-Math.abs(z))/HALF; p.setY(i, y - 0.2 - e*1.4 - Math.abs(vnoise(x*0.9,z*0.9))*0.6); } }
+  g.computeVertexNormals();
+  const hide = new THREE.MeshBasicMaterial({ visible: false });   // 盒子顶面隐藏，否则会盖住下凹的河床
+  const soil = new THREE.Mesh(g, [m, m, hide, m, m, m]); soil.castShadow = true; soil.receiveShadow = true; island.add(soil);
+}
+// 垂下的根须（在顶点着色器里随时间轻摆）
+{
+  const r=rng(5), pts=[];
+  for (let k=0;k<180;k++){
+    const side=k%4, t=r()*2-1, len=0.6+r()*2.6;
+    const x = side<2 ? (side===0?-1:1)*(HALF+0.02) : t*HALF, z = side<2 ? t*HALF : (side===2?-1:1)*(HALF+0.02);
+    const y0 = -0.3 - r()*1.2; let px=x, pz=z;
+    for (let s=0;s<6;s++){ const y1=y0 - len*s/6, y2=y0-len*(s+1)/6; const jx=(r()-0.5)*0.15, jz=(r()-0.5)*0.15;
+      pts.push(px,y1,pz, px+jx,y2,pz+jz); px+=jx; pz+=jz; }
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts,3));
+  const m=new THREE.LineBasicMaterial({ color: 0x2a1d14 });
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, fireUniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nfloat sw = smoothstep(-0.3,-3.5,position.y); transformed.x += sin(uTime*0.9+position.z*1.3+position.x)*0.08*sw; transformed.z += cos(uTime*0.7+position.x*1.1)*0.05*sw;'); };
+  island.add(new THREE.LineSegments(g,m));
+}
+// 树：白绿色“云团树”（多个低模球拼一棵），实例化绘制；脚下着火就逐渐烧黑
+const trees=[]; let leafMesh, trunkMesh;
+{
+  const r=rng(29);
+  for (let k=0;k<46;k++){
+    let x,z; do { x=(r()*2-1)*10.6; z=(r()*2-1)*10.6; } while (Math.abs(x-riverX(z))<2.2 || Math.hypot(x+5,z-5)<3.2);
+    trees.push({ x, z, s: 0.7+r()*0.6, blobs: Array.from({length:5}, ()=>[ (r()-0.5)*1.8, 2.4+r()*1.2, (r()-0.5)*1.8, 0.8+r()*0.5 ]), burnt:0 });
+  }
+  const leafGeo = new THREE.IcosahedronGeometry(1, 1);
+  const leafMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, color: 0xffffff });
+  leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, trees.length*5);
+  trunkMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12,0.2,2.8,6).translate(0,1.4,0), new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 1 }), trees.length);
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler();
+  let li=0;
+  trees.forEach((t,i)=>{
+    trunkMesh.setMatrixAt(i, m.compose(new THREE.Vector3(t.x,0,t.z), q.identity(), new THREE.Vector3(t.s,t.s,t.s)));
+    for (const [bx,by,bz,br] of t.blobs){
+      e.set(r()*3, r()*3, r()*3);
+      leafMesh.setMatrixAt(li++, m.compose(new THREE.Vector3(t.x+bx*t.s, by*t.s, t.z+bz*t.s), q.setFromEuler(e), new THREE.Vector3(br,br*0.8,br).multiplyScalar(t.s*1.05)));
+    }
+  });
+  leafMesh.castShadow = trunkMesh.castShadow = true; leafMesh.receiveShadow = true;
+  island.add(leafMesh, trunkMesh);
+}
+const leafLive = new THREE.Color(0xdfe8d2), leafBurnt = new THREE.Color(0x1c1612), tmpC = new THREE.Color();
+function updateTrees(){
+  let li=0;
+  for (const t of trees){
+    const k = toCell(t.z)*N + toCell(t.x);
+    t.burnt = Math.max(t.burnt, fire.char[k]);
+    const glow = fire.burn[k];
+    for (let b=0;b<5;b++){ tmpC.copy(leafLive).lerp(leafBurnt, Math.min(1,t.burnt*1.3)); if (glow>0.05) tmpC.lerp(new THREE.Color(1.6,0.6,0.15), glow*0.6); leafMesh.setColorAt(li++, tmpC); }
+  }
+  leafMesh.instanceColor.needsUpdate = true;
+}
+// 灯笼：几盏不投影的点光源 + 发光小方块，夜景氛围的主角
+for (const [x,z] of [[-5,5],[-3.2,6.8],[3.5,-6],[7,2.5],[-8,-4]]){
+  const l=new THREE.PointLight(0xffc36e, 6, 7, 1.6); l.position.set(x,0.9,z); island.add(l);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.32,0.22), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); b.position.set(x,0.6,z); island.add(b);
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.6,5), new THREE.MeshStandardMaterial({ color:0x2b2118 })); p.position.set(x,0.3,z); island.add(p);
+}
+// 水灵（玩家）：发光小球 + 柔光
+const spirit = new THREE.Group();
+spirit.add(new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 14), new THREE.MeshStandardMaterial({ color: 0x8fe6e0, emissive: 0x3fb3ad, emissiveIntensity: 1.6 })));
+const spiritLight = new THREE.PointLight(0x7fe0da, 5, 6, 1.5); spiritLight.position.y = 0.6; spirit.add(spiritLight);
+spirit.position.set(-5, 0.5, 5); scene.add(spirit);
+
+// ---------------- 火焰公告板（实例化，加色混合）----------------
+const MAXF = 1400;
+const flameGeo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1.6).translate(0, 0.8, 0));
+const flameData = new Float32Array(MAXF*4);   // xyz + 强度
+flameGeo.setAttribute('aF', new THREE.InstancedBufferAttribute(flameData, 4));
+flameGeo.instanceCount = 0;
+const flameMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: fireUniforms,
+  vertexShader: `attribute vec4 aF; uniform float uTime; varying vec2 vUv; varying float vI, vS;
+    void main(){ vUv=uv; vI=aF.w; vS=fract(sin(dot(aF.xz,vec2(12.9898,78.233)))*43758.5453);
+      float h = (0.6+0.8*aF.w) * (0.85+0.25*sin(uTime*(9.0+vS*6.0)+vS*30.0));
+      vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+      vec3 wp = aF.xyz + right*position.x*1.1*h + vec3(0.,1.,0.)*position.y*h*0.8;
+      gl_Position = projectionMatrix*viewMatrix*vec4(wp,1.); }`,
+  fragmentShader: `varying vec2 vUv; varying float vI, vS; uniform float uTime;
+    void main(){ vec2 p=vUv*2.-1.; p.x*=1.0+vUv.y*1.4; p.x+=sin(vUv.y*6.+uTime*8.+vS*20.)*0.12*vUv.y;
+      float shape = smoothstep(1.,.1, length(vec2(p.x, (vUv.y-.35)*1.5)));
+      vec3 c = mix(vec3(1.,.45,.08), vec3(1.,.9,.55), smoothstep(.5,1.,shape));
+      gl_FragColor = vec4(c*shape*vI*0.55, 1.); }` });
+const flames = new THREE.Mesh(flameGeo, flameMat); flames.frustumCulled = false; scene.add(flames);
+function updateFlames(){
+  let n=0;
+  for (let j=0;j<N && n<MAXF;j+=2) for (let i=(j>>1)&1;i<N && n<MAXF;i+=2){
+    const b=fire.burn[j*N+i]; if (b<0.08) continue;
+    flameData.set([toWorld(i)+((i*7+j*13)%10)/40, 0.02, toWorld(j)+((i*11+j*5)%10)/40, b], n*4); n++;
+  }
+  flameGeo.attributes.aF.needsUpdate = true; flameGeo.instanceCount = n;
+}
+
+// 喷水粒子
+const sprayN=160, sprayPos=new Float32Array(sprayN*3), sprayVel=new Float32Array(sprayN*3), sprayLife=new Float32Array(sprayN);
+const sprayGeo=new THREE.BufferGeometry(); sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos,3));
+const spray=new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color:0xbff3f0, size:0.16, transparent:true, opacity:0.85, depthWrite:false }));
+spray.frustumCulled=false; scene.add(spray);
+
+// ---------------- 后期：泛光 + 暖调 + 暗角 + 颗粒 + 火势紧迫感 ----------------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.85);
+composer.addPass(bloom);
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uUrgency: { value: 0 }, uOn: { value: 1 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uUrgency, uOn; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    void main(){ vec4 s=texture2D(tDiffuse,vUv); vec3 c=s.rgb;
+      if (uOn > .5){
+        float l = dot(c, vec3(.299,.587,.114));
+        c = mix(c, c*vec3(1.,.985,.96)*1.03, smoothstep(.15,.9,l));               // 亮部偏暖
+        float d = length((vUv-.5)*vec2(1.,1.1));
+        c *= mix(1., .62, smoothstep(.35,.95,d));                                  // 暗角
+        float edge = smoothstep(.3,.85,d);
+        c = mix(c, vec3(l), edge*uUrgency*.45);                                     // 火大时边缘去饱和
+        c += vec3(.85,.27,.16) * edge*edge * uUrgency * .22;                        // 并泛红
+        c += (h(gl_FragCoord.xy + floor(uTime*24.)*7.) - .5) * .02 * (smoothstep(0.,.4,l)+.3); // 动态颗粒
+      }
+      gl_FragColor = vec4(c, s.a); }` });
+composer.addPass(grade);
+composer.addPass(new OutputPass());
+
+// ---------------- 输入 / 主循环 ----------------
+const keys = {};
+addEventListener('keydown', e => { keys[e.code]=true;
+  if (e.code==='KeyF'){ const r=Math.random; ignite((r()*2-1)*9, (r()*2-1)*9, 0.6); }
+  if (e.code==='KeyR'){ fireReset(); trees.forEach(t=>t.burnt=0); }
+  if (e.code==='Digit1'){ opt.narrow=!opt.narrow; placeCamera(); }
+  if (e.code==='Digit2'){ opt.bloom=!opt.bloom; }
+  if (e.code==='Digit3'){ opt.grade=!opt.grade; }
+});
+addEventListener('keyup', e => keys[e.code]=false);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); camera.aspect=innerWidth/innerHeight; placeCamera(); });
+
+let water = 1, sprayIdx = 0, simT = 0;
+function simulate(dt, auto){
+  simT += dt;
+  // 移动（相机斜 45°，所以把 WASD 旋转到屏幕方向）
+  let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0), mz=(keys.KeyS?1:0)-(keys.KeyW?1:0);
+  const c=Math.cos(camState.yaw), s=Math.sin(camState.yaw);
+  let vx=mx*c+mz*s, vz=-mx*s+mz*c; const l=Math.hypot(vx,vz); if (l>0){ vx/=l; vz/=l; }
+  spirit.position.x = Math.max(-11.5, Math.min(11.5, spirit.position.x + vx*dt*4.2));
+  spirit.position.z = Math.max(-11.5, Math.min(11.5, spirit.position.z + vz*dt*4.2));
+  if (l>0) spirit.userData.dir = [vx, vz];
+  spirit.position.y = 0.5 + Math.sin(simT*2.2)*0.08;
+  if (inRiver(spirit.position.x, spirit.position.z)) water = Math.min(1, water + dt*0.6);   // 走进河里补水
+  const spraying = (keys.Space || auto) && water > 0;
+  if (spraying){
+    const [dx,dz] = spirit.userData.dir || [0.7,-0.7];
+    douse(spirit.position.x+dx*1.8, spirit.position.z+dz*1.8, 1.2, dt*2.5); water = Math.max(0, water - dt*0.12);
+    for (let k=0;k<4;k++){ const i=sprayIdx++%sprayN; sprayLife[i]=0.6;
+      sprayPos.set([spirit.position.x, spirit.position.y+0.2, spirit.position.z], i*3);
+      sprayVel.set([dx*5+(Math.random()-0.5), 2.2+Math.random(), dz*5+(Math.random()-0.5)], i*3); }
+  }
+  for (let i=0;i<sprayN;i++){ if (sprayLife[i]<=0){ sprayPos[i*3+1]=-99; continue; }
+    sprayLife[i]-=dt; sprayVel[i*3+1]-=9.8*dt; for (let a=0;a<3;a++) sprayPos[i*3+a]+=sprayVel[i*3+a]*dt; }
+  sprayGeo.attributes.position.needsUpdate = true;
+
+  fire.acc += dt; let stepped=false;
+  while (fire.acc >= STEP){ fire.acc -= STEP; fireStep(); stepped=true; }
+  if (stepped){ updateTrees(); updateFlames(); }
+}
+
+fireReset();
+ignite(4.5, -5.5, 0.8); ignite(-6.5, -6, 0.6);           // 开场两处起火
+let last = performance.now();
+if (frozen !== null){                                    // 离线快进到指定时刻再停住，截图稳定
+  for (let t=0;t<frozen;t+=1/30){ simulate(1/30, false); }
+  key.shadow.needsUpdate = true;
+}
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // 场景静态：阴影只算一次
+let urgency = 0;
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (frozen === null) simulate(dt, false);
+  const tShow = frozen ?? now/1000;
+  fireUniforms.uTime.value = tShow;
+  const frac = fire.total ? fire.burning / fire.total : 0;
+  urgency += (Math.min(1, frac*9) - urgency) * 0.05; if (frozen !== null) urgency = Math.min(1, frac*9);
+  grade.uniforms.uTime.value = tShow; grade.uniforms.uUrgency.value = urgency; grade.uniforms.uOn.value = opt.grade ? 1 : 0;
+  bloom.strength = opt.bloom ? 0.35 : 0;
+  spiritLight.intensity = 5 + Math.sin(tShow*3)*0.6;
+  document.getElementById('bar').innerHTML = `WATER ${(water*100|0)}%<br>BURNING ${fire.burning} · BURNT ${(fire.burnt/Math.max(1,fire.total)*100).toFixed(0)}%`;
+  composer.render();
+  window.__frames = (window.__frames||0) + 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
