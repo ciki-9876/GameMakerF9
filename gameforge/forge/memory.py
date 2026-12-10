@@ -8,7 +8,9 @@ import re
 from .core import WORKSHOP
 from .tools import tool, PROJ
 
-KINDS = {"preference": "偏好", "decision": "决定", "convention": "约定", "fact": "事实", "todo": "待办"}
+KINDS = {"preference": "偏好", "lesson": "教训", "decision": "决定", "convention": "约定", "fact": "事实", "todo": "待办"}
+FULL = ("偏好", "教训", "决定")          # always go into the prompt whole, however long the memory gets
+
 HEAD = "# 项目记忆\n\n所有会话共用。工匠每轮都会读；长期有效的偏好、决定、约定写在这里，临时的事不写。\n"
 LIMIT = 6000
 
@@ -85,14 +87,65 @@ def save_text(project, text):
     return {"saved": True, "entries": len(entries(project))}
 
 
-def for_prompt(project):
-    """The memory as it goes into the craftsman's instructions (newest kept when it is long)."""
-    t = read(project).strip()
-    if not t:
-        return ""
-    if len(t) > LIMIT:
-        t = "（较早的记忆省略）\n" + t[-LIMIT:]
-    return t
+def _sections(text):
+    """[(heading or None, [lines])] in file order; the preamble before the first '## ' is section None."""
+    out = [(None, [])]
+    for line in text.splitlines():
+        m = re.match(r"^##\s+(.+?)\s*$", line)
+        if m:
+            out.append((m.group(1), []))
+        else:
+            out[-1][1].append(line)
+    return out
+
+
+def for_prompt(project, limit=None):
+    """The memory as it goes into the craftsman's instructions. Preferences, lessons and decisions always go in whole;
+    the other sections (conventions, facts, todos, anything the user added) share what is left of the limit, keeping each
+    section's newest lines (new entries are appended at the end) and never cutting a line in half."""
+    return _fit(read(project), limit or LIMIT)[0]
+
+
+def _fit(text, limit):
+    secs = [(hd, [l for l in lines if l.strip()]) for hd, lines in _sections(text.strip())]
+    secs = [(hd, ls) for hd, ls in secs if hd is not None and ls]   # the file header is not needed
+    if not secs:
+        return "", 0
+    block = lambda hd, ls: f"## {hd}\n" + "\n".join(ls)
+    full = [(hd, ls) for hd, ls in secs if hd in FULL]
+    left = limit - sum(len(block(hd, ls)) + 2 for hd, ls in full)
+    rest = [(hd, ls) for hd, ls in secs if hd not in FULL]
+    keep, dropped = {}, 0
+    # share the room round-robin from the newest line of every trimmable section, so one long section can't starve the rest
+    idx = {hd: len(ls) for hd, ls in rest}
+    for hd, ls in rest:
+        left -= len(block(hd, [])) + 2
+    progress = True
+    while progress:
+        progress = False
+        for hd, ls in rest:
+            i = idx[hd]
+            if i and len(ls[i - 1]) + 1 <= left:
+                idx[hd], left, progress = i - 1, left - len(ls[i - 1]) - 1, True
+    parts = []
+    for hd, ls in secs:
+        if hd in FULL:
+            parts.append(block(hd, ls))
+            continue
+        kept = ls[idx[hd]:]
+        dropped += idx[hd]
+        if kept:
+            parts.append(block(hd, (["（较早的 %d 条省略，完整内容见 memory.md）" % idx[hd]] if idx[hd] else []) + kept))
+        elif ls:
+            parts.append(block(hd, ["（%d 条省略，完整内容见 memory.md）" % len(ls)]))
+    return "\n\n".join(parts), dropped
+
+
+def stats(project):
+    """How full the memory is, for the studio: over=True means some lines no longer reach the craftsman (该整理了)."""
+    t = read(project)
+    _, dropped = _fit(t, LIMIT)
+    return {"chars": len(t.strip()), "limit": LIMIT, "dropped": dropped, "over": dropped > 0}
 
 
 @tool("memory_read", "Read the project memory: lasting preferences, decisions and conventions shared by every chat of "
@@ -105,7 +158,9 @@ def t_read(args):
 
 @tool("memory_note", "Remember something for every future chat of this project: a lasting user preference (美术方向, "
       "命名, 语气), a decision and its reason, a convention, a fact about the project, or a todo the user deferred. "
-      "One short sentence in Chinese. Don't store temporary or one-off things.",
+      "A lesson (kind=lesson) is a working principle learned the hard way (e.g. 改数值前先跑模拟). Preferences, lessons and "
+      "decisions always reach every chat in full; keep them few and short. One short sentence in Chinese. Don't store "
+      "temporary or one-off things; open questions for the user go to decision_open instead.",
       {"project": PROJ, "text": {"type": "string"},
        "kind": {"type": "string", "enum": list(KINDS), "default": "fact"}}, ["text"])
 def t_note(args):
@@ -116,3 +171,7 @@ def t_note(args):
       {"project": PROJ, "match": {"type": "string"}}, ["match"])
 def t_forget(args):
     return forget(args.get("project", ""), args["match"])
+
+
+# the ledger and the collaboration records register their tools when memory is loaded (tools.load_all imports memory)
+from . import ledger, collab  # noqa: E402,F401

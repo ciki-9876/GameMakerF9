@@ -40,8 +40,12 @@ When the message starts with 【本轮绑定模块：名称（id）】:
 ## Project memory
 
 `projects/<p>/memory.md`, shared by every chat of the project and already in your instructions each turn. Follow it.
-- `memory_note(text, kind)` when the user states something lasting: preference (美术方向、语气、命名), decision (and
-  why), convention, fact about the project, or a todo they deferred. One short Chinese sentence. Not for one-off asks.
+- `memory_note(text, kind)` when the user states something lasting: preference (美术方向、语气、命名), lesson (a working
+  principle learned the hard way, e.g. 改数值前先跑模拟), decision (and why), convention, fact about the project, or a
+  todo they deferred. One short Chinese sentence. Not for one-off asks; open questions go to `decision_open` instead
+  (skill gameforge-collab).
+- Preferences, lessons and decisions always reach every chat whole; conventions, facts and todos keep their newest
+  lines when the memory is long (the studio's 🧠 shows 该整理了 then). Keep the always-whole kinds short.
 - `memory_forget(match)` when they change their mind. Don't duplicate what the design docs already say.
 
 ## Blueprints (设计图纸)
