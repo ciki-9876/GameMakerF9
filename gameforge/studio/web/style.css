@@ -803,8 +803,8 @@ button.seal:hover { transform: translateY(-2px); box-shadow: var(--edge), 0 0 0 
 .spark .vizsvg { background: none; box-shadow: none; padding: 2px 0 0; }
 .langbars { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
 .langbar { display: grid; grid-template-columns: 40px 1fr 70px; gap: 8px; align-items: center; font-size: 12px; }
-.langbar .bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; }
-.langbar .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--leaf), var(--mint)); }
+.langbar .lbar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.langbar .lbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--leaf), var(--mint)); }
 .codelist { display: flex; flex-direction: column; gap: 4px; }
 .codefile { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: var(--r-s); border: 0; background: rgba(15, 11, 25, .55); box-shadow: var(--edge); color: var(--text); cursor: pointer; text-align: left; text-decoration: none; }
 .codefile:hover { box-shadow: var(--edge), 0 0 0 1px var(--gold); }
@@ -868,3 +868,40 @@ button.seal:hover { transform: translateY(-2px); box-shadow: var(--edge), 0 0 0 
 .modhead > .grow { flex: 1 1 280px; min-width: 0; }
 .modstat, .modact .btn { white-space: nowrap; }
 .modact { margin-left: auto; }
+/* layout fixes found by the full-page audit */
+.modpage, .modsec, .modtable { min-width: 0; max-width: 100%; }
+.modtable pre, .dgrid pre { max-width: 100%; max-height: 320px; overflow: auto; background: var(--well-bg); color: var(--bone); padding: 10px; border-radius: 8px; font-size: 11px; }
+.lvcard { display: flex; flex-wrap: wrap; }
+.lvcard > canvas { flex: 1 1 240px; min-width: 0; align-self: flex-start; }
+.lvcard > div { flex: 1 0 170px; }
+.sealgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.sealgrid > * { min-width: 0; }
+.hlist { overflow-x: hidden; }
+.hitem { grid-template-columns: 14px minmax(0, 1fr); }
+.hitem > * { min-width: 0; }
+.dbar { flex-wrap: wrap; }
+.dbar b, .dbar .note { white-space: nowrap; }
+.phead { flex-wrap: wrap; }
+.phead > div:not(.acts) { flex: 1 1 260px; min-width: 0; }
+.bar { gap: 12px; }
+@media (max-width: 900px) {
+  .bar { flex-wrap: wrap; padding: 10px 14px; row-gap: 8px; }
+  .bar .logo small, .bar .lvl .xp { display: none; }
+}
+@media (max-width: 560px) {
+  .bar { position: static; }
+  .phead h1 { font-size: 28px; }
+  .phead .acts { margin-left: 0; justify-content: flex-start; }
+}
+button.seal { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .libbody { grid-template-columns: minmax(0, 1fr); }
+  .hbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: 35% minmax(0, 1fr); }
+  .hbox.wb .hbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow: auto; }
+  .hbox .mhd span { display: none; } .hbox .mhd b { flex: 1; }
+}
+@media (max-width: 480px) { .chat .hd { flex-wrap: wrap; } .chat .hd .grow { flex: 1 1 160px; } }
+/* data tables outside the paper reader (module pages) keep ink-on-paper colours */
+.dgrid { color: var(--paper-ink); }
+.dgrid .btn:not(.hot) { background: rgba(90, 47, 42, .1); color: var(--paper-head); box-shadow: none; }
+.cart h3 { line-height: 1.4; }
