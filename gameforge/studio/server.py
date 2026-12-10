@@ -318,6 +318,11 @@ def project_view(p):
     v["platform"] = v["manifest"].get("platform", "godot")
     sid = ART.get(p)
     v["art_style"] = {"id": sid, "label": ART.STYLES[sid]["label"], "icon": ART.STYLES[sid]["icon"]} if sid else None
+    try:                                         # project invariants (phase B): the head shows「守住不变量」when any
+        from forge import invariants as INVS
+        v["invariants"] = sum(1 for r in INVS.rows(p) if r.get("status", "active") == "active")
+    except Exception:
+        v["invariants"] = 0
     if v["platform"] == "web" and (root / "web" / "index.html").exists():
         v["play_url"] = f"/play/{p}/"
     v["exports"] = exports_of(p)
@@ -387,7 +392,7 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
     m = manifest(project)
     plat = m.get("genre") == "platformer"
     if not planned:
-        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps])
+        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps or (a == "qa" and "invariants" in steps)])
     if "concept" in steps:
         emit(job, "stage", stage="concept", state="run")
         for c in created or [x["path"] for x in project_view(project)["design"]]:
@@ -473,6 +478,17 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
         imp = call("godot_import", project=project)
         emit(job, "item", stage="engine", kind="import", name="导入资源", ok=imp["check"]["passed"], files=imp["copied"])
         emit(job, "stage", stage="engine", state="done")
+    if "invariants" in steps:                      # every invariant, slow ones included (the head's button)
+        emit(job, "stage", stage="qa", state="run")
+        from forge import invariants as INVS
+        res = INVS.check(project, "all")
+        for x in res["results"]:
+            emit(job, "gate", stage="qa", gate=f"不变量 {x['id']}", ok=x["ok"] is not False, skipped=x["ok"] is None,
+                 detail=f"{x['statement']}：{x['detail']}" + (f"（证据 {x['evidence']}）" if x["evidence"] else ""), seconds=0,
+                 criteria=[x["statement"]], process=[f"{x['tier']} 级，invariant_check"], items=[])
+        if not res["results"]:
+            emit(job, "log", text="还没有登记项目不变量：结论被接受后让工匠用 invariant_add 登记")
+        emit(job, "stage", stage="qa", state="done", passed=res["passed"])
     if "qa" in steps:
         emit(job, "stage", stage="qa", state="run")
 

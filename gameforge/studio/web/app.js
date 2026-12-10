@@ -587,6 +587,7 @@ class ProjectView {
         v.platform === "web" ? h("span", { class: "tag web" }, "网页") : null,
         this.v ? h("button", { class: "btn", title: v.platform === "web" ? "在默认浏览器里打开" : "用 Godot 在本机窗口里运行", onclick: () => this.runLocal() }, "▶ 在本机运行") : null,
         h("button", { class: "btn", onclick: () => this.rebuild(["qa"]) }, "重新验收"),
+        v.invariants ? h("button", { class: "btn", title: "跑全部项目不变量（包括平时不在验收里跑的慢项），结果逐条显示", onclick: () => this.rebuild(["invariants"]) }, `🛡 守住不变量 ${v.invariants}`) : null,
         this.studio ? h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(["assets", "design", "godot", "qa"]); } }, "⚙ 构建并验收")
           : h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(); } }, "🔥 重新锻造")));
   }
