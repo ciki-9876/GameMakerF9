@@ -1,0 +1,43 @@
+---
+name: gameforge-art-style
+description: The art style a gameforge project is built in — the catalog of every style the workshop can make (2D pixel, voxel 3D pixel, low-poly 3D, toon 3D, painted 3D, TSL stylized PBR 3D, cloud realistic, cloud anime), choosing or changing a project's style (art_style_list, art_style_set), the style bible doc ART-STYLE, and checking assets against the style (art_style_check, read by the QA 资产 gate). Use when the user picks, asks about or changes the look of the game, when the instructions carry a 美术风格 section, and before planning any batch of art assets.
+---
+
+# Art style (gameforge-art-style)
+
+A free-creation project can have one art style, chosen in the studio's 自由创作 form (美术风格) or later in chat.
+The style is the **main basis for every asset plan**: which tools make the assets, which skill to read, what the
+self-checks are, and what must not be mixed in. No style chosen = nothing changes (pick tools by need, default
+pixel palette `gameforge/styles/ember.json`).
+
+## The catalog (`art_style_list`, code in forge/art_style.py, overview in docs/ART_STYLES.md)
+
+| id | style | made by | skill | platforms |
+|---|---|---|---|---|
+| `pixel` | 2D 像素（Endesga-32 色阶） | char_render, voxel_render, vfx_render, ui_render, env_kit | gameforge-pixel-assets | web, godot |
+| `voxel` | 体素 3D 像素（.vox/.gltf + 像素图） | voxel_render (+ char/vfx/ui) | gameforge-pixel-assets | web, godot |
+| `lowpoly` | 低多边形 3D | lowpoly_render | gameforge-3d-styles | godot (web uses the renders) |
+| `toon` | 卡通渲染 3D | toon_render | gameforge-3d-styles | godot (web uses the renders) |
+| `painted` | 彩绘 3D（three.js） | kits/three/painted.js | gameforge-3d-painted | web only |
+| `tsl` | 风格化 PBR 3D（WebGPU/TSL） | kits/three/tsl-world.js | gameforge-3d-tsl | web only |
+| `realistic` | 写实（云端） | cloud_generate style=realistic | gameforge-3d-styles | job files only |
+| `anime` | 二次元（云端） | cloud_generate style=anime (+ toon_render stand-ins) | gameforge-3d-styles | job files only |
+
+`available` / `note` in the list say what this machine can do now: painted and tsl need their three.js kit on main
+(3D plan phase H, cloud PR #2); realistic and anime only write job files until a provider is approved.
+Camera (chase / orbit / MOBA / diorama) and gameplay are separate choices, not part of the style.
+
+## Choosing or changing
+`art_style_set project=<p> style=<id>` (or `style=none` to clear) writes `project.json` `art_style`, rewrites the
+style bible `design/content/art-style.md` (id ART-STYLE, generated, keeps its「项目补充」section) and records a
+project-memory decision. From then on the craftsman's instructions carry a 美术风格 section every turn.
+A style that does not fit the platform (painted/tsl on Godot) is refused: tell the user and suggest the web platform.
+
+## Working in a style
+1. Before a batch of art, read the style's skill and write the plan in its terms (tools, recipes, sizes).
+2. Make assets only with the style's tools; another style's assets only when the user asks — then name the asset in
+   ART-STYLE「项目补充」 (that is how art_style_check knows it was agreed) and write “偏离风格：…” in the report.
+3. After the batch run `art_style_check project=<p>`: it classifies each asset folder (pixel / voxel / lowpoly / toon)
+   from its files, checks platform fit, cloud job styles and that ART-STYLE exists, and writes
+   `assets/style_check.txt`, which the QA 资产 gate counts like every other `*_check.txt`.
+4. New rules about the look (main colours, banned colours, proportions, references) go into ART-STYLE「项目补充」.

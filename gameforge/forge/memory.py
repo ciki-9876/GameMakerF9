@@ -174,4 +174,4 @@ def t_forget(args):
 
 
 # the ledger and the collaboration records register their tools when memory is loaded (tools.load_all imports memory)
-from . import ledger, collab  # noqa: E402,F401
+from . import ledger, collab, art_style  # noqa: E402,F401

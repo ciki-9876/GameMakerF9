@@ -9,7 +9,7 @@ description: Run the whole project's acceptance check in one command (asset chec
 
 | Gate | What must hold |
 |---|---|
-| 资产 | every assets/*/*_check.txt has no FAIL (palette, frame size, silhouette, directions, audio) |
+| 资产 | every assets/*/*_check.txt has no FAIL (palette, frame size, silhouette, directions, audio); with an art style chosen also assets/style_check.txt from art_style_check (assets follow the style) |
 | 数据引用 | every enemy has a sprite, every room legend id exists |
 | 设计文档 | design_lint 8/8 |
 | 设计审查 | design_review has no 严重 finding (vision + pillars each supported by a system, core loop exists, dark-pattern baseline); 建议/提示 are listed in review/DESIGN_REVIEW.md |

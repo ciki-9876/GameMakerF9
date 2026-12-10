@@ -508,6 +508,18 @@ h2.sec small { font: 12px var(--sans); color: var(--faint); }
 .plat button.on { color: var(--night); background: linear-gradient(180deg, #b8f5a8, var(--mint)); box-shadow: 0 4px 16px rgba(99, 199, 77, .3); }
 .plat button[data-p="godot"].on { background: linear-gradient(180deg, #9fd4ff, var(--blue)); box-shadow: 0 4px 16px rgba(0, 153, 219, .3); }
 .plat button:disabled { opacity: .35; cursor: not-allowed; }
+/* 自由创作：美术风格选择 */
+.stylepick { display: flex; align-items: flex-start; gap: 6px; padding: 10px 6px 0; flex-wrap: wrap; }
+.stylepick > span { font-size: 11px; color: var(--faint); margin: 8px 4px 0 0; letter-spacing: 1px; }
+.stylepick .styles { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.stylepick button { display: flex; align-items: baseline; gap: 5px; padding: 6px 11px; border-radius: 10px; color: var(--dim); background: rgba(15, 11, 25, .5); box-shadow: var(--edge); transition: color .2s, background .2s, transform .15s; }
+.stylepick button i { font-style: normal; font-size: 12px; } .stylepick button b { font: 13px var(--pix); } .stylepick button small { font-size: 10px; opacity: .7; }
+.stylepick button:hover:not(:disabled) { color: var(--text); transform: translateY(-1px); }
+.stylepick button.on { color: var(--night); background: linear-gradient(180deg, #ffd9a0, var(--gold, #feae34)); box-shadow: 0 4px 16px rgba(254, 174, 52, .3); }
+.stylepick button.pending:not(.on) { opacity: .7; }
+.stylepick button:disabled { opacity: .3; cursor: not-allowed; }
+.stylepick .styleinfo { flex-basis: 100%; margin: 6px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--faint); min-height: 1.6em; }
+.tag.artstyle { color: var(--gold, #feae34); background: rgba(254, 174, 52, .1); box-shadow: inset 0 0 0 1px rgba(254, 174, 52, .35); }
 .tag.web { color: var(--mint); background: rgba(99, 199, 77, .12); box-shadow: inset 0 0 0 1px rgba(99, 199, 77, .35); }
 .webplay .playbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .webplay .playbar .grow { flex: 1; }
