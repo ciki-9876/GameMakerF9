@@ -33,12 +33,12 @@
 - [x] A7 bench `long` 第 1–2 轮，两个后端验收 · 提交 `8662aa1`
 
 **阶段 B　实验与不变量（网页）**
-- [ ] B1 网页引擎约定 + 卡牌、横版参考 `sim_*.mjs`
-- [ ] B2 `experiment_run`（sim 块 `kind: game`、并行分种子、区间、快照、进度、续跑）
-- [ ] B3 `experiment_compare`
-- [ ] B4 项目不变量（登记表、invariant_add、QA「测试与试玩」关子项）
-- [ ] B5 《烬塔》EXP-01、EXP-02 与两个不变量
-- [ ] B6 bench `long` 第 3–5 轮，两个后端验收
+- [x] B1 网页引擎约定 + 卡牌、横版参考 `sim_*.mjs` · 提交 `8dcdaeb`
+- [x] B2 `experiment_run`（sim 块 `kind: game`、并行分种子、区间、快照、进度、续跑） · 提交 `8dcdaeb`
+- [x] B3 `experiment_compare` · 提交 `8dcdaeb`
+- [x] B4 项目不变量（登记表、invariant_add、QA「测试与试玩」关子项） · 提交 `8dcdaeb`
+- [x] B5 《烬塔》EXP-01、EXP-02 与两个不变量 · 提交 `8dcdaeb`
+- [ ] B6 bench `long` 第 3–5 轮，两个后端验收 · 进行中 · 阶段 B 线程
 
 **阶段 C　美术与音频上限**
 - [ ] C1 风格圣经 style_bible / style_check（先写《烬塔》；预留 3D 字段，见 H）
@@ -79,6 +79,9 @@
 - [ ] H5 面板 3D 查看器、参数表单、素材库 3D 分类（等面板布局改版合并后）
 - [ ] H6 3D 技能与提示词
 - [ ] H7 双后端验收 + PROGRESS
+
+**插单　自由创作美术风格**（用户 2026-12-10 提出，清单见 `docs/ART_STYLES.md`）
+- [ ] S1 自由创作「美术风格」选择：8 种风格清单、art_style_list/set/check、风格圣经 ART-STYLE、每轮注入、QA 资产关 · 进行中 · 风格选择线程（双后端验收中）
 
 **阶段 I　游戏优质 AIGC 探针**（详见第 4 节阶段 I）
 - [x] I1 最小版：probe 模块 9 个工具、GitHub + Hacker News 信源、六维打分与纯代码加权、探针库、每周简报、转案例研究入口、测试与技能 · PR #3 待合并

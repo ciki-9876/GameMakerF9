@@ -1,0 +1,25 @@
+{
+ "title": "烧牌回合占比",
+ "hypothesis": "聪明机器人在 20%–40% 的回合里烧牌：常用，但不是每回合都烧",
+ "entry": "sim_duel.mjs",
+ "seeds": 400,
+ "arms": [
+  {
+   "name": "on"
+  }
+ ],
+ "metrics": [
+  "burn_share",
+  "won"
+ ],
+ "targets": [
+  {
+   "metric": "burn_share",
+   "arm": "on",
+   "min": 0.2,
+   "max": 0.4
+  }
+ ],
+ "name": "EXP-02",
+ "kind": "game"
+}

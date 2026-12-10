@@ -34,6 +34,7 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   GET  /api/decisions/<p>                 the decisions waiting for the user (待你决定); answers go in as 【答复 Dxx】 messages
   GET  /api/memory/<p>; POST /api/memory {project, text}; /api/memory/note {project, text, kind}; /api/memory/forget
   GET  /api/modules/<p>                   modules with their docs, tables, assets, code; POST /api/modules/enable
+  GET  /api/styles?platform=             art styles the workshop can make (forge/art_style.py); POST /api/style {project, style}
   GET  /api/code?project=&path=           a code/ file, read-only, for the module page
   GET  /api/blueprints[/<id>]             设计图纸 library; POST /api/blueprint/save {project, module} (job),
        /api/blueprint/apply {project, id} (job), /api/blueprint/remove {id}
@@ -79,6 +80,7 @@ from forge import modules as MODS  # noqa: E402
 from forge import memory as MEM  # noqa: E402
 from forge import ledger as LEDGER, collab as COLLAB  # noqa: E402
 from forge import blueprints as BP  # noqa: E402
+from forge import art_style as ART  # noqa: E402
 import chats as CH  # noqa: E402
 
 forge_tools.load_all()
@@ -314,6 +316,13 @@ def project_view(p):
     v["design"] = docs
     v["column_options"] = column_options(p)
     v["platform"] = v["manifest"].get("platform", "godot")
+    sid = ART.get(p)
+    v["art_style"] = {"id": sid, "label": ART.STYLES[sid]["label"], "icon": ART.STYLES[sid]["icon"]} if sid else None
+    try:                                         # project invariants (phase B): the head shows「守住不变量」when any
+        from forge import invariants as INVS
+        v["invariants"] = sum(1 for r in INVS.rows(p) if r.get("status", "active") == "active")
+    except Exception:
+        v["invariants"] = 0
     if v["platform"] == "web" and (root / "web" / "index.html").exists():
         v["play_url"] = f"/play/{p}/"
     v["exports"] = exports_of(p)
@@ -383,7 +392,7 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
     m = manifest(project)
     plat = m.get("genre") == "platformer"
     if not planned:
-        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps])
+        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps or (a == "qa" and "invariants" in steps)])
     if "concept" in steps:
         emit(job, "stage", stage="concept", state="run")
         for c in created or [x["path"] for x in project_view(project)["design"]]:
@@ -469,6 +478,17 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
         imp = call("godot_import", project=project)
         emit(job, "item", stage="engine", kind="import", name="导入资源", ok=imp["check"]["passed"], files=imp["copied"])
         emit(job, "stage", stage="engine", state="done")
+    if "invariants" in steps:                      # every invariant, slow ones included (the head's button)
+        emit(job, "stage", stage="qa", state="run")
+        from forge import invariants as INVS
+        res = INVS.check(project, "all")
+        for x in res["results"]:
+            emit(job, "gate", stage="qa", gate=f"不变量 {x['id']}", ok=x["ok"] is not False, skipped=x["ok"] is None,
+                 detail=f"{x['statement']}：{x['detail']}" + (f"（证据 {x['evidence']}）" if x["evidence"] else ""), seconds=0,
+                 criteria=[x["statement"]], process=[f"{x['tier']} 级，invariant_check"], items=[])
+        if not res["results"]:
+            emit(job, "log", text="还没有登记项目不变量：结论被接受后让工匠用 invariant_add 登记")
+        emit(job, "stage", stage="qa", state="done", passed=res["passed"])
     if "qa" in steps:
         emit(job, "stage", stage="qa", state="run")
 
@@ -847,6 +867,9 @@ def job_agent(job, req):
     prompt = load_prompt("pro" if m.get("genre") == "custom" else "agent")
     code_rules = load_prompt("code_web" if m.get("platform") == "web" else "code_godot").format(p=p)
     system = prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules)
+    look = ART.for_prompt(p)
+    if look:
+        system += "\n\n## 美术风格（资产方案的主要依据，风格圣经 design/content/art-style.md）\n" + look
     mem = MEM.for_prompt(p)
     system += ("\n\n## 项目记忆（所有会话共用，来自 projects/" + p + "/memory.md）\n" + mem) if mem else \
         ("\n\n## 项目记忆\n还没有。用户说出长期有效的偏好、决定或约定时，用 memory_note 记下来。")
@@ -1068,6 +1091,12 @@ def job_create(job, req):
     r = call("project_new", project=project, title=title, title_en=req.get("title_en") or title, genre="custom",
              platform=req.get("platform") or "godot", brief=req.get("brief", ""), tagline=req.get("brief", "")[:14], tagline_en=req.get("title_en") or title)
     badge(job, "first_spark")
+    if req.get("art_style") and str(req["art_style"]) not in ART.NONE:
+        try:
+            st = ART.set_style(project, str(req["art_style"]))
+            emit(job, "log", text=f"美术风格：{st['label']}" + (f"（{st['note']}）" if st.get("note") else ""))
+        except ValueError as e:
+            emit(job, "log", text=f"风格没设上：{e}")
     run_build(job, project, created=r["created"])
     gain(job, "project", why="新的创作项目")
     return project
@@ -1232,6 +1261,9 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self._safe(PROJECTS / parts[0] / "playtest" / "kit", parts[1] or "index.html")
+        if path == "/api/styles":
+            qs = parse_qs(u.query)
+            return self._json({"styles": ART.catalog(qs.get("platform", [None])[0] or None)})
         if path == "/api/projects":
             ps = sorted((d.name for d in PROJECTS.iterdir() if d.is_dir() and not d.name.startswith(".")),
                         key=lambda p: -project_card(p)["updated"])
@@ -1399,7 +1431,7 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, KeyError) as e:
                 return self._json({"error": str(e)}, 400)
             return self.send_error(404)
-        if path.startswith(("/api/chats/", "/api/memory", "/api/modules/", "/api/blueprint/remove")):
+        if path.startswith(("/api/chats/", "/api/memory", "/api/modules/", "/api/blueprint/remove", "/api/style")):
             p = str(req.get("project", ""))
             try:
                 if path == "/api/blueprint/remove":
@@ -1424,6 +1456,8 @@ class H(BaseHTTPRequestHandler):
                     return self._json(MEM.note(p, str(req.get("text", "")), str(req.get("kind", "fact"))))
                 if path == "/api/memory/forget":
                     return self._json(MEM.forget(p, str(req.get("match", ""))))
+                if path == "/api/style":
+                    return self._json(ART.set_style(p, str(req.get("style", ""))))
                 if path == "/api/modules/enable":
                     return self._json({"enabled": MODS.enable(p, str(req.get("module", "")), req.get("on", True) is not False)})
             except ValueError as e:

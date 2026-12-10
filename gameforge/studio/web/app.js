@@ -304,6 +304,38 @@ function platformPick(getGenre) {
   el.sync = sync; sync();
   return el;
 }
+/* free creation: the art style every later asset plan follows (forge/art_style.py); "不选" keeps today's behaviour */
+function stylePick(getPlatform) {
+  const el = h("div", { class: "stylepick" }, h("span", {}, "美术风格"));
+  const row = h("div", { class: "styles" });
+  const info = h("p", { class: "styleinfo" });
+  el.append(row, info);
+  let list = [], cur = localStorage.getItem("studio.artStyle") || "";
+  const show = () => {
+    const s = list.find((x) => x.id === cur);
+    $$("button", row).forEach((b) => b.classList.toggle("on", b.dataset.s === cur));
+    info.textContent = s ? `${s.summary}　对标：${s.benchmark}${s.note ? "　·　" + s.note : ""}` : "不选：工匠按需求挑工具，默认像素调色板。选了以后，资产方案、工具、技能和自检都按这个风格走，之后也能在对话里换。";
+    el.value = s && !s.disabled ? cur : "";
+  };
+  const draw = () => {
+    row.replaceChildren(h("button", { "data-s": "", onclick: () => { cur = ""; localStorage.setItem("studio.artStyle", ""); show(); Sound.click(); } }, h("b", {}, "不选")),
+      ...list.map((s) => {
+        s.disabled = !s.available && /只支持/.test(s.note || "");
+        const b = h("button", { "data-s": s.id, class: "fam-" + s.family + (s.available ? "" : " pending"), title: s.note || s.summary, disabled: s.disabled,
+          onclick: () => { cur = s.id; localStorage.setItem("studio.artStyle", s.id); show(); Sound.click(); } },
+          h("i", {}, s.icon), h("b", {}, s.label), s.cloud ? h("small", {}, "云端") : !s.available ? h("small", {}, "待接入") : null);
+        return b;
+      }));
+    if (list.find((x) => x.id === cur)?.disabled) cur = "";
+    show();
+  };
+  el.sync = async () => {
+    try { list = (await api.get("/api/styles?platform=" + encodeURIComponent(getPlatform() || ""))).styles || []; } catch { list = []; }
+    draw();
+  };
+  el.sync();
+  return el;
+}
 const Home = {
   genre: "platformer",
   mode: localStorage.getItem("studio.mode") || "forge",
@@ -345,13 +377,15 @@ const Home = {
       Sound.init(); Sound.whoosh(); setTimeout(() => Sound.chord(64), 200); burstAt(fGo, 90, [PAL.sky, PAL.blue, PAL.fly]); Embers.heat(1);
       fGo.disabled = true; fGo.textContent = "备料中…";
       const t = fTitle.value.trim() || fPitch.value.trim().slice(0, 6);
-      const r = await api.post("/api/create", { title: t, title_en: fEn.value.trim(), brief: fPitch.value.trim(), platform: fPlat.value });
+      const r = await api.post("/api/create", { title: t, title_en: fEn.value.trim(), brief: fPitch.value.trim(), platform: fPlat.value, art_style: fStyle.value || "" });
       W.mine.add(r.job);
       if (fSeed.checked && fPitch.value.trim()) (W.seed ||= {})[r.job] = `这是我的玩法构想：${fPitch.value.trim()}\n先和我把玩法框架定下来：写进愿景和核心循环文稿，把第一批任务排上看板，再告诉我需要我拍板的点。`;
       if (W.planned?.[r.job]) location.hash = "#/p/" + W.planned[r.job];
     };
     const fPlat = platformPick(() => "custom");
-    const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo), fPlat,
+    const fStyle = stylePick(() => fPlat.value);
+    fPlat.addEventListener("click", () => fStyle.sync());
+    const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo), fPlat, fStyle,
       h("label", { class: "custom" }, fSeed, h("span", {}, "开工后让工匠先把构想整理成愿景、核心循环和任务看板"), h("small", {}, "之后美术、文稿、代码、测试都在对话里推进")));
     const freeIdeas = h("div", { class: "ideas" }, h("span", { class: "chip ghost" }, "原创玩法种子 →"),
       FREE_IDEAS.map((i) => h("button", { class: "chip", onclick: () => { fPitch.value = i.brief; fTitle.value = i.title; fEn.value = i.en; Sound.note(); fPitch.focus(); } }, i.title)));
@@ -549,9 +583,11 @@ class ProjectView {
       h("div", {}, h("h1", {}, v.title, h("small", {}, v.title_en || "")), h("p", {}, v.brief || "")),
       h("div", { class: "acts" },
         this.studio ? h("span", { class: "tag free" }, "自由创作") : null,
+        v.art_style ? h("span", { class: "tag artstyle", title: "美术风格：资产方案、工具和自检都按它走。想换就在对话里说，比如“换成低多边形风格”。风格细则在文稿 ART-STYLE。" }, v.art_style.icon + " " + v.art_style.label) : null,
         v.platform === "web" ? h("span", { class: "tag web" }, "网页") : null,
         this.v ? h("button", { class: "btn", title: v.platform === "web" ? "在默认浏览器里打开" : "用 Godot 在本机窗口里运行", onclick: () => this.runLocal() }, "▶ 在本机运行") : null,
         h("button", { class: "btn", onclick: () => this.rebuild(["qa"]) }, "重新验收"),
+        v.invariants ? h("button", { class: "btn", title: "跑全部项目不变量（包括平时不在验收里跑的慢项），结果逐条显示", onclick: () => this.rebuild(["invariants"]) }, `🛡 守住不变量 ${v.invariants}`) : null,
         this.studio ? h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(["assets", "design", "godot", "qa"]); } }, "⚙ 构建并验收")
           : h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(); } }, "🔥 重新锻造")));
   }

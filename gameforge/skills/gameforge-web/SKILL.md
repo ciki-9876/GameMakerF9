@@ -41,6 +41,13 @@ Tools (MCP `gameforge` or `gameforge/forge.sh <tool> key=value`):
 - Platformer web pack = exact port of the Godot integer-pixel physics (`game/sim.js` PixelBody), so routes planned by
   `platformer_levels` replay identically in Godot, in Node and in the browser.
 
+## Experiments (skill gameforge-experiment)
+- Keep logic away from drawing and take all randomness from `rng(seed)`, so a whole game can be replayed in Node.
+- `code/tests/sim_<name>.mjs` exports `run(config, seed)` → flat numbers / 0-1 flags of ONE bot-played game
+  (`{won: 1, turns: 7}`); same seed, same result. `tests/run.mjs` ignores `sim_*` files; `experiment_run` drives them
+  (many seeds, arms as data patches, parallel, 95% intervals). Packs ship `sim_duel.mjs` (cards) and
+  `sim_platformer.mjs` (platformer).
+
 ## In the panel
 The studio serves `/play/<p>/` from `projects/<p>/web/`; the project page's 试玩 tab embeds it (play yourself, watch the
 route bot, start at a level, new window, fullscreen).

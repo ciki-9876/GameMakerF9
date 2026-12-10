@@ -4,34 +4,38 @@
   "passed": true,
   "items": [
    {
-    "check": "资产全部自检通过",
+    "check": "设计文稿规范",
     "ok": true,
-    "detail": "17 组"
+    "detail": "== design:ember_spire: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 12, 'draft': 12}"
    },
    {
     "check": "网页版组装",
     "ok": true,
-    "detail": "12 个精灵、6 个数据文件"
+    "detail": "12 个精灵、7 个数据文件"
    }
   ]
  },
- "assets": {
-  "groups": 17,
-  "failed": [],
-  "board": "/Users/macbook/Applications/游戏工坊/projects/ember_spire/review/assets_board.png"
+ "story": false,
+ "export": {
+  "cards": 16,
+  "enemies": 4,
+  "fights": 5,
+  "strings": 55,
+  "invariants": 2,
+  "duel": 1
  },
  "web_new": {
   "web": "/Users/macbook/Applications/游戏工坊/projects/ember_spire/web",
   "genre": "cards",
   "files": {
    "core": 13,
-   "genre": 6,
+   "genre": 7,
    "own": 0
   },
   "sprites": 12,
   "images": 28,
-  "assets_copied": 57,
-  "data_files": 6,
+  "assets_copied": 0,
+  "data_files": 7,
   "url": "/play/ember_spire/",
   "check": {
    "passed": true,
@@ -43,5 +47,5 @@
    ]
   }
  },
- "seconds": 1.7
+ "seconds": 0.2
 }
