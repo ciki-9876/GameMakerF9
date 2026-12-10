@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export { THREE, mergeGeometries };
 
 // ---------- 随机与噪声（确定性，种子相同画面相同）----------
@@ -323,4 +324,20 @@ export function fxKeys(P, el, labels={ ink:'深度描边', kuw:'中景油画笔�
   const keys=Object.keys(labels); const draw=()=>{ el.innerHTML=keys.map((k,i)=>`<div class="${P.fx[k]?'':'off'}">${i+1} ${labels[k]}</div>`).join(''); };
   addEventListener('keydown',e=>{ const i=+e.key-1; if (i>=0 && i<keys.length && e.code.startsWith('Digit')){ P.setFx(keys[i]); draw(); } });
   const Q=new URLSearchParams(location.search); for (const k of keys) if (Q.get(k)==='0') P.setFx(k,false); draw(); return draw;
+}
+
+// ---------- 外部模型（Blender 等导出的 GLB）----------
+// 资源地址：页面可以在 window.__ASSETS 里放 data: URL（inline_kit.py 打单文件时会自动生成），否则按相对路径加载
+export const assetURL = (name) => (window.__ASSETS && window.__ASSETS[name]) || name;
+export function loadGLB(name){ return new Promise((ok, bad) => new GLTFLoader().load(assetURL(name), g => ok(g), undefined, bad)); }
+// 把 GLB 变成可驾驶的载具：名字以 wheelPrefix 开头的节点当车轮（原点要在轮心），其余是车身。
+// 返回 { car, body, wheels }，直接交给 createDriver().place()。frontNames 里的车轮会转向。
+export function vehicleFromGLB(gltf, { wheelPrefix='wheel_', frontNames=[], envIntensity=0.8, cast=true }={}){
+  const car=new THREE.Group(), body=new THREE.Group(); car.add(body); const wheels=[]; const src=gltf.scene;
+  src.traverse(o=>{ if (o.isMesh){ o.castShadow=cast; o.receiveShadow=true; [].concat(o.material).forEach(m=>{ m.envMapIntensity=envIntensity; }); } });
+  for (const o of [...src.children]){
+    if (o.name.startsWith(wheelPrefix)){ const pivot=new THREE.Group(), spin=new THREE.Group(); pivot.position.copy(o.position); o.position.set(0,0,0); spin.add(o); pivot.add(spin); car.add(pivot);
+      const bb=new THREE.Box3().setFromObject(o); wheels.push({ pivot, spin, r:(bb.max.y-bb.min.y)/2, front: frontNames.includes(o.name) }); }
+    else body.add(o); }
+  return { car, body, wheels };
 }

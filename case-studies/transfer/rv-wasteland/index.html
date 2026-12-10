@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="gf-assets" content="rv.glb">
 <title>迁移测试 1 · 末路房车（彩绘 3D 工具包）</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#b89a6a;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
@@ -41,7 +42,7 @@
  * 渲染器、后期（描边/油画笔触/泛光）、天空、树、草、PBR 贴图生成、载具操控、相机全部来自工具包。
  */
 import { THREE, rng, fbm, sstep, canvasTex, createPainted, ridges, toon, pbrTexture, makePath, ribbon, heightField,
-  plantTrees, grassTufts, scatter, profileBody, slopePanel, wheel, mats, createDriver, chaseCam, fxKeys } from 'gfkit/painted';
+  plantTrees, grassTufts, scatter, profileBody, slopePanel, wheel, mats, createDriver, chaseCam, fxKeys, loadGLB, vehicleFromGLB } from 'gfkit/painted';
 
 const Q = new URLSearchParams(location.search), frozen = Q.has('t') ? parseFloat(Q.get('t')) : null;
 const P = createPainted({ time: 'toxic', fov: 56, bloom: [0.3, 0.5, 1.35], ink: { near: 6, far: 110, amount: 0.8, lo: 0.06, hi: 0.16 }, envIntensity: 0.14 });
@@ -224,7 +225,11 @@ function buildRV(){
   rv.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
   return { rv, body, wheels };
 }
-const RV = buildRV(); scene.add(RV.rv);
+// 默认用 Blender 脚本建的模型（blender/build_rv.py → rv.glb）；?model=code 换回代码拼的旧版做对比
+const RV = Q.get('model') === 'code' ? buildRV() : (() => { return null; })();
+let RVM = RV;
+if (!RVM){ const g = await loadGLB('rv.glb'); const v = vehicleFromGLB(g, { frontNames: ['wheel_FL', 'wheel_FR'], envIntensity: 0.6 }); RVM = { rv: v.car, body: v.body, wheels: v.wheels }; }
+scene.add(RVM.rv);
 
 // ================= 玩法：开车、耗油、搜刮、到营地 =================
 const drv = createDriver({ accel: 5.2, boost: 5.2, brake: 10, drag: 0.05, wheelbase: 4.4, steerMax: 0.5, hand: 1.25, pitchK: 0.004, rollK: 0.003 });
@@ -249,9 +254,9 @@ function step(dt){
     if (l){ l.taken = true; l.obj.visible = false; game.fuel = Math.min(1, game.fuel + 0.22); game.loot++; toast('+ 燃油 22%'); } if (game.auto) keys.KeyE = false; }
   if (!game.arrived && Math.hypot(camp.position.x-st.x, camp.position.z-st.z) < 22){ game.arrived = true; toast('到达营地 · 今晚安全了'); }
 }
-function place(t){ drv.place(RV.rv, groundAt, { halfLen: 2.6, halfWid: 1.0, body: RV.body, wheels: RV.wheels }); RV.body.position.y = 0.05 + Math.sin(t*17)*0.006*Math.min(1, st.v/8); }
+function place(t){ drv.place(RVM.rv, groundAt, { halfLen: 2.6, halfWid: 1.0, body: RVM.body, wheels: RVM.wheels }); RVM.body.position.y = 0.05 + Math.sin(t*17)*0.006*Math.min(1, st.v/8); }
 if (frozen !== null){ for (let t = 0; t < frozen; t += 1/30){ step(1/30); place(t); } }
-place(0); cam.update(0, RV.rv.position, st.yaw, st.v, true, { yaw: +(Q.get('yaw')||2.3), dist: +(Q.get('dist')||13), h: +(Q.get('h')||3.2), lookH: 1.6, hoodH: 3.0 });
+place(0); cam.update(0, RVM.rv.position, st.yaw, st.v, true, { yaw: +(Q.get('yaw')||2.3), dist: +(Q.get('dist')||13), h: +(Q.get('h')||3.2), lookH: 1.6, hoodH: 3.0 });
 let last = performance.now();
 function frame(now){
   const dt = Math.min(0.05, (now-last)/1000); last = now; const t = frozen ?? now/1000;
@@ -260,8 +265,8 @@ function frame(now){
   for (const l of loot) if (!l.taken){ l.obj.userData.ring.material.opacity = 0.35 + 0.3*Math.sin(t*3 + l.i); }
   fire.userData.flames.forEach((f, k) => { f.scale.set(1, 0.8 + 0.35*Math.sin(t*9 + k*1.7) + 0.15*Math.sin(t*23 + k), 1); f.rotation.y = t*(0.5 + k*0.2); });
   fire.userData.light.intensity = 26 + Math.sin(t*13)*5 + Math.sin(t*7.3)*4;
-  cam.update(frozen === null ? dt : 0, RV.rv.position, st.yaw, st.v, frozen !== null, { yaw: +(Q.get('yaw')||2.3), dist: +(Q.get('dist')||13), h: +(Q.get('h')||3.2), lookH: 1.6, hoodH: 3.0 });
-  P.followShadow(RV.rv.position);
+  cam.update(frozen === null ? dt : 0, RVM.rv.position, st.yaw, st.v, frozen !== null, { yaw: +(Q.get('yaw')||2.3), dist: +(Q.get('dist')||13), h: +(Q.get('h')||3.2), lookH: 1.6, hoodH: 3.0 });
+  P.followShadow(RVM.rv.position);
   document.getElementById('kmh').textContent = Math.round(Math.abs(st.v)*3.6);
   document.getElementById('fuel').style.width = (game.fuel*100) + '%';
   document.getElementById('loot').textContent = game.loot;
