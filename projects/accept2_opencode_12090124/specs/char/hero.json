@@ -1,0 +1,1 @@
+{"name": "hero", "rig": "humanoid", "hair": "short", "weapon": "sword", "dirs": 4, "colors": {"shirt": "blue:2", "hair": "rust:2", "pants": "grey:2", "boots": "brown:1", "accent": "gold:3"}, "anims": ["idle", "attack", "hurt", "death"]}

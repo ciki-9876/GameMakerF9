@@ -1,0 +1,14 @@
+{
+ "name": "accept_claude_12090038",
+ "title": "褪色小镇",
+ "title_en": "Fading Town",
+ "genre": "custom",
+ "style": "ember",
+ "platform": "web",
+ "brief": "一个关于遗忘的小游戏",
+ "ui_kit": "forge_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title"
+ }
+}

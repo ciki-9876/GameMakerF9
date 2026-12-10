@@ -1,0 +1,47 @@
+{
+ "check": {
+  "title": "build:bench_opencode_forge_12080604",
+  "passed": true,
+  "items": [
+   {
+    "check": "资产全部自检通过",
+    "ok": true,
+    "detail": "14 组"
+   },
+   {
+    "check": "网页版组装",
+    "ok": true,
+    "detail": "9 个精灵、10 个数据文件"
+   }
+  ]
+ },
+ "assets": {
+  "groups": 14,
+  "failed": [],
+  "board": "/Users/macbook/Applications/游戏工坊/projects/bench_opencode_forge_12080604/review/assets_board.png"
+ },
+ "web_new": {
+  "web": "/Users/macbook/Applications/游戏工坊/projects/bench_opencode_forge_12080604/web",
+  "genre": "platformer",
+  "files": {
+   "core": 12,
+   "genre": 7,
+   "own": 0
+  },
+  "sprites": 9,
+  "images": 34,
+  "assets_copied": 56,
+  "data_files": 10,
+  "url": "/play/bench_opencode_forge_12080604/",
+  "check": {
+   "passed": true,
+   "items": [
+    {
+     "check": "game/boot.js present",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 0.9
+}

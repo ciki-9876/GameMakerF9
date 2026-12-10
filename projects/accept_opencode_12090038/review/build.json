@@ -1,0 +1,19 @@
+{
+ "check": {
+  "title": "build:accept_opencode_12090038",
+  "passed": true,
+  "items": [
+   {
+    "check": "资产全部自检通过",
+    "ok": true,
+    "detail": "3 组"
+   }
+  ]
+ },
+ "assets": {
+  "groups": 3,
+  "failed": [],
+  "board": "/Users/macbook/Applications/游戏工坊/projects/accept_opencode_12090038/review/assets_board.png"
+ },
+ "seconds": 0.3
+}

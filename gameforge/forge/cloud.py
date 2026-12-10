@@ -49,7 +49,7 @@ STYLES = {
 class Adapter:
     """What a provider adapter implements once its key is approved: submit(job) → provider job id, fetch(id, dest)
     → result files written into dest (the same folder cloud_import reads). Nothing here touches the network."""
-    name, env, kinds, docs = "", "", (), ""
+    name, env, kinds, docs, site = "", "", (), "", ""
 
     def configured(self):
         return bool(os.environ.get(self.env))
@@ -61,19 +61,19 @@ class Adapter:
         raise NotImplementedError(f"{self.name}：同上")
 
 
-def _adapter(name, env, kinds, docs):
-    return type(name.replace(" ", ""), (Adapter,), {"name": name, "env": env, "kinds": kinds, "docs": docs})()
+def _adapter(name, env, kinds, docs, site):
+    return type(name.replace(" ", ""), (Adapter,), {"name": name, "env": env, "kinds": kinds, "docs": docs, "site": site})()
 
 
 ADAPTERS = [
-    _adapter("Scenario", "SCENARIO_API_KEY", ("image2d",), "https://docs.scenario.com"),
-    _adapter("Leonardo", "LEONARDO_API_KEY", ("image2d",), "https://docs.leonardo.ai"),
-    _adapter("OpenAI Images", "OPENAI_API_KEY", ("image2d",), "https://platform.openai.com/docs/guides/images"),
-    _adapter("Meshy", "MESHY_API_KEY", ("mesh3d",), "https://docs.meshy.ai"),
-    _adapter("Tripo", "TRIPO_API_KEY", ("mesh3d",), "https://platform.tripo3d.ai/docs"),
-    _adapter("ElevenLabs Music", "ELEVENLABS_API_KEY", ("music",), "https://elevenlabs.io/docs"),
-    _adapter("Suno", "SUNO_API_KEY", ("music",), "https://suno.com"),
-    _adapter("ElevenLabs", "ELEVENLABS_API_KEY", ("voice",), "https://elevenlabs.io/docs"),
+    _adapter("Scenario", "SCENARIO_API_KEY", ("image2d",), "https://docs.scenario.com", "https://www.scenario.com"),
+    _adapter("Leonardo", "LEONARDO_API_KEY", ("image2d",), "https://docs.leonardo.ai", "https://leonardo.ai"),
+    _adapter("OpenAI Images", "OPENAI_API_KEY", ("image2d",), "https://platform.openai.com/docs/guides/images", "https://platform.openai.com"),
+    _adapter("Meshy", "MESHY_API_KEY", ("mesh3d",), "https://docs.meshy.ai", "https://www.meshy.ai"),
+    _adapter("Tripo", "TRIPO_API_KEY", ("mesh3d",), "https://platform.tripo3d.ai/docs", "https://www.tripo3d.ai"),
+    _adapter("ElevenLabs Music", "ELEVENLABS_API_KEY", ("music",), "https://elevenlabs.io/docs", "https://elevenlabs.io/music"),
+    _adapter("Suno", "SUNO_API_KEY", ("music",), "https://suno.com", "https://suno.com"),
+    _adapter("ElevenLabs", "ELEVENLABS_API_KEY", ("voice",), "https://elevenlabs.io/docs", "https://elevenlabs.io"),
 ]
 
 PROVIDERS = {   # for discussion; env var names are where a key WOULD be read from once approved
@@ -103,11 +103,15 @@ def cloud_providers(args):
       ["kind", "prompt", "name"])
 def cloud_generate(args):
     project = args.get("project", "ember_crypt")
-    kind, name = args.get("kind"), args.get("name", "")
+    kind, name = args.get("kind"), str(args.get("name", "")).strip()
+    title = name
+    if not re.fullmatch(r"[a-z0-9_]+", name):        # a Chinese or free-form name becomes the title; the file name is derived
+        ascii_part = re.sub(r"[^a-z0-9_]+", "_", name.lower()).strip("_")
+        name = ascii_part if len(ascii_part) >= 3 else f"{kind or 'asset'}_{time.strftime('%m%d%H%M%S')}"
     style = args.get("style", "")
     rep = Report(f"cloud:{name}")
     rep.check("资产种类已知", kind in KINDS, str(kind))
-    rep.check("名字只含字母数字下划线", bool(re.fullmatch(r"[a-z0-9_]+", name)), name)
+    rep.check("文件名只含字母数字下划线", bool(re.fullmatch(r"[a-z0-9_]+", name)), name)
     rep.check("有描述", len(args.get("prompt", "")) >= 8, f"{len(args.get('prompt', ''))} 字")
     st = STYLES.get(style, {})
     if st.get("local"):
@@ -115,7 +119,7 @@ def cloud_generate(args):
     params = args.get("params") or {}
     unknown = [k for k in params if kind in KINDS and k not in KINDS[kind]["fields"]]
     rep.check("参数都认识", not unknown, ", ".join(unknown))
-    job = {"name": name, "kind": kind, "style": style, "prompt": args.get("prompt"),
+    job = {"name": name, "title": title, "kind": kind, "style": style, "prompt": args.get("prompt"),
            "prompt_full": (args.get("prompt", "") + (", " + st["prompt_suffix"] if st.get("prompt_suffix") else "")),
            "negative": st.get("negative", ""), "params": params, "benchmark": st.get("benchmark", ""),
            "acceptance": KINDS.get(kind, {}).get("checks", []), "created": time.strftime("%Y-%m-%d %H:%M"),
@@ -126,8 +130,11 @@ def cloud_generate(args):
         write_json(path, job)
     configured = [n for n, env in PROVIDERS.get(kind, []) if os.environ.get(env)]
     return {"status": "pending_provider" if rep.passed else "invalid", "job": str(path) if path else None,
-            "configured_providers": configured, "check": rep.dict(), "check_text": rep.text(),
-            "note": "未接入任何云服务：已写好任务单，等确定服务商后由适配器执行。"}
+            "configured_providers": configured, "check": rep.dict(), "check_text": rep.text(), "name": name, "title": title,
+            "errors": [f"{i['check']}：{i.get('detail', '')}" for i in rep.dict()["items"] if not i["ok"]],
+            "note": ("已写好任务单。" + ("" if configured else "现在没有配置任何一家服务商的密钥，所以不会自动生成："
+                     f"配好 {' / '.join(sorted({e for _, e in PROVIDERS.get(kind, [])}))} 之一并接入适配器后才会执行；"
+                     "也可以把别处生成的文件放进任务文件夹再导入。")) if rep.passed else "任务单没写成，原因见 errors。"}
 
 
 def _jobs_dir(project):
@@ -149,7 +156,7 @@ def cloud_jobs(args):
         j["drop_folder"] = str(drop)
         out.append(j)
     return {"jobs": out, "adapters": [{"name": a.name, "env": a.env, "kinds": list(a.kinds), "configured": a.configured(),
-                                       "docs": a.docs} for a in ADAPTERS]}
+                                       "docs": a.docs, "site": a.site} for a in ADAPTERS]}
 
 
 def _check_png(f, job, rep):

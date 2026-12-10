@@ -1,0 +1,57 @@
+{
+ "passed": true,
+ "gates": [
+  {
+   "gate": "资产",
+   "ok": true,
+   "detail": "3 份资产检查，0 项失败",
+   "seconds": 0.0
+  },
+  {
+   "gate": "数据引用",
+   "ok": true,
+   "detail": "2 张数据表、0 种敌人、0 段对白、19 个界面字符串键，引用全部有效",
+   "seconds": 0.0
+  },
+  {
+   "gate": "设计文档",
+   "ok": true,
+   "detail": "8 项规则全部通过",
+   "seconds": 0.0
+  },
+  {
+   "gate": "剧情对白",
+   "ok": true,
+   "detail": "不适用：还没有对白脚本",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "关卡",
+   "ok": true,
+   "detail": "不适用：这个项目没有关卡或房间数据（自由创作项目可以自己加关卡检查）",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "数值",
+   "ok": true,
+   "detail": "不适用：还没有可模拟的数值表",
+   "seconds": 0.0,
+   "skipped": true
+  },
+  {
+   "gate": "引擎运行",
+   "ok": true,
+   "detail": "0 个错误",
+   "seconds": 2.8
+  },
+  {
+   "gate": "测试与试玩",
+   "ok": true,
+   "detail": "单元测试 2/2；还没有试玩机器人",
+   "seconds": 0.1,
+   "bots": []
+  }
+ ]
+}

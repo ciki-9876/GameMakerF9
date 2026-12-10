@@ -1,0 +1,27 @@
+{
+ "name": "accept2_claude_12090124",
+ "title": "余烬牌塔",
+ "title_en": "Ember Cards",
+ "genre": "cards",
+ "style": "ember",
+ "platform": "web",
+ "brief": "用一副小牌组爬一座塔",
+ "ui_kit": "ember_ui",
+ "ui_material": "stone",
+ "music": {
+  "title": "music_title",
+  "level": "music_duel",
+  "boss": "music_boss"
+ },
+ "module_code": {
+  "item": [
+   "code/game/boot.js",
+   "code/game/bot.js",
+   "code/game/cards.js",
+   "code/tests/bot_duel.mjs",
+   "code/tests/check_duel.mjs",
+   "code/tests/test_cards.mjs",
+   "code/tests/test_duel.mjs"
+  ]
+ }
+}

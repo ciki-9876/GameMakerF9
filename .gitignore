@@ -46,3 +46,6 @@ projects/*/playtest/inbox/
 # 工坊自带的 OpenCode（gameforge/studio/opencode_bundle.py 首次启动时下载，约 200 MB）
 .tools/
 library/
+
+# 面板里的会话记录（每个项目多个会话）
+gameforge/studio/chats/

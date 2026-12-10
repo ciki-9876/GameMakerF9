@@ -7,7 +7,7 @@ renders it with forge.voxel. Recipe fields:
   "colors": {"skin": "skin:3", "hair": "brown:1", "shirt": "blue:2", "pants": "grey:2", "boots": "brown:1",
              "eye": "grey:0", "accent": "gold:3"},
   "hair": "short" | "long" | "hood" | "helmet" | "bald", "weapon": "sword" | "staff" | "gun" | "none",
-  "build": "normal" | "stout" | "tall",
+  "build": "normal" | "stout" | "tall", "head": "dino" (optional head shape; replaces the face and hair),
   "anims": ["idle", "walk", "attack", "hurt", "death", "roll"], "dirs": 8,
   "view": "topdown" | "side"      # side: platformer sprites, dirs e/w, low camera; adds run/jump/fall anims
 }
@@ -105,6 +105,22 @@ def humanoid(r):
                  _b(5, hy1 + 1, ez - 1, 5, hy1 + 1, ez - 1, "skin"),
                  _b(ex0, hy1 - 1, ez - 1, ex0, hy1 - 1, ez - 1, "blush"), _b(hx1, hy1 - 1, ez - 1, hx1, hy1 - 1, ez - 1, "blush")]
         mats.setdefault("blush", c.get("blush", "red:3"))
+    if r.get("head") == "dino":   # dinosaur head: narrow skull, long snout to the front, open jaw with teeth, spiked crest
+        dt = z_h0 + 6                                   # skull top
+        head = [_b(2, 0, z_h0, 8, 5, dt, "skin"),
+                _b(2, 0, dt, 2, 0, dt, None), _b(8, 0, dt, 8, 0, dt, None),
+                _b(3, 6, z_h0 + 2, 7, 10, z_h0 + 4, "skin"),            # upper snout
+                _b(3, 10, z_h0 + 4, 3, 10, z_h0 + 4, None), _b(7, 10, z_h0 + 4, 7, 10, z_h0 + 4, None),
+                _b(4, 10, z_h0 + 4, 4, 10, z_h0 + 4, "eye"), _b(6, 10, z_h0 + 4, 6, 10, z_h0 + 4, "eye"),   # nostrils
+                _b(3, 6, z_h0, 7, 9, z_h0, "skin"),                     # lower jaw, hanging open
+                _b(3, 7, z_h0 + 1, 3, 9, z_h0 + 1, "teeth"), _b(7, 7, z_h0 + 1, 7, 9, z_h0 + 1, "teeth"),
+                _b(4, 9, z_h0 + 1, 6, 9, z_h0 + 1, "teeth"),
+                _b(2, 5, z_h0 + 4, 8, 6, z_h0 + 5, "accent"),           # brow ridge
+                _b(2, 6, z_h0 + 3, 2, 6, z_h0 + 3, "eye"), _b(8, 6, z_h0 + 3, 8, 6, z_h0 + 3, "eye"),
+                _b(1, 4, z_h0 + 3, 1, 4, z_h0 + 3, "eye"), _b(9, 4, z_h0 + 3, 9, 4, z_h0 + 3, "eye"),
+                _b(5, 4, dt + 1, 5, 4, dt + 2, "accent"), _b(5, 2, dt + 1, 5, 2, dt + 3, "accent"),   # crest spikes
+                _b(5, 0, dt - 1, 5, 0, dt + 2, "accent"), _b(5, -1, z_h0 + 2, 5, -1, dt - 1, "accent")]
+        mats["teeth"] = c.get("teeth", "grey:6")
     parts["head"] = {"pivot": [5.5, 3, z_h0], "parent": "torso", "ops": head}
     # arms
     sz = z_t1

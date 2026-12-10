@@ -1,0 +1,72 @@
+{
+ "name": "bench_claude_forge_12080604",
+ "title": "雾港灯塔",
+ "title_en": "Fog Harbor",
+ "genre": "platformer",
+ "style": "ember",
+ "platform": "web",
+ "brief": "雾气笼罩的港口，小灯塔守护者沿着码头和木桩跳跃，把走散的萤火鱼带回灯塔，点亮航道。",
+ "ui_kit": "grove_ui",
+ "ui_material": "wood",
+ "side_kit": "meadow_kit",
+ "side_theme": "storm",
+ "music": {
+  "title": "music_title",
+  "level": "music_trail"
+ },
+ "levels": [
+  {
+   "name": "level_1",
+   "title": "雾锁码头",
+   "title_en": "Fogbound Wharf",
+   "seed": 27,
+   "pacing": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3
+   ],
+   "intro": "keeper_intro",
+   "npc": {
+    "sprite": "keeper",
+    "dialogue": "keeper_intro"
+   }
+  },
+  {
+   "name": "level_2",
+   "title": "木桩浅湾",
+   "title_en": "Piling Shallows",
+   "seed": 16,
+   "pacing": [
+    1,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5
+   ]
+  },
+  {
+   "name": "level_3",
+   "title": "灯塔回廊",
+   "title_en": "Lighthouse Gallery",
+   "seed": 10,
+   "pacing": [
+    3,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7
+   ]
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "name": "bat",
+ "cell": [
+  19,
+  20
+ ],
+ "origin": [
+  9.5,
+  16.58
+ ],
+ "dirs": [
+  "s"
+ ],
+ "anims": [
+  {
+   "name": "idle",
+   "row": 0,
+   "count": 4,
+   "fps": 12,
+   "loop": true
+  },
+  {
+   "name": "hurt",
+   "row": 1,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death",
+   "row": 2,
+   "count": 6,
+   "fps": 10,
+   "loop": false
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

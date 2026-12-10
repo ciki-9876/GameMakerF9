@@ -13,6 +13,7 @@ review/shots/
 review/chat/
 review/godot_frames/
 .history/
+memory.md
 *.import
 .godot/
 __pycache__/

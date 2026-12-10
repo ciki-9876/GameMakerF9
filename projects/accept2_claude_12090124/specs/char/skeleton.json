@@ -1,0 +1,1 @@
+{"name": "skeleton", "rig": "skeleton", "weapon": "sword", "dirs": 4, "colors": {"accent": "rust:2", "metal": "grey:4"}, "anims": ["idle", "attack", "hurt", "death"]}

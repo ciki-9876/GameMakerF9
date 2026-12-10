@@ -1,0 +1,88 @@
+{
+ "passed": true,
+ "gates": [
+  {
+   "gate": "资产",
+   "ok": true,
+   "detail": "13 份资产检查，0 项失败",
+   "seconds": 0.0
+  },
+  {
+   "gate": "数据引用",
+   "ok": true,
+   "detail": "2 种敌人、3 关、1 段对白、25 个界面字符串键，引用全部有效",
+   "seconds": 0.0
+  },
+  {
+   "gate": "设计文档",
+   "ok": true,
+   "detail": "8 项规则全部通过",
+   "seconds": 0.0
+  },
+  {
+   "gate": "剧情对白",
+   "ok": true,
+   "detail": "1 段对白，旗标 asked_woods, met_keeper",
+   "seconds": 0.0
+  },
+  {
+   "gate": "关卡",
+   "ok": true,
+   "detail": "3 关全部可通关，无卡死，萤火全可收集，路线上没有像素级跳跃；标准用时 [15.0, 20.5, 22.6] 秒，难度 [15.0, 30.5, 36.0]",
+   "seconds": 9.0
+  },
+  {
+   "gate": "数值",
+   "ok": true,
+   "detail": "手感指标全部落在 Celeste 对标区间（满跳 52 像素 = 2.89 个身高，助跑跳远 78 像素，土狼 6 帧，缓冲 6 帧）",
+   "seconds": 0.0
+  },
+  {
+   "gate": "引擎运行",
+   "ok": true,
+   "detail": "0 个错误",
+   "seconds": 1.5
+  },
+  {
+   "gate": "测试与试玩",
+   "ok": true,
+   "detail": "单元测试 9/9；机器人 通关（3 关），倒下 0 次，受伤 1 次，萤火 32/45，踩怪 1 次，等敌人让路 0 次，用时 61.4 秒",
+   "seconds": 0.1,
+   "bots": [
+    {
+     "name": "bot_platformer.mjs",
+     "file": "bot_platformer.mjs",
+     "won": true,
+     "levels": 3,
+     "per_level": [
+      {
+       "level": 0,
+       "time": 14.9,
+       "deaths": 0
+      },
+      {
+       "level": 1,
+       "time": 21.6,
+       "deaths": 0
+      },
+      {
+       "level": 2,
+       "time": 24.9,
+       "deaths": 0
+      }
+     ],
+     "events": [],
+     "stuck": false,
+     "deaths": 0,
+     "hits": 1,
+     "stomps": 1,
+     "waits": 0,
+     "fireflies": "32/45",
+     "time": 61.4,
+     "ok": true,
+     "wall_s": 0.017
+    }
+   ]
+  }
+ ]
+}

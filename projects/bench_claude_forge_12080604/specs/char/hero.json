@@ -1,0 +1,24 @@
+{
+ "name": "hero",
+ "rig": "humanoid",
+ "view": "side",
+ "hair": "hood",
+ "weapon": "none",
+ "scarf": true,
+ "colors": {
+  "shirt": "gold:3",
+  "hair": "blue:2",
+  "pants": "brown:1",
+  "boots": "brown:0",
+  "accent": "fire:3",
+  "scarf": "red:3"
+ },
+ "anims": [
+  "idle",
+  "run",
+  "jump",
+  "fall",
+  "hurt",
+  "death"
+ ]
+}

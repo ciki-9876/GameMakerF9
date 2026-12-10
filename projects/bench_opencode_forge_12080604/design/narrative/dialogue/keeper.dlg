@@ -1,0 +1,26 @@
+# 老灯塔看守人：第一关开场对白。旗标 met_keeper / asked_woods。每句下面的 @en 是英文版。
+=== keeper_intro
+<<if met_keeper>>
+    老灯塔看守人：灯还在等你。往右走，顺着木桩一路点过去。
+    @en Old Keeper: The lights are still waiting. Head right and light them as you go along the pilings.
+    <<end>>
+<<endif>>
+<<set met_keeper=true>>
+老灯塔看守人：雾从海上压过来了，航道的灯一盏都没亮。
+@en Old Keeper: The fog is rolling in from the sea, and not one light on the fairway is lit.
+老灯塔看守人：我这双腿爬不动这些木桩了。你替我去，好吗？
+@en Old Keeper: These old legs can't cross the pilings anymore. Will you go for me?
+-> 交给我。
+@en Leave it to me.
+    老灯塔看守人：碰一下灯座它就会亮。掉进雾里也别怕，你会在最近那盏灯下醒来。
+    @en Old Keeper: Touch a lamp and it lights. If you fall into the fog, don't fear — you'll wake under the nearest light.
+    老灯塔看守人：跟着萤火鱼走，它们总游在要起跳的地方。
+    @en Old Keeper: Follow the firefly-fish. They always swim where you should leap.
+    <<end>>
+-> 雾里有什么？ [set asked_woods=true]
+@en What's in the fog?
+    老灯塔看守人：潮泥，还有入夜才飞出来的雾蝠。从上面踩它们，别迎面撞上去。
+    @en Old Keeper: Tide-slimes, and fog-bats that only fly out after dark. Stomp them from above. Don't run into them.
+    老灯塔看守人：去吧。航道尽头的灯塔会为你亮起来。
+    @en Old Keeper: Go on. The lighthouse at the end of the fairway will light up for you.
+    <<end>>

@@ -5,71 +5,423 @@
    "gate": "资产",
    "ok": true,
    "detail": "15 份资产检查，0 项失败",
-   "seconds": 0.0
+   "seconds": 0.0,
+   "criteria": [
+    "每个资产都有自检报告（*_check.txt）",
+    "自检里没有 [FAIL] 项：尺寸、调色板、透明边、动画帧数、对比度等"
+   ],
+   "process": [
+    "扫描 assets/ 下所有 *_check.txt",
+    "汇总每份报告里的失败项"
+   ],
+   "items": [
+    {
+     "check": "bat",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "brute",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "ember_ui",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_explosion",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_flame",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_heal",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_hit",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_portal",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_slash",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "fx_sparkle",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "hero",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "sfx",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "sfx",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "skeleton",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "slime",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "gate": "数据引用",
    "ok": true,
-   "detail": "5 张数据表、4 种敌人、0 段对白、45 个界面字符串键，引用全部有效",
-   "seconds": 0.0
+   "detail": "7 张数据表、4 种敌人、0 段对白、62 个界面字符串键，引用全部有效",
+   "seconds": 0.0,
+   "criteria": [
+    "数据表里引用的精灵、敌人、对白都存在",
+    "代码里用到的界面字符串键都在字符串表里，每种语言都有译文",
+    "代码里没有写死的中文界面文字",
+    "网页游戏的文字都走 ui.text（不自己 fillText、不改字体）"
+   ],
+   "process": [
+    "读取导出的数据表（enemies / rooms / levels / strings …）",
+    "逐条核对图例、精灵、对白引用",
+    "扫描游戏源码里的字符串键和中文字面量"
+   ],
+   "items": []
   },
   {
    "gate": "设计文档",
    "ok": true,
    "detail": "8 项规则全部通过",
-   "seconds": 0.0
+   "seconds": 0.0,
+   "criteria": [
+    "design_lint 的规则全部通过：front matter 完整、链接有效、数据表格式正确、列规则满足"
+   ],
+   "process": [
+    "运行 design_lint"
+   ],
+   "items": [
+    {
+     "check": "每篇文稿都有 id/type/title/status",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "id 唯一",
+     "ok": true,
+     "detail": "{}"
+    },
+    {
+     "check": "必备章节齐全",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "[[链接]]都指向存在的文稿",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "没有孤立文稿（每篇至少被引用一次）",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "数据表可解析且字段齐全",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "没有残留 TODO/待定",
+     "ok": true,
+     "detail": "0 处"
+    },
+    {
+     "check": "状态合法（draft/review/approved）",
+     "ok": true,
+     "detail": "{'review': 13}"
+    }
+   ]
   },
   {
    "gate": "设计审查",
    "ok": true,
    "detail": "严重 0、建议 3、提示 6（review/DESIGN_REVIEW.md）",
-   "seconds": 0.0
+   "seconds": 0.0,
+   "criteria": [
+    "没有「严重」级发现（暗模式、核心循环断裂、体验目标无系统支撑等）",
+    "建议和提示不挡验收，写进 review/DESIGN_REVIEW.md"
+   ],
+   "process": [
+    "运行 design_review：48 张自查卡 + 暗模式底线逐条对照设计文档"
+   ],
+   "items": [
+    {
+     "check": "建议 · CORE-LOOP 没写失败与重来",
+     "ok": true,
+     "detail": "失败成本决定难度的感受"
+    },
+    {
+     "check": "建议 · SYS-UI 的验收指标不可度量",
+     "ok": true,
+     "detail": "“新玩家不看说明能在第一回合打出牌并结束回合。”里没有数字或可计数的标准"
+    },
+    {
+     "check": "建议 · 没有任何关于新手引导的设计",
+     "ok": true,
+     "detail": "前五分钟决定玩家留不留下"
+    },
+    {
+     "check": "提示 · 没有 ```loop 块",
+     "ok": true,
+     "detail": "写出关键量之间的影响后，loop_map 能画循环图并检查正负反馈"
+    },
+    {
+     "check": "提示 · SYS-DUEL 没说明服务哪条支柱",
+     "ok": true,
+     "detail": "没有提到支柱名，也没有 pillars: 字段"
+    },
+    {
+     "check": "提示 · SYS-UI 没说明服务哪条支柱",
+     "ok": true,
+     "detail": "没有提到支柱名，也没有 pillars: 字段"
+    },
+    {
+     "check": "提示 · 没有提到无障碍选项",
+     "ok": true,
+     "detail": "至少能关闭震屏和闪光、关键信息不只靠颜色"
+    },
+    {
+     "check": "提示 · 没有原型假设卡",
+     "ok": true,
+     "detail": "最危险的假设应该先被一个便宜的原型验证"
+    },
+    {
+     "check": "提示 · 品类必备系统「遗物（被动道具）」已声明不做",
+     "ok": true,
+     "detail": "VISION 的不做清单里有“遗物”；手册认为它的作用是：改变规则的被动效果，制造流派和惊喜"
+    }
+   ]
   },
   {
    "gate": "剧情对白",
    "ok": true,
    "detail": "不适用：还没有对白脚本",
    "seconds": 0.0,
-   "skipped": true
+   "criteria": [
+    "所有 .dlg 对白能编译",
+    "跳转目标存在，旗标先设后用，没有走不到的节点"
+   ],
+   "process": [
+    "运行 story_compile"
+   ],
+   "skipped": true,
+   "items": []
   },
   {
    "gate": "关卡",
    "ok": true,
-   "detail": "5 场战斗，敌人总血量 28 → 34 → 58 → 64 → 95，最后一场是首领",
-   "seconds": 0.0
+   "detail": "7 层地图，7 种战斗；敌人总血量 1 档 31/精英 47，2 档 61/精英 77，首领 95",
+   "seconds": 0.0,
+   "criteria": [
+    "每一关都可通关、不会卡死",
+    "出口可达、出生点离敌人够远、难度按节奏曲线上升"
+   ],
+   "process": [
+    "横版：platformer_levels 逐跳模拟",
+    "俯视：level.check_rooms 检查连通性和预算",
+    "网页玩法包：运行包自带的 check_*.mjs"
+   ],
+   "items": []
   },
   {
    "gate": "数值",
    "ok": true,
-   "detail": "聪明机器人胜率 75%（平均打到第 4.8 场），随机出牌 0%，每场 5.9 回合；数值模块：2 项数值模拟（fight_pacing、rare_rewards）目标全部命中",
-   "seconds": 1.0
+   "detail": "聪明机器人胜率 78%（平均走到第 6.4 层，通关一局 5.0 场战斗），随机选路随机出牌 3%，每场 5.8 回合；数值模块：2 项数值模拟（fight_pacing、rare_rewards）目标全部命中",
+   "seconds": 0.5,
+   "criteria": [
+    "平衡模型的目标全部命中（各水平玩家胜率、击杀用时、每间伤害）",
+    "数值模块里的模拟（成长、经济、掉落等）目标全部命中"
+   ],
+   "process": [
+    "balance_sim 蒙特卡洛 1000 局，或 movement_check 手感对标",
+    "numbers_sim 跑设计文档里声明的所有模拟"
+   ],
+   "items": [
+    {
+     "check": "[fight_pacing] 整体上升（秩相关 ≥ 0.8）",
+     "ok": true,
+     "detail": "0.99"
+    },
+    {
+     "check": "[fight_pacing] 相邻关卡难度跳变不超过 ×2.2",
+     "ok": true,
+     "detail": "最大 ×1.21（f2→e1）"
+    },
+    {
+     "check": "[fight_pacing] 最后一关是高潮（全程最难的前 10%）",
+     "ok": true,
+     "detail": "50.00 / 最高 50.00"
+    },
+    {
+     "check": "[rare_rewards] 集齐目标的中位次数 在 6–12",
+     "ok": true,
+     "detail": "8 次奖励"
+    },
+    {
+     "check": "[rare_rewards] 集齐目标的 90% 次数 在 10–24",
+     "ok": true,
+     "detail": "15 次奖励"
+    },
+    {
+     "check": "[表] 数值块都是合法 JSON",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "[表] 每张表的主键不重复",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "[表] 数值规则（类型、范围、枚举、跨表引用、单调）全部满足",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "[表] 由曲线生成的列和曲线一致",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "gate": "引擎运行",
    "ok": true,
    "detail": "0 个错误",
-   "seconds": 1.7
+   "seconds": 1.9,
+   "criteria": [
+    "游戏能启动并跑一段，控制台零错误",
+    "网页：文字没有画在非整数缩放或半像素位置上（会糊）"
+   ],
+   "process": [
+    "网页：无头浏览器打开，逐帧运行并绘制，记录报错和画糊的文字（web_run）",
+    "Godot：无头运行（godot_run）"
+   ],
+   "items": []
   },
   {
    "gate": "测试与试玩",
    "ok": true,
-   "detail": "单元测试 8/8；机器人 通关（5 关），wins 3/5，hp 40/0/45/31/0，turns 25/28/33/27/34，事件 ['seed 15838: lost at fight 5', 'seed 39595: lost at fight 5']",
+   "detail": "单元测试 10/10；机器人 通关（7 关），wins 4/5，hp 42/0/25/35/24，turns 28/27/27/31/33，事件 ['seed 15838: lost on floor 7']",
    "seconds": 0.1,
+   "criteria": [
+    "单元测试全部通过",
+    "试玩机器人能通关或达到目标，没有卡住"
+   ],
+   "process": [
+    "网页：Node 测试 + 机器人（web_test）",
+    "Godot：GUT 测试 + 机器人（godot_test）"
+   ],
    "bots": [
     {
      "name": "bot_duel.mjs",
      "file": "bot_duel.mjs",
      "won": true,
      "ok": true,
-     "levels": 5,
-     "wins": "3/5",
-     "hp": "40/0/45/31/0",
-     "turns": "25/28/33/27/34",
+     "levels": 7,
+     "wins": "4/5",
+     "hp": "42/0/25/35/24",
+     "turns": "28/27/27/31/33",
+     "routes": [
+      "fight>fight>fight>fight>fight>rest>boss",
+      "fight>fight>fight>elite>elite>rest>boss",
+      "fight>treasure>rest>elite>rest>rest>boss",
+      "fight>treasure>elite>fight>fight>rest>boss",
+      "fight>fight>fight>fight>fight>rest>boss"
+     ],
      "events": [
-      "seed 15838: lost at fight 5",
-      "seed 39595: lost at fight 5"
+      "seed 15838: lost on floor 7"
      ],
      "wall_s": 0.005
+    }
+   ],
+   "items": [
+    {
+     "check": "test_duel::test_block_soaks_damage",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_cards_cost_energy",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_enemies_follow_intents",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_lantern_burn",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_map_connected",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_reshuffle",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_rooms",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_run_moves_on",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_start_of_turn",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "test_duel::test_weak_and_vulnerable",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "机器人 bot_duel.mjs",
+     "ok": true,
+     "detail": "机器人 通关（7 关），wins 4/5，hp 42/0/25/35/24，turns 28/27/27/31/33，事件 ['seed 15838: lost on floor 7']"
     }
    ]
   }

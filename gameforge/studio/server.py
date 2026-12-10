@@ -27,7 +27,15 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   GET  /api/design/raw?project=&path=     a design doc's full text, for the whole-doc editor
   POST /api/design/doc {project, path, text}   job: snapshot, save the doc, lint, then the craftsman gets the diff and builds it
   POST /api/design/table {project, path, index, table, rows}   job: snapshot, rewrite one ```data block, lint, export, rebuild
-  POST /api/agent/new_session {project}   forget the craftsman's conversation for this project (next turn starts fresh)
+  POST /api/agent/new_session {project}   start a new conversation (older pages)
+  POST /api/agent {project, message, conv, module}   a turn in one conversation, optionally bound to a module
+  GET  /api/chats/<p>[/<id>]              the project's conversations / one conversation's logged chat events
+  POST /api/chats/{new, rename, bind, delete} {project, id, title, module}
+  GET  /api/memory/<p>; POST /api/memory {project, text}; /api/memory/note {project, text, kind}; /api/memory/forget
+  GET  /api/modules/<p>                   modules with their docs, tables, assets, code; POST /api/modules/enable
+  GET  /api/code?project=&path=           a code/ file, read-only, for the module page
+  GET  /api/blueprints[/<id>]             设计图纸 library; POST /api/blueprint/save {project, module} (job),
+       /api/blueprint/apply {project, id} (job), /api/blueprint/remove {id}
   POST /api/run_local {project, bot?}     play on this Mac: Godot window, or the web build in the default browser
   POST /api/export {project, targets?}    release builds into projects/<p>/export/ (Godot: mac/windows/web; web: zip)
   GET  /api/settings · POST /api/settings  which backend/model the craftsman runs on, provider keys (returned masked)
@@ -66,6 +74,10 @@ import agent_backends as AB  # noqa: E402
 import history as HIST  # noqa: E402
 import workbench as WB  # noqa: E402
 from forge import library as LIBR  # noqa: E402
+from forge import modules as MODS  # noqa: E402
+from forge import memory as MEM  # noqa: E402
+from forge import blueprints as BP  # noqa: E402
+import chats as CH  # noqa: E402
 
 forge_tools.load_all()
 
@@ -113,13 +125,51 @@ def level_of(xp):
     return {"level": lv, "into": left, "need": need}
 
 
+JOB_CONV = {}      # job → (project, conversation id) for craftsman turns: their chat events are kept per conversation
+
+
 def emit(job, typ, **data):
+    conv = JOB_CONV.get(job)
+    if conv:
+        data.setdefault("conv", conv[1])
     with EV_LOCK:
         ev = {"seq": len(EVENTS) + 1, "t": round(time.time(), 2), "job": job, "type": typ, **data}
         EVENTS.append(ev)
     with EV_COND:
         EV_COND.notify_all()
+    if conv and typ in CH.CHAT_TYPES:
+        CH.log(conv[0], conv[1], ev)
     return ev
+
+
+def sess_get(p, backend):
+    """The backend session to resume: the current conversation's, or the project's old single session."""
+    c = CURRENT.get("conv")
+    if c and c[0] == p:
+        try:
+            return CH.get(p, c[1]).get(backend)
+        except ValueError:
+            return None
+    return (S["sessions"] if backend == "claude" else S.get("oc_sessions", {})).get(p)
+
+
+def sess_set(p, backend, sid):
+    c = CURRENT.get("conv")
+    if c and c[0] == p:
+        try:
+            CH.update(p, c[1], **{backend: sid})
+            return
+        except ValueError:
+            pass
+    if backend == "claude":
+        S["sessions"][p] = sid
+    else:
+        S.setdefault("oc_sessions", {})[p] = sid
+    save_state()
+
+
+def conversations(p):
+    return CH.all(p, {"claude": S["sessions"].get(p), "opencode": S.get("oc_sessions", {}).get(p)})
 
 
 def gain(job, kind, n=1, why=""):
@@ -213,6 +263,31 @@ def asset_view(root, d):
 TEMPLATES = {}
 
 
+def column_options(p):
+    """Choices for table cells that the design docs pin down: ```schema enum lists and cross-table refs (the keys of the
+    referenced table). The docs reader edits these columns with a dropdown; other repetitive columns are guessed there."""
+    try:
+        from forge.numbers import scan
+        S = scan(p)
+    except Exception:
+        return {}
+    out = {}
+    for table, sch in (S.get("schemas") or {}).items():
+        for col, rule in (sch or {}).items():
+            if not isinstance(rule, dict):
+                continue
+            if isinstance(rule.get("enum"), list):
+                out.setdefault(table, {})[col] = {"options": [str(x) for x in rule["enum"]], "source": "enum"}
+            elif rule.get("ref"):
+                rt, _, rc = str(rule["ref"]).partition(".")
+                t = S["tables"].get(rt)
+                if t and isinstance(t.get("rows"), list):
+                    keys = [str(r.get(rc or t["key"])) for r in t["rows"] if isinstance(r, dict) and r.get(rc or t["key"]) is not None]
+                    out.setdefault(table, {})[col] = {"options": keys, "source": "ref", "ref": rule["ref"],
+                                                       "list": rule.get("type") == "list"}
+    return out
+
+
 def project_view(p):
     from forge.design import load_all
     root = PROJECTS / p
@@ -230,6 +305,7 @@ def project_view(p):
                      "path": str(Path(d["path"]).relative_to(root)), "body": d["body"][:40000],
                      "data": [{"table": t["table"], "key": t["key"], "mode": t["mode"], "fmt": t["fmt"], "rows": t["rows"]} for t in d["data"]]})
     v["design"] = docs
+    v["column_options"] = column_options(p)
     v["platform"] = v["manifest"].get("platform", "godot")
     if v["platform"] == "web" and (root / "web" / "index.html").exists():
         v["play_url"] = f"/play/{p}/"
@@ -275,8 +351,8 @@ def project_view(p):
 
 # ---------------------------------------------------------------- jobs
 
-def call(name, **args):
-    return forge_tools.TOOLS[name]["handler"](args)
+def call(tool_name, /, **args):        # positional-only: tools that take a "name" argument pass it as a keyword
+    return forge_tools.TOOLS[tool_name]["handler"](args)
 
 
 def slug(title_en, title):
@@ -532,7 +608,8 @@ def run_claude(job, p, msg, system, resume=None, remember=True):
            "--append-system-prompt", system]
     if resume:
         cmd += ["--resume", resume]
-    emit(job, "agent_start", project=p, message=msg if remember else "", backend="claude", model="Claude Code")
+    emit(job, "agent_start", project=p, message=(CURRENT.get("display") or msg) if remember else "", backend="claude", model="Claude Code",
+         module=CURRENT.get("module"))
     try:
         proc = subprocess.Popen(cmd, cwd=WORKSHOP, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 env={**os.environ, "CLAUDE_STUDIO": "1"})
@@ -571,7 +648,7 @@ def run_claude(job, p, msg, system, resume=None, remember=True):
                     _images(job, p, text)
         elif t == "result":
             if ev.get("session_id") and remember:
-                S["sessions"][p] = ev["session_id"]
+                sess_set(p, "claude", ev["session_id"])
                 save_state()
             ok = not ev.get("is_error", False)
             res = str(ev.get("result", ""))
@@ -600,10 +677,10 @@ def run_agent(job, p, msg, system, resume=False, remember=True, purpose="agent")
     cfg = AB.load()
     if cfg["backend"] == "opencode":
         model = (purpose == "concept" and cfg.get("concept_model")) or cfg.get("model") or AB.DEFAULT_OC_MODEL
-        return run_opencode(job, p, msg, system, model, resume=S.get("oc_sessions", {}).get(p) if resume else None,
+        return run_opencode(job, p, msg, system, model, resume=sess_get(p, "opencode") if resume else None,
                             remember=remember)
     CURRENT.pop("stopped", None)
-    ok = run_claude(job, p, msg, system, resume=S["sessions"].get(p) if resume else None, remember=remember)
+    ok = run_claude(job, p, msg, system, resume=sess_get(p, "claude") if resume else None, remember=remember)
     if CURRENT.pop("stopped", False):
         emit(job, "agent_done", text="", error=True, stopped=True, backend="claude", model="Claude Code")
     return ok
@@ -612,7 +689,8 @@ def run_agent(job, p, msg, system, resume=False, remember=True, purpose="agent")
 def run_opencode(job, p, msg, system, model, resume=None, remember=True):
     """Run OpenCode headless (`opencode run --format json`) and map its events onto the same agent_* events."""
     CURRENT.pop("stopped", None)
-    emit(job, "agent_start", project=p, message=msg if remember else "", backend="opencode", model=model)
+    emit(job, "agent_start", project=p, message=(CURRENT.get("display") or msg) if remember else "", backend="opencode", model=model,
+         module=CURRENT.get("module"))
     exe = AB.opencode_exe()
     if not exe:
         emit(job, "agent_text", text="找不到 opencode 命令行。在设置里切回 Claude Code，或先安装 OpenCode。")
@@ -678,8 +756,7 @@ def run_opencode(job, p, msg, system, model, resume=None, remember=True):
         err = AB.friendly_error(tail) if tail.strip() else f"opencode 退出码 {proc.returncode}"
         emit(job, "agent_text", text="（工匠遇到问题）" + err)
     if sid and remember and not err:
-        S.setdefault("oc_sessions", {})[p] = sid
-        save_state()
+        sess_set(p, "opencode", sid)
     error = bool(err) or stopped or not steps
     AB.record({"job": job, "project": p, "backend": "opencode", "model": model, "turns": steps, "cost": round(cost, 6),
                "error": error, **tok})
@@ -716,23 +793,62 @@ def snapshot(job, p, msg, kind):
     return sid
 
 
+def module_prefix(p, mid):
+    """What the craftsman is told when the chat is bound to a module: check the ask fits, then land the work there."""
+    info = MODS.INFO[mid]
+    try:
+        have = MODS.brief(p, mid)
+    except Exception:
+        have = ""
+    return (f"【本轮绑定模块：{info['name']}（{mid}）】\n"
+            f"用户把这轮对话绑定到了「{info['name']}」模块：{info['desc']}。\n"
+            "1. 先判断下面的需求是否属于这个模块。明显不属于时先不要动手：说明为什么，建议更合适的模块（模块列表用 module_list 查），"
+            "问用户是换模块，还是仍按这个模块做，然后结束这一轮。\n"
+            f"2. 属于的话，按这个模块来设计和落盘：设计文稿放 design/{MODS.FOLDER[mid]}/，front matter 写 module: {mid}；"
+            f"数据表写在这些文稿里；实现它的代码文件做完后用 module_link 登记到 {mid}。最后用一两句说明落在了模块的哪里。\n"
+            f"这个模块现在有：\n{have}\n---\n用户的需求：\n")
+
+
 def job_agent(job, req):
     p = req["project"]
     m = manifest(p)
     badge(job, "collaborator")
+    try:
+        cid = req.get("conv") or conversations(p)[0]["id"]
+        conv = CH.get(p, cid)
+    except ValueError:
+        conv = conversations(p)[0]
+        cid = conv["id"]
+    mid = req["module"] if "module" in req else conv.get("module")
+    mid = mid if mid in MODS.INFO else None
+    if mid != conv.get("module"):
+        CH.update(p, cid, module=mid)
+    JOB_CONV[job] = (p, cid)
+    CURRENT["conv"], CURRENT["module"] = (p, cid), mid
+    CURRENT["display"] = req.get("display") or req["message"]
+    CH.touch(p, cid, req.get("display") or req["message"])
     before = snapshot(job, p, "对话前的状态", "base")
     since = LIBR._now()
     prompt = load_prompt("pro" if m.get("genre") == "custom" else "agent")
     code_rules = load_prompt("code_web" if m.get("platform") == "web" else "code_godot").format(p=p)
-    run_agent(job, p, req["message"], prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules),
-              resume=True)
+    system = prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules)
+    mem = MEM.for_prompt(p)
+    system += ("\n\n## 项目记忆（所有会话共用，来自 projects/" + p + "/memory.md）\n" + mem) if mem else \
+        ("\n\n## 项目记忆\n还没有。用户说出长期有效的偏好、决定或约定时，用 memory_note 记下来。")
+    msg = (module_prefix(p, mid) + req["message"]) if mid else req["message"]
+    try:
+        run_agent(job, p, msg, system, resume=True)
+    finally:
+        CURRENT.pop("conv", None), CURRENT.pop("module", None), CURRENT.pop("display", None)
     try:
         emit_offers(job, p, since)
     except Exception as e:                       # the library is a convenience: never fail a turn because of it
         emit(job, "log", text=f"入库提示没发出：{e}")
-    after = snapshot(job, p, req["message"].strip().splitlines()[0][:60] if req["message"].strip() else "工匠的改动", "turn")
+    disp = (req.get("display") or req["message"]).strip()
+    after = snapshot(job, p, disp.splitlines()[0][:60] if disp else "工匠的改动", "turn")
     if after:
         emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
+    JOB_CONV.pop(job, None)
     gain(job, "agent")
 
 
@@ -799,7 +915,8 @@ def job_docedit(job, req):
            "请先用几行列出你理解的改动，并分成两类：只改文字、不需要开发的；需要开发的（规则、数值、数据表、资产、关卡、界面、代码）。"
            "然后把需要开发的部分逐条做完：改代码或数据，导出、重建，跑相关测试和验收，最后告诉我每条改动落实在哪里。"
            "文稿已经是新版本，不要把它改回去；如果某条改动和其他文稿冲突，先指出来。")
-    job_agent(job, {"project": p, "message": msg})
+    job_agent(job, {"project": p, "message": msg, "conv": req.get("conv"),
+                    "display": f"✎ 我改了文稿 {rp}（+{add} / -{rem} 行），请对比前后版本，把需要开发的部分做出来"})
     return p
 
 
@@ -828,6 +945,13 @@ def job_table(job, req):
     if after:
         emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
     return p
+
+
+def bp_view(b):
+    info = MODS.INFO.get(b.get("module"), {})
+    return {**{k: v for k, v in b.items() if k != "readme"}, "module_name": info.get("name", b.get("module")),
+            "module_icon": info.get("icon", "📐"),
+            "file_urls": {f: f"/lib/blueprints/{b['id']}/files/{f}" for f in b.get("files", [])}}
 
 
 def lib_url(path):
@@ -930,6 +1054,45 @@ def exports_of(p):
     return out
 
 
+def job_bpsave(job, req):
+    """模块页“保存为设计图纸”: the craftsman packages the module's feature as a reusable technical plan."""
+    p, mid = req["project"], req["module"]
+    if mid not in MODS.INFO:
+        raise ValueError("unknown module")
+    info = MODS.INFO[mid]
+    plat = manifest(p).get("platform", "godot")
+    msg = (f"把这个项目的「{info['name']}」模块封装成一份设计图纸（可供其他项目复用的技术方案），存进用户的图纸库。\n"
+           "做法：\n"
+           "1. 用 module_list（module=" + mid + "）看这个模块有哪些文稿、数据表和代码，读懂它是怎么实现的。"
+           "实现在共用玩法包模板里（gameforge/templates/…）的部分，把需要的文件原样复制到本项目 code/ 的同一路径（内容不变，等于不改行为），再打包；不要改 gameforge/ 下的文件。\n"
+           "2. 图纸要能换个项目直接用：规则和数值从数据表读，不写死本项目的名字和数字；做不到的地方在 README 里写明要改什么。"
+           "如果为此改了本项目代码，改完要重建并跑测试和 QA，确保本项目行为不变。\n"
+           "3. 写 README（Markdown）：用途、适合的游戏、结构（文件和职责）、数据表与参数、接入步骤、依赖、验收方法。\n"
+           f"4. 调用 blueprint_save：project={p}，module={mid}，files 只放实现它所需的 code/、design/、specs/ 文件，"
+           "steps 写接入另一个项目的步骤，checks 写怎么验证，name 用中文短名，title_en 给英文短名。\n"
+           f"5. 用 module_link 把这些代码文件登记到 {mid}。最后用几句话告诉我图纸叫什么、包含哪些文件、别的项目怎么用。"
+           f"\n（本项目平台：{plat}）")
+    job_agent(job, {"project": p, "message": msg, "conv": req.get("conv"), "module": None,
+                    "display": f"📐 把「{info['name']}」模块保存为设计图纸"})
+    return p
+
+
+def job_bpapply(job, req):
+    """图纸库“用到项目”: copy the blueprint in and let the craftsman wire it up."""
+    p, bid = req["project"], req["id"]
+    b = BP.get(bid)
+    plat = manifest(p).get("platform", "godot")
+    msg = (f"按设计图纸「{b['name']}」（id {bid}，来自《{b.get('source_title', b['source'])}》，{b['platform']} 平台）接入这个项目（{plat} 平台）。\n"
+           f"1. 调用 blueprint_apply（project={p}，id={bid}）把文件放进来，读它返回的 README、步骤和验证方法。"
+           "如果提示文件冲突，先看两边差异，合并到本项目里，不要直接覆盖。\n"
+           "2. 按步骤接进游戏：数值和内容写进本项目设计文稿的数据表，界面文字走字符串表，代码按本项目的平台和玩法包接好。"
+           "图纸和本项目不一样的地方（平台、玩法、命名）按本项目改，并说明改了什么。\n"
+           "3. 重建、跑测试和 QA，全部通过再结束。最后告诉我接在了哪里、怎么在游戏里看到它。")
+    job_agent(job, {"project": p, "message": msg, "conv": req.get("conv"), "module": b["module"],
+                    "display": f"📐 按设计图纸「{b['name']}」接入这个项目"})
+    return p
+
+
 def worker():
     while True:
         kind, job, req = JOBS.get()
@@ -939,6 +1102,7 @@ def worker():
         try:
             out = {"forge": job_forge, "agent": job_agent, "create": job_create, "export": job_export, "rollback": job_rollback,
                    "workbench": job_workbench, "table": job_table, "libuse": job_libuse, "docedit": job_docedit,
+                   "bpsave": job_bpsave, "bpapply": job_bpapply,
                    "rebuild": lambda j, r: run_build(j, r["project"], tuple(r.get("steps") or
                                                                            ("art", "audio", "levels", "design", "engine", "qa")))}[kind](job, req)
             emit(job, "job_done", kind=kind, project=out if isinstance(out, str) else req.get("project"),
@@ -1033,6 +1197,37 @@ class H(BaseHTTPRequestHandler):
                                "projects": [{"id": x, "title": manifest(x).get("title", x)} for x in ps if (PROJECTS / x / "project.json").exists()]})
         if path == "/api/library/docs":
             return self._json({"projects": LIBR.docs()})
+        if path == "/api/blueprints":
+            return self._json({"blueprints": [bp_view(b) for b in BP.items()], "modules": MODS.INFO})
+        if path.startswith("/api/blueprints/"):
+            try:
+                b = BP.get(path[len("/api/blueprints/"):].strip("/"))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 404)
+            return self._json({**bp_view(b), "readme": b["readme"]})
+        if path.startswith(("/api/chats/", "/api/memory/", "/api/modules/")):
+            parts = path.split("/")[3:]
+            p = parts[0] if parts else ""
+            if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
+                return self._json({"error": "no such project"}, 404)
+            try:
+                if path.startswith("/api/chats/"):
+                    if len(parts) > 1 and parts[1]:
+                        return self._json({"conv": CH.get(p, parts[1]), "events": CH.events(p, parts[1])})
+                    running = next((c for j, (pp, c) in JOB_CONV.items() if pp == p), None)
+                    return self._json({"chats": conversations(p), "running": running})
+                if path.startswith("/api/memory/"):
+                    return self._json({"text": MEM.read(p), "entries": MEM.entries(p), "path": f"projects/{p}/memory.md"})
+                return self._json(MODS.overview(p))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+        if path == "/api/code":
+            qs = parse_qs(u.query)
+            p, f = qs.get("project", [""])[0], qs.get("path", [""])[0]
+            fp = (PROJECTS / p / f).resolve()
+            if not (re.fullmatch(r"[a-z0-9_]+", p) and (PROJECTS / p / "code").resolve() in fp.parents and fp.is_file()):
+                return self._json({"error": "no such file"}, 404)
+            return self._json({"text": fp.read_text(errors="replace")[:200000], "path": f, "lines": fp.read_text(errors="replace").count("\n") + 1})
         if path == "/api/design/raw":
             qs = parse_qs(u.query)
             p, f = qs.get("project", [""])[0], qs.get("path", [""])[0]
@@ -1139,6 +1334,36 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, KeyError) as e:
                 return self._json({"error": str(e)}, 400)
             return self.send_error(404)
+        if path.startswith(("/api/chats/", "/api/memory", "/api/modules/", "/api/blueprint/remove")):
+            p = str(req.get("project", ""))
+            try:
+                if path == "/api/blueprint/remove":
+                    return self._json(BP.remove(str(req.get("id", ""))))
+                if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
+                    return self._json({"error": "no such project"}, 404)
+                if path == "/api/chats/new":
+                    mid = req.get("module") if req.get("module") in MODS.INFO else None
+                    return self._json({"conv": CH.create(p, module=mid)})
+                if path == "/api/chats/rename":
+                    return self._json({"conv": CH.update(p, str(req.get("id", "")), title=str(req.get("title", "")).strip()[:40] or "未命名会话")})
+                if path == "/api/chats/bind":
+                    mid = req.get("module") if req.get("module") in MODS.INFO else None
+                    return self._json({"conv": CH.update(p, str(req.get("id", "")), module=mid)})
+                if path == "/api/chats/delete":
+                    if any(pp == p and c == req.get("id") for pp, c in JOB_CONV.values()):
+                        return self._json({"error": "这个会话正在进行，等这轮做完再删"}, 409)
+                    return self._json(CH.remove(p, str(req.get("id", ""))))
+                if path == "/api/memory":
+                    return self._json(MEM.save_text(p, str(req.get("text", ""))))
+                if path == "/api/memory/note":
+                    return self._json(MEM.note(p, str(req.get("text", "")), str(req.get("kind", "fact"))))
+                if path == "/api/memory/forget":
+                    return self._json(MEM.forget(p, str(req.get("match", ""))))
+                if path == "/api/modules/enable":
+                    return self._json({"enabled": MODS.enable(p, str(req.get("module", "")), req.get("on", True) is not False)})
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            return self.send_error(404)
         if path == "/api/settings":
             s = AB.update(req)
             AB._CAT["t"] = 0
@@ -1159,12 +1384,12 @@ class H(BaseHTTPRequestHandler):
             return self._json({"ok": True})
         if path == "/api/agent/stop":
             return self._json({"stopped": stop_agent()})
-        if path == "/api/agent/new_session":
+        if path == "/api/agent/new_session":     # older pages: start a new conversation
             p = str(req.get("project", ""))
-            had = bool(S["sessions"].pop(p, None)) | bool(S.get("oc_sessions", {}).pop(p, None))
-            save_state()
-            emit(f"session-{int(time.time() * 1000) % 10 ** 8}", "session_reset", project=p)
-            return self._json({"reset": had})
+            if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
+                return self._json({"error": "no such project"}, 404)
+            c = CH.create(p)
+            return self._json({"reset": True, "conv": c})
         if path == "/api/run_local":
             if not (PROJECTS / str(req.get("project", ""))).is_dir():
                 return self._json({"error": "no such project"}, 404)
@@ -1194,10 +1419,11 @@ class H(BaseHTTPRequestHandler):
             return self._json(r)
         kind = {"/api/forge": "forge", "/api/agent": "agent", "/api/rebuild": "rebuild", "/api/create": "create",
                 "/api/export": "export", "/api/rollback": "rollback", "/api/workbench/apply": "workbench",
-                "/api/design/table": "table", "/api/library/use": "libuse", "/api/design/doc": "docedit"}.get(path)
+                "/api/design/table": "table", "/api/library/use": "libuse", "/api/design/doc": "docedit",
+                "/api/blueprint/save": "bpsave", "/api/blueprint/apply": "bpapply"}.get(path)
         if not kind:
             return self.send_error(404)
-        if kind in ("agent", "rebuild", "export", "rollback", "workbench", "table", "libuse", "docedit") and not (PROJECTS / str(req.get("project", ""))).is_dir():
+        if kind in ("agent", "rebuild", "export", "rollback", "workbench", "table", "libuse", "docedit", "bpsave", "bpapply") and not (PROJECTS / str(req.get("project", ""))).is_dir():
             return self._json({"error": "no such project"}, 404)
         job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
         JOBS.put((kind, job, req))

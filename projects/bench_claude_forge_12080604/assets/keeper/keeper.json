@@ -1,0 +1,33 @@
+{
+ "name": "keeper",
+ "cell": [
+  10,
+  23
+ ],
+ "origin": [
+  5.0,
+  20.2
+ ],
+ "dirs": [
+  "e",
+  "w"
+ ],
+ "anims": [
+  {
+   "name": "idle_e",
+   "row": 0,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_w",
+   "row": 1,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

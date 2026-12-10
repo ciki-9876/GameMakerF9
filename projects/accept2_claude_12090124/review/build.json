@@ -1,0 +1,52 @@
+{
+ "check": {
+  "title": "build:accept2_claude_12090124",
+  "passed": true,
+  "items": [
+   {
+    "check": "设计文稿规范",
+    "ok": true,
+    "detail": "== design:accept2_claude_12090124: 8/8 通过\n  [PASS] 每篇文稿都有 id/type/title/status\n  [PASS] id 唯一：{}\n  [PASS] 必备章节齐全\n  [PASS] [[链接]]都指向存在的文稿\n  [PASS] 没有孤立文稿（每篇至少被引用一次）\n  [PASS] 数据表可解析且字段齐全\n  [PASS] 没有残留 TODO/待定：0 处\n  [PASS] 状态合法（draft/review/approved）：{'review': 10, 'draft': 5}"
+   },
+   {
+    "check": "网页版组装",
+    "ok": true,
+    "detail": "13 个精灵、8 个数据文件"
+   }
+  ]
+ },
+ "story": false,
+ "export": {
+  "cards": 16,
+  "enemies": 4,
+  "fights": 5,
+  "strings": 55,
+  "cave_rooms": 11,
+  "room_kinds": 5,
+  "duel": 1
+ },
+ "web_new": {
+  "web": "/Users/macbook/Applications/游戏工坊/projects/accept2_claude_12090124/web",
+  "genre": "cards",
+  "files": {
+   "core": 13,
+   "genre": 6,
+   "own": 7
+  },
+  "sprites": 13,
+  "images": 28,
+  "assets_copied": 0,
+  "data_files": 8,
+  "url": "/play/accept2_claude_12090124/",
+  "check": {
+   "passed": true,
+   "items": [
+    {
+     "check": "game/boot.js present",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 0.0
+}

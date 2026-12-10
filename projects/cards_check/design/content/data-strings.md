@@ -16,7 +16,7 @@ refs: []
 
 ## 清单
 
-标题与菜单、设置、战斗、牌面说明、奖励、结算。
+标题与菜单、设置、地图、篝火、宝箱、战斗、牌面说明、奖励、结算。
 
 ## 数据
 
@@ -40,7 +40,24 @@ refs: []
  {"id": "set.off", "zh": "关", "en": "Off"},
  {"id": "lang.zh", "zh": "中文", "en": "中文"},
  {"id": "lang.en", "zh": "English", "en": "English"},
- {"id": "duel.fight", "zh": "第 %d 战 · %s", "en": "Fight %d · %s"},
+ {"id": "duel.fight", "zh": "第 %d 层 · %s", "en": "Floor %d · %s"},
+ {"id": "map.title", "zh": "选择下一个房间", "en": "Choose the next room"},
+ {"id": "map.hint", "zh": "W/S 或鼠标选择 · 空格进入", "en": "W/S or mouse · Space to enter"},
+ {"id": "map.status", "zh": "♥ %d/%d · 牌组 %d 张 · 第 %d/%d 层", "en": "♥ %d/%d · %d cards · Floor %d/%d"},
+ {"id": "map.fight", "zh": "战斗", "en": "Fight"},
+ {"id": "map.elite", "zh": "精英", "en": "Elite"},
+ {"id": "map.rest", "zh": "篝火", "en": "Campfire"},
+ {"id": "map.treasure", "zh": "宝箱", "en": "Treasure"},
+ {"id": "map.boss", "zh": "首领", "en": "Boss"},
+ {"id": "map.desc_fight", "zh": "胜利后三选一拿牌", "en": "Win to pick 1 of 3 cards"},
+ {"id": "map.desc_elite", "zh": "更难，奖励更容易出稀有牌", "en": "Harder, rarer rewards"},
+ {"id": "map.desc_rest", "zh": "休息，回复 %d 点生命", "en": "Rest and heal %d"},
+ {"id": "map.desc_treasure", "zh": "不打仗，挑一张稀有牌", "en": "No fight, pick a rare card"},
+ {"id": "map.desc_boss", "zh": "打赢就通关", "en": "Win to finish the run"},
+ {"id": "rest.title", "zh": "篝火", "en": "Campfire"},
+ {"id": "rest.do", "zh": "休息：回复 %d 点生命", "en": "Rest: heal %d"},
+ {"id": "rest.hint", "zh": "空格或点击休息", "en": "Space or click to rest"},
+ {"id": "treasure.title", "zh": "宝箱：选一张稀有牌", "en": "Treasure: pick a rare card"},
  {"id": "duel.burn", "zh": "烧掉 B", "en": "Burn B"},
  {"id": "duel.burn_used", "zh": "这回合已经烧过了", "en": "Already burned this turn"},
  {"id": "duel.dark", "zh": "黑暗：攻击 +3", "en": "Dark: attacks +3"},
@@ -59,7 +76,7 @@ refs: []
  {"id": "duel.skip", "zh": "跳过（S）", "en": "Skip (S)"},
  {"id": "duel.win", "zh": "胜利！", "en": "Victory!"},
  {"id": "duel.lose", "zh": "倒下了", "en": "Defeated"},
- {"id": "duel.result", "zh": "打到第 %d 战 · 牌组 %d 张", "en": "Reached fight %d · %d cards"},
+ {"id": "duel.result", "zh": "走到第 %d 层 · 牌组 %d 张", "en": "Reached floor %d · %d cards"},
  {"id": "duel.again", "zh": "按 E 再来一局", "en": "Press E to play again"},
  {"id": "duel.tag_weak", "zh": "弱", "en": "Wk"},
  {"id": "duel.tag_vuln", "zh": "伤", "en": "Vu"},

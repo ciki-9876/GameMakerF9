@@ -232,12 +232,18 @@ function onEvent(ev) {
 }
 
 /* ================================================================ router */
-function route() { if (/^#\/library/.test(location.hash)) return { view: "library" }; const m = location.hash.match(/^#\/p\/([\w]+)(?:\/(\w+))?/); return m ? { view: "p", id: m[1], tab: m[2] } : { view: "home" }; }
+function route() {
+  const l = location.hash.match(/^#\/library(?:\/(\w+))?/);
+  if (l) return { view: "library", tab: l[1] };
+  const m = location.hash.match(/^#\/p\/([\w]+)(?:\/(\w+))?(?:\/(\w+))?/);
+  return m ? { view: "p", id: m[1], tab: m[2], sub: m[3] } : { view: "home" };
+}
 let P = null;
 async function render() {
   const r = route(), app = $("#app");
-  if (r.view === "p") { if (P && P.id === r.id) { if (r.tab) P.tab(r.tab); return; } P = new ProjectView(r.id, r.tab); app.replaceChildren(P.el); await P.load(); }
-  else if (r.view === "library") { P = null; app.replaceChildren(Library.el()); }
+  $$(".modal, .convmenu").forEach((m) => m.remove());     // a sheet or menu belongs to the page it was opened on
+  if (r.view === "p") { if (P && P.id === r.id) { if (r.tab) P.tab(r.tab, false, r.sub); return; } P = new ProjectView(r.id, r.tab, r.sub); app.replaceChildren(P.el); await P.load(); }
+  else if (r.view === "library") { P = null; if (r.tab) { Library.tab = r.tab; Library.cat = ""; } app.replaceChildren(Library.el()); }
   else { P = null; app.replaceChildren(Home.el()); Home.refreshShelf(); }
   scrollTo({ top: 0 });
 }
@@ -413,10 +419,10 @@ function drawTD(x, t, w, hh) { x.fillStyle = "#3e8948"; x.fillRect(0, 0, w, hh);
 function drawAnime(x, t, w, hh) { const g = x.createLinearGradient(0, 0, w, hh); g.addColorStop(0, "#f6757a"); g.addColorStop(1, "#68386c"); x.fillStyle = g; x.fillRect(0, 0, w, hh); for (let i = 0; i < 12; i++) { x.fillStyle = "rgba(255,255,255,.7)"; x.fillRect((i * 23 + t) % w, (i * 13 + t * 0.6) % hh, 2, 2); } x.fillStyle = "#181425"; x.beginPath(); x.arc(w / 2, 40, 14, Math.PI, 0); x.fill(); }
 
 /* ================================================================ project view */
-const TABS = [["live", "现场"], ["assets", "资产"], ["levels", "关卡"], ["play", "试玩"], ["docs", "文稿"], ["qa", "验收"]];
+const TABS = [["live", "现场"], ["modules", "模块"], ["assets", "资产"], ["play", "试玩"], ["docs", "文稿"], ["qa", "验收"]];
 const THEMES = { meadow: "黄昏草地", ruins: "青色遗迹", storm: "雨夜海崖", snow: "雪山清晨", desert: "正午沙漠", cavern: "紫色洞窟" };
 const KIND = { character: "角色", prop: "道具", vfx: "特效", ui: "界面", tiles: "场景", audio: "声音", sprite: "精灵" };
-const STUDIO_TABS = [["gallery", "画廊"], ["play", "试玩"], ["docs", "文稿"], ["assets", "资产"], ["qa", "验收"], ["live", "现场"]];
+const STUDIO_TABS = [["gallery", "画廊"], ["modules", "模块"], ["play", "试玩"], ["docs", "文稿"], ["assets", "资产"], ["qa", "验收"], ["live", "现场"]];
 const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码", test: "测试", qa: "验收", level: "关卡", ui: "界面" };
 const SUGGEST = {
   custom: ["把玩法写成核心循环文稿", "给主角画一套动作", "实现第一个系统并写测试", "截一张图看看现在的样子", "做一组音效", "下一步该做什么？"],
@@ -427,19 +433,25 @@ const SUGGEST = {
 };
 
 class ProjectView {
-  constructor(id, tab) {
-    this.id = id; this.cur = tab || "live"; this.v = null; this.stageState = {}; this.gates = {}; this.liveCount = 0;
+  constructor(id, tab, sub) {
+    this.id = id; this.cur = tab === "levels" ? "modules" : tab || "live"; this.modSub = tab === "levels" ? "level" : sub; this.v = null; this.stageState = {}; this.gates = {}; this.liveCount = 0;
     this.el = h("div", { class: "view" });
+  }
+  async loadMods() {
+    try { const o = await api.get("/api/modules/" + this.id); if (!o.error) { this.mods = o; this.counts?.(); this.chat?.drawBind(); } } catch (e) { /* the modules tab retries */ }
+    return this.mods;
   }
   async load() {
     try { this.v = await api.get("/api/project/" + this.id); }
     catch (e) { this.v = null; }
+    this.loadMods();
     this.build();
     // replay events from this page session (a forge that started on the home page)
     for (const ev of W.feed[this.id] || []) this.onEvent(ev, true);
   }
   async refresh() {
     try { this.v = await api.get("/api/project/" + this.id); } catch (e) { return; }
+    if (this.cur !== "modules") this.loadMods();
     this.chat.renderSugg();
     if (this.studio && !this.boardEl) { this.build(); return; }
     this.drawBoard(); this.head(); this.counts(); if (this.cur !== "live" && this.cur !== "play") this.tab(this.cur, true);
@@ -558,7 +570,7 @@ class ProjectView {
   async rebuild(steps) { Sound.whoosh(); const r = await api.post("/api/rebuild", { project: this.id, steps }); W.jobs[r.job] = this.id; W.mine.add(r.job); this.resetPipe(steps); this.tab("live"); }
   counts() {
     const v = this.v; if (!v) return;
-    const n = { gallery: (this.images?.length || 0) + v.review.filter((u) => /shots\//.test(u)).length || "", assets: v.asset_list?.length, levels: (v.levels || v.rooms || []).length, docs: v.design?.length, qa: v.qa ? `${v.qa.gates.filter((g) => g.ok).length}/${v.qa.gates.length}` : "" };
+    const n = { gallery: (this.images?.length || 0) + v.review.filter((u) => /shots\//.test(u)).length || "", assets: v.asset_list?.length, levels: (v.levels || v.rooms || []).length, modules: this.mods?.enabled?.length || "", docs: v.design?.length, qa: v.qa ? `${v.qa.gates.filter((g) => g.ok).length}/${v.qa.gates.length}` : "" };
     $$("button", this.tabsEl).forEach((b) => { $(".n", b).textContent = n[b.dataset.t] ?? ""; });
   }
   initPipe() {
@@ -575,7 +587,9 @@ class ProjectView {
   }
   bumpStage(s) { this.stageCounts ||= {}; this.stageCounts[s] = (this.stageCounts[s] || 0) + 1; const el = $(`.stage[data-s="${s}"] .cnt`, this.pipeEl); if (el) el.textContent = "×" + this.stageCounts[s]; }
 
-  tab(id, force) {
+  tab(id, force, sub) {
+    if (id === "levels") { id = "modules"; sub = "level"; }
+    if (id === "modules" && sub && sub !== this.modSub) { this.modSub = sub; force = true; }
     if (!force && id === this.cur && this.box.childElementCount) return;
     if (this.studio && id === "play" && !this.v?.play_url) id = "gallery";
     this.cur = id; $$("button", this.tabsEl).forEach((b) => b.classList.toggle("on", b.dataset.t === id));
@@ -584,7 +598,7 @@ class ProjectView {
     if (id === "live") return this.box.replaceChildren(this.liveView());
     if (!v) return this.box.replaceChildren(h("div", { class: "empty" }, h("div", {}, h("b", {}, "还在锻造"), "完成后这里就有东西了。")));
     if (id === "play" && this.studio && !v.play_url) id = "gallery";
-    this.box.replaceChildren({ gallery: () => this.galleryView(), assets: () => this.assetsView(), levels: () => this.levelsView(), play: () => this.playView(), docs: () => this.docsView(), qa: () => this.qaView() }[id]());
+    this.box.replaceChildren({ gallery: () => this.galleryView(), assets: () => this.assetsView(), levels: () => this.levelsView(), modules: () => this.modulesView(), play: () => this.playView(), docs: () => this.docsView(), qa: () => this.qaView() }[id]());
   }
 
   /* ---- 现场: live feed while building, a highlight reel when idle */
@@ -773,6 +787,89 @@ class ProjectView {
   }
 
   /* ---- 文稿 */
+  dataGrid(d, i) {
+    const t = d.data?.[i];
+    if (!t || !Array.isArray(t.rows) || !t.rows.every((r) => r && typeof r === "object" && !Array.isArray(r)))
+      return h("pre", {}, JSON.stringify(t?.rows ?? null, null, 1));
+    const show = (x) => (x === null || x === undefined ? "" : typeof x === "object" ? JSON.stringify(x) : String(x));
+    const parse = (s, old) => {
+      s = s.trim();
+      if (s === "") return typeof old === "number" ? 0 : "";
+      if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+      if (s === "true" || s === "false") return s === "true";
+      if (/^[[{]/.test(s)) { try { return JSON.parse(s); } catch { /* keep text */ } }
+      return s;
+    };
+    let rows = t.rows.map((r) => ({ ...r })), busy = false;
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    if (!cols.length) cols.push(t.key || "id");
+    const el = h("div", { class: "dgrid" });
+    const dirty = () => JSON.stringify(rows) !== JSON.stringify(t.rows);
+    /* Choice columns: rules in the docs (```schema enum / ref) win; otherwise a text column whose short values repeat
+       (type, target, rarity, icon…) is edited with a dropdown too. New options can be typed in. */
+    const rules = (this.v.column_options || {})[t.table] || {};
+    const choiceCols = {};
+    for (const c of cols) {
+      if (c === t.key) continue;
+      if (rules[c]) { choiceCols[c] = { fixed: rules[c].options, source: rules[c].source, ref: rules[c].ref }; continue; }
+      const vals = t.rows.map((r) => r[c]).filter((x) => x !== undefined && x !== null && x !== "");
+      if (vals.length < 3 || !vals.every((x) => typeof x === "string" && x.length <= 24 && !/\s{2}|[，。,.!?！？]/.test(x))) continue;
+      const uniq = new Set(vals);
+      if (uniq.size <= 12 && uniq.size <= Math.max(2, Math.ceil(vals.length * 0.6))) choiceCols[c] = { fixed: [], source: "guess" };
+    }
+    const optionsOf = (c) => [...new Set([...(choiceCols[c].fixed || []), ...rows.map((r) => r[c]).filter((x) => typeof x === "string" && x !== "")])];
+    const choiceCell = (r, c, cls) => {
+      const cur = r[c] == null ? "" : String(r[c]);
+      const opts = optionsOf(c);
+      const sel = h("select", { class: "dsel", title: choiceCols[c].source === "guess" ? "从这一列已有的值里选，或新建一个选项" : choiceCols[c].source === "ref" ? `引用 ${choiceCols[c].ref} 的主键` : "文稿规则里规定的选项" },
+        h("option", { value: "" }, "—"), opts.map((o) => h("option", { value: o, selected: o === cur }, o)),
+        choiceCols[c].source === "ref" ? "" : h("option", { value: "\u0000new" }, "＋ 新选项…"));
+      sel.value = cur;
+      const td = h("td", { class: cls + " choice" }, sel);
+      sel.onchange = () => {
+        if (sel.value !== "\u0000new") { if (sel.value !== cur) { r[c] = sel.value; draw(); } return; }
+        const inp = h("input", { class: "dnew", placeholder: "新选项", value: "" });
+        const done = (ok) => { const v = inp.value.trim(); if (ok && v) { r[c] = v; } draw(); };
+        inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") done(false); };
+        inp.onblur = () => done(true);
+        td.replaceChildren(inp); inp.focus();
+      };
+      return td;
+    };
+    const draw = () => {
+      const head = h("tr", {}, h("th", { class: "rn" }, "#"), cols.map((c) => h("th", { class: (c === t.key ? "key" : "") + (choiceCols[c] ? " choiceh" : ""), title: choiceCols[c] ? "下拉选择，可新建选项" : "" }, c, choiceCols[c] ? h("i", {}, " ▾") : "")), h("th", { class: "rx" }, ""));
+      const body = rows.map((r, ri) => h("tr", {}, h("td", { class: "rn" }, ri + 1), cols.map((c) => {
+        const orig = t.rows[ri];
+        const changed = !orig || show(orig[c]) !== show(r[c]);
+        const cls = (changed ? "changed" : "") + (c === t.key ? " key" : "");
+        if (choiceCols[c] && (r[c] == null || typeof r[c] === "string")) return choiceCell(r, c, cls);
+        return h("td", { class: cls, contenteditable: "plaintext-only", spellcheck: "false",
+          onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } if (e.key === "Escape") { e.target.textContent = show(r[c]); e.target.blur(); } },
+          onblur: (e) => { const nv = parse(e.target.textContent, r[c]); if (show(nv) !== show(r[c])) { r[c] = nv; draw(); } } }, show(r[c]));
+      }), h("td", { class: "rx" }, h("button", { class: "iconbtn s", title: "删除这一行", onclick: () => { rows.splice(ri, 1); draw(); } }, "✕"))));
+      const d0 = dirty();
+      el.replaceChildren(
+        h("div", { class: "dbar" }, h("b", {}, `数据表 ${t.table || ""}`), h("span", { class: "note s" }, `${rows.length} 行 · 主键 ${t.key} · ${t.fmt === "csv" ? "CSV" : "JSON"}`),
+          h("span", { class: "grow" }),
+          h("button", { class: "btn small", onclick: () => { const blank = Object.fromEntries(cols.map((c) => [c, typeof rows.at(-1)?.[c] === "number" ? 0 : ""])); blank[t.key] = `new_${rows.length + 1}`; rows.push(blank); draw(); } }, "＋ 加一行"),
+          h("button", { class: "btn small", disabled: !d0, onclick: () => { rows = t.rows.map((r) => ({ ...r })); draw(); } }, "还原"),
+          h("button", { class: "btn small hot", disabled: !d0 || busy, onclick: save }, busy ? "保存中…" : "保存并重建")),
+        h("div", { class: "dscroll" }, h("table", {}, h("thead", {}, head), h("tbody", {}, body))));
+    };
+    const save = async () => {
+      const keys = rows.map((r) => String(r[t.key] ?? ""));
+      const dup = keys.find((k, i) => !k || keys.indexOf(k) !== i);
+      if (dup !== undefined) return toast("⚠️", "主键有问题", dup ? `「${dup}」重复了` : `有一行的 ${t.key} 是空的`);
+      busy = true; draw(); Sound.whoosh();
+      const r = await api.post("/api/design/table", { project: this.id, path: d.path, index: i, table: t.table, rows });
+      if (r.error) { busy = false; draw(); return toast("⚠️", "没能保存", r.error); }
+      W.jobs[r.job] = this.id; W.mine.add(r.job);
+      this.tableSaved = (ev) => { busy = false; if (ev.ok) { t.rows = rows.map((x) => ({ ...x })); } draw(); };
+    };
+    draw();
+    return el;
+  }
+
   docsView() {
     const v = this.v, wrap = h("div", {});
     const cv = h("canvas", { class: "const" }); wrap.append(cv);
@@ -865,56 +962,8 @@ class ProjectView {
       drawTray();
       this.reader.scrollIntoView({ behavior: "smooth", block: "nearest" }); Sound.click();
     };
-    const dataGrid = (d, i) => {
-      const t = d.data?.[i];
-      if (!t || !Array.isArray(t.rows) || !t.rows.every((r) => r && typeof r === "object" && !Array.isArray(r)))
-        return h("pre", {}, JSON.stringify(t?.rows ?? null, null, 1));
-      const show = (x) => (x === null || x === undefined ? "" : typeof x === "object" ? JSON.stringify(x) : String(x));
-      const parse = (s, old) => {
-        s = s.trim();
-        if (s === "") return typeof old === "number" ? 0 : "";
-        if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
-        if (s === "true" || s === "false") return s === "true";
-        if (/^[[{]/.test(s)) { try { return JSON.parse(s); } catch { /* keep text */ } }
-        return s;
-      };
-      let rows = t.rows.map((r) => ({ ...r })), busy = false;
-      const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-      if (!cols.length) cols.push(t.key || "id");
-      const el = h("div", { class: "dgrid" });
-      const dirty = () => JSON.stringify(rows) !== JSON.stringify(t.rows);
-      const draw = () => {
-        const head = h("tr", {}, h("th", { class: "rn" }, "#"), cols.map((c) => h("th", { class: c === t.key ? "key" : "" }, c)), h("th", {}));
-        const body = rows.map((r, ri) => h("tr", {}, h("td", { class: "rn" }, ri + 1), cols.map((c) => {
-          const orig = t.rows[ri];
-          const changed = !orig || show(orig[c]) !== show(r[c]);
-          return h("td", { class: (changed ? "changed" : "") + (c === t.key ? " key" : ""), contenteditable: "plaintext-only", spellcheck: "false",
-            onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } if (e.key === "Escape") { e.target.textContent = show(r[c]); e.target.blur(); } },
-            onblur: (e) => { const nv = parse(e.target.textContent, r[c]); if (show(nv) !== show(r[c])) { r[c] = nv; draw(); } } }, show(r[c]));
-        }), h("td", { class: "rx" }, h("button", { class: "iconbtn s", title: "删除这一行", onclick: () => { rows.splice(ri, 1); draw(); } }, "✕"))));
-        const d0 = dirty();
-        el.replaceChildren(
-          h("div", { class: "dbar" }, h("b", {}, `数据表 ${t.table || ""}`), h("span", { class: "note s" }, `${rows.length} 行 · 主键 ${t.key} · ${t.fmt === "csv" ? "CSV" : "JSON"}`),
-            h("span", { class: "grow" }),
-            h("button", { class: "btn small", onclick: () => { const blank = Object.fromEntries(cols.map((c) => [c, typeof rows.at(-1)?.[c] === "number" ? 0 : ""])); blank[t.key] = `new_${rows.length + 1}`; rows.push(blank); draw(); } }, "＋ 加一行"),
-            h("button", { class: "btn small", disabled: !d0, onclick: () => { rows = t.rows.map((r) => ({ ...r })); draw(); } }, "还原"),
-            h("button", { class: "btn small hot", disabled: !d0 || busy, onclick: save }, busy ? "保存中…" : "保存并重建")),
-          h("div", { class: "dscroll" }, h("table", {}, h("thead", {}, head), h("tbody", {}, body))));
-      };
-      const save = async () => {
-        const keys = rows.map((r) => String(r[t.key] ?? ""));
-        const dup = keys.find((k, i) => !k || keys.indexOf(k) !== i);
-        if (dup !== undefined) return toast("⚠️", "主键有问题", dup ? `「${dup}」重复了` : `有一行的 ${t.key} 是空的`);
-        busy = true; draw(); Sound.whoosh();
-        const r = await api.post("/api/design/table", { project: this.id, path: d.path, index: i, table: t.table, rows });
-        if (r.error) { busy = false; draw(); return toast("⚠️", "没能保存", r.error); }
-        W.jobs[r.job] = this.id; W.mine.add(r.job);
-        this.tableSaved = (ev) => { busy = false; if (ev.ok) { t.rows = rows.map((x) => ({ ...x })); } draw(); };
-      };
-      draw();
-      return el;
-    };
-    this.reader.append(bar, tray, page, tip);
+    const dataGrid = (d, i) => this.dataGrid(d, i);
+    this.reader.append(h("div", { class: "rhead" }, bar, tray), page, tip);
     wrap.append(h("div", { class: "doclist" }, v.design.map((d) => h("button", { class: "doc", onclick: () => open(d) }, h("b", {}, d.title || d.id), h("span", {}, `${d.id} · ${d.type || ""} · ${d.links.length} 个链接` + (d.tables?.length ? ` · ${d.tables.length} 张表` : ""))))), this.reader);
     requestAnimationFrame(() => constellation(cv, v.design, open));
     if (Library.openAfter) { const d = v.design.find((x) => x.path === Library.openAfter); Library.openAfter = null; if (d) setTimeout(() => open(d), 60); }
@@ -966,9 +1015,10 @@ class Chat {
     this.el = h("div", { class: "panel chat" },
       h("div", { class: "hd" }, avatar, h("div", { class: "grow" }, h("b", {}, pro ? "工匠 · 开发搭档" : "工匠"), h("span", {}, pro ? "你定玩法，我出美术、写文稿和代码，每步都验证" : "说出你想改的地方，我来动手，改完再验收一遍")),
         h("button", { class: "iconbtn small", title: "改动历史：每轮对话一个快照，可看差异、一键回滚", onclick: () => History.open(this.pv) }, "🕘"),
-        h("button", { class: "iconbtn small", title: "新会话：工匠忘掉之前的对话从头开始（文件不变）。对话越长每轮越贵", onclick: () => this.newSession() }, "🆕"),
+        h("button", { class: "iconbtn small", title: "项目记忆：所有会话共用的偏好、决定和约定，工匠每轮都会读", onclick: () => Memory.open(this.pv) }, "🧠"),
         this.engine = h("button", { class: "engine mini" + (Engine.s?.backend === "opencode" ? " oc" : ""), title: "换模型", onclick: () => Settings.open() }, h("i", { class: "dot" }), h("span", {}, engineLabel(true)))),
-      this.msgs, this.sugg, h("div", { class: "compose" }, this.input,
+      this.convBar = h("div", { class: "convbar" }),
+      this.msgs, this.sugg, this.bindRow = h("div", { class: "bindrow" }), h("div", { class: "compose" }, this.input,
         this.stopBtn = h("button", { class: "stop", title: "让工匠停下", onclick: () => this.stop() }, "■"),
         h("button", { onclick: () => this.send(), title: "发送" }, "➤")));
     Engine.views.add(this);
@@ -979,6 +1029,98 @@ class Chat {
     else this.say("ai", pv.v ? `《${pv.v.title}》在这儿了。想改角色、关卡、数值、对白，直接告诉我。` : "炉子正热着，做好后可以在这儿让我改任何地方。");
     this.renderSugg();
     this.cur = null;
+    this.seen = new Set(); this.conv = null; this.module = null; this.convs = [];
+    this.greet = [...this.msgs.childNodes];
+    this.drawBind();
+    this.initConvs();
+  }
+  /* ---- conversations: several per project, each with its own context; the project memory is shared */
+  async initConvs() {
+    const r = await api.get(`/api/chats/${this.pv.id}`);
+    if (r.error) return;
+    this.convs = r.chats || []; this.running = r.running;
+    const want = localStorage.getItem("studio.conv." + this.pv.id);
+    const c = this.convs.find((x) => x.id === want) || this.convs[0];
+    if (c) await this.openConv(c.id, true);
+  }
+  async openConv(id, first) {
+    const r = await api.get(`/api/chats/${this.pv.id}/${id}`);
+    if (r.error) return toast("⚠️", "打不开这个会话", r.error);
+    this.conv = id; this.module = r.conv.module || null;
+    localStorage.setItem("studio.conv." + this.pv.id, id);
+    const i = this.convs.findIndex((x) => x.id === id); if (i >= 0) this.convs[i] = r.conv; else this.convs.unshift(r.conv);
+    this.typing?.remove(); this.typing = null; this.lastTool = null;
+    this.msgs.replaceChildren(...this.greet.map((n) => n.cloneNode(true)));
+    this.seen = new Set();
+    for (const ev of r.events) this.onEvent(ev, true);
+    if (r.events.length) this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, `以上是「${r.conv.title}」的记录 · 工匠记得这个会话的上下文`)));
+    if (this.running === id) { this.setRunning(true); this.typing = h("div", { class: "typing" }, h("i"), h("i"), h("i")); this.msgs.append(this.typing); }
+    this.msgs.scrollTop = 1e9;
+    this.drawConv(); this.drawBind();
+    if (!first) Sound.click();
+  }
+  drawConv() {
+    const c = this.convs.find((x) => x.id === this.conv);
+    const mod = (id) => (this.pv.mods?.modules || []).find((m) => m.id === id);
+    this.convBar.replaceChildren(
+      h("button", { class: "convsel", title: "切换会话", onclick: (e) => this.convMenu(e.currentTarget) }, h("span", { class: "ci" }, "💬"), h("b", {}, c ? c.title : "会话"), h("i", {}, `${this.convs.length} 个会话 ▾`)),
+      h("button", { class: "btn small", title: "新会话：从头开始一段新的上下文（项目文件和项目记忆都在）。对话越长每轮越贵，换个话题时开新会话更省", onclick: () => this.newSession() }, "＋ 新会话"));
+    void mod;
+  }
+  convMenu(anchor) {
+    document.querySelector(".convmenu")?.remove();
+    const ago = (t) => { const d = (Date.now() / 1000 - t) / 60; return d < 1 ? "刚刚" : d < 60 ? `${Math.round(d)} 分钟前` : d < 1440 ? `${Math.round(d / 60)} 小时前` : `${Math.round(d / 1440)} 天前`; };
+    const mods = Object.fromEntries((this.pv.mods?.modules || []).map((m) => [m.id, m]));
+    const menu = h("div", { class: "convmenu" },
+      h("div", { class: "cmhd" }, h("b", {}, "会话"), h("span", {}, "每个会话有自己的上下文；项目记忆所有会话共用")),
+      ...this.convs.map((c) => h("div", { class: "cmrow" + (c.id === this.conv ? " on" : "") },
+        h("button", { class: "cmopen", onclick: () => { menu.remove(); if (c.id !== this.conv) this.openConv(c.id); } },
+          h("b", {}, c.title), h("span", {}, [ago(c.updated), `${c.turns || 0} 轮`, c.module && mods[c.module] ? `${mods[c.module].icon} ${mods[c.module].name}` : "", this.running === c.id ? "进行中" : ""].filter(Boolean).join(" · "))),
+        h("button", { class: "iconbtn s", title: "重命名", onclick: async () => {
+          const t = prompt("会话名称", c.title); if (!t || !t.trim()) return;
+          const r = await api.post("/api/chats/rename", { project: this.pv.id, id: c.id, title: t.trim() });
+          if (r.error) return toast("⚠️", "没能改名", r.error);
+          Object.assign(c, r.conv); menu.remove(); this.drawConv();
+        } }, "✎"),
+        h("button", { class: "iconbtn s", title: "删除会话（记录移到回收站，项目文件不变）", onclick: async () => {
+          if (!confirm(`删除会话「${c.title}」？对话记录会移到回收站，项目文件和项目记忆不受影响。`)) return;
+          const r = await api.post("/api/chats/delete", { project: this.pv.id, id: c.id });
+          if (r.error) return toast("⚠️", "没能删除", r.error);
+          this.convs = this.convs.filter((x) => x.id !== c.id); menu.remove();
+          if (c.id === this.conv) { if (this.convs.length) this.openConv(this.convs[0].id); else this.newSession(); } else this.drawConv();
+        } }, "🗑"))));
+    const r = anchor.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(innerWidth - 340, r.left)) + "px"; menu.style.top = r.bottom + 6 + "px";
+    document.body.append(menu);
+    setTimeout(() => addEventListener("pointerdown", function off(e) { if (!menu.contains(e.target)) { menu.remove(); removeEventListener("pointerdown", off); } }), 0);
+  }
+  /* ---- module binding: the next turns land in this module; the craftsman questions asks that don't fit it */
+  drawBind() {
+    const m = (this.pv.mods?.modules || []).find((x) => x.id === this.module);
+    this.bindRow.replaceChildren(...[this.module
+      ? h("span", { class: "bindchip on", title: "这个会话绑定了模块：工匠会按这个模块设计并把产出放进去；需求和模块不匹配时会先提出来" },
+        h("span", {}, `${m?.icon || "🔗"} 绑定：${m?.name || this.module}`), h("button", { title: "解除绑定", onclick: () => this.bind(null) }, "✕"))
+      : h("button", { class: "bindchip", title: "把对话绑定到一个模块：产出按这个模块设计并落盘", onclick: (e) => this.bindMenu(e.currentTarget) }, "🔗 绑定模块"),
+      this.module ? h("button", { class: "bindchip ghost", onclick: (e) => this.bindMenu(e.currentTarget) }, "换一个") : null].filter(Boolean));
+  }
+  async bindMenu(anchor) {
+    document.querySelector(".convmenu")?.remove();
+    const o = this.pv.mods || await this.pv.loadMods();
+    if (!o) return;
+    const en = o.modules.filter((m) => o.enabled.includes(m.id)), off = o.modules.filter((m) => !o.enabled.includes(m.id));
+    const row = (m) => h("button", { class: "cmopen" + (m.id === this.module ? " on" : ""), onclick: () => { menu.remove(); this.bind(m.id); } }, h("b", {}, `${m.icon} ${m.name}`), h("span", {}, m.desc));
+    const menu = h("div", { class: "convmenu bindmenu" }, h("div", { class: "cmhd" }, h("b", {}, "绑定模块"), h("span", {}, "这个会话之后的需求都按所选模块设计、落盘")),
+      ...en.map(row), off.length ? h("div", { class: "cmsub" }, "未启用的模块（绑定后自动启用）") : null, ...off.map(row));
+    const r = anchor.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(innerWidth - 340, r.left)) + "px"; menu.style.bottom = innerHeight - r.top + 6 + "px";
+    document.body.append(menu);
+    setTimeout(() => addEventListener("pointerdown", function off(e) { if (!menu.contains(e.target)) { menu.remove(); removeEventListener("pointerdown", off); } }), 0);
+  }
+  async bind(id) {
+    this.module = id; this.drawBind(); Sound.click();
+    if (id && this.pv.mods && !this.pv.mods.enabled.includes(id)) { await api.post("/api/modules/enable", { project: this.pv.id, module: id, on: true }); await this.pv.loadMods(); if (this.pv.cur === "modules") this.pv.tab("modules", true); }
+    if (this.conv) api.post("/api/chats/bind", { project: this.pv.id, id: this.conv, module: id });
+    if (id) this.input.focus();
   }
   avatar(cv) {
     // the craftsman: the project's hero sprite if there is one, else a little flame
@@ -997,24 +1139,38 @@ class Chat {
     if (!this.pv.v) { this.say("sys", "项目还没做好，稍等"); return; }
     this.input.value = ""; this.say("me", t); this.lastSent = t; Sound.click();
     this.typing = h("div", { class: "typing" }, h("i"), h("i"), h("i")); this.msgs.append(this.typing); this.msgs.scrollTop = 1e9;
-    const r = await api.post("/api/agent", { project: this.pv.id, message: t });
+    const r = await api.post("/api/agent", { project: this.pv.id, message: t, conv: this.conv, module: this.module || "" });
     W.jobs[r.job] = this.pv.id; W.mine.add(r.job);
     if (W.busy && W.busy !== r.job) this.say("sys", "前面还有活儿，排队中…");
   }
-  async newSession() {
-    if (this.stopBtn.classList.contains("on")) { this.say("sys", "工匠正在干活，等这轮做完再开新会话"); return; }
+  async newSession(module) {
     Sound.click();
-    const r = await api.post("/api/agent/new_session", { project: this.pv.id });
-    this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, r.reset ? "新会话 · 工匠从这里重新开始，项目文件都还在" : "新会话 · 本来就是新的")));
-    this.msgs.scrollTop = 1e9;
+    const r = await api.post("/api/chats/new", { project: this.pv.id, module: module || null });
+    if (r.error) return toast("⚠️", "没能开新会话", r.error);
+    this.convs.unshift(r.conv);
+    await this.openConv(r.conv.id);
+    this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, "新会话 · 工匠从这里重新开始；项目文件和项目记忆都在")));
+    this.input.focus();
   }
   async stop() { Sound.click(); const r = await api.post("/api/agent/stop", {}); if (!r.stopped) this.say("sys", "工匠现在没在干活"); }
   setRunning(on) { this.stopBtn.classList.toggle("on", !!on); }
   onEvent(ev, quiet) {
+    if (ev.conv) {
+      if (ev.type === "agent_start") this.running = ev.conv;
+      if (ev.type === "agent_done" && this.running === ev.conv) this.running = null;
+      if (ev.conv !== this.conv) {
+        if (!quiet && ev.type === "agent_done") { const c = this.convs.find((x) => x.id === ev.conv); if (c) toast("💬", `会话「${c.title}」这一轮做完了`, "在会话列表里切过去看"); }
+        return;
+      }
+      const c = this.convs.find((x) => x.id === ev.conv);
+      if (c && ev.type === "agent_start" && !quiet) { c.updated = Date.now() / 1000; c.turns = (c.turns || 0) + 1; if (c.title === "新会话" && ev.message) { c.title = ev.message.replace(/\s+/g, " ").slice(0, 24); this.drawConv(); } }
+    }
+    if (ev.seq) { if (this.seen.has(ev.seq)) return; this.seen.add(ev.seq); }
     const stopTyping = () => { this.typing?.remove(); this.typing = null; };
     switch (ev.type) {
       case "agent_start":
         if (ev.message && (quiet || ev.message !== this.lastSent)) this.say("me", ev.message);
+        if (ev.module) { const m = (this.pv.mods?.modules || []).find((x) => x.id === ev.module); this.msgs.append(h("div", { class: "bindnote" }, `🔗 按「${m ? m.icon + " " + m.name : ev.module}」模块来做`)); }
         if (!ev.message) this.say("sys", "工匠开始按你的描述定制");
         if (ev.backend === "opencode") this.say("sys", "OpenCode · " + shortModel(ev.model));
         this.setRunning(!quiet);
@@ -1069,8 +1225,9 @@ const Library = {
     return wrap;
   },
   async load(wrap) {
-    const [o, dd] = await Promise.all([api.get("/api/library"), api.get("/api/library/docs")]);
-    Library.o = o; o.docs = dd.projects || [];
+    const [o, dd, bp] = await Promise.all([api.get("/api/library"), api.get("/api/library/docs"), api.get("/api/blueprints")]);
+    Library.o = o; o.docs = dd.projects || []; Library.nbp = (bp.blueprints || []).length;
+    if (Library.tab === "blueprints") return Blueprints.render(wrap, o, bp);
     const tabs = Library.tab === "docs" ? "docs" : "assets";
     const grid = h("div", { class: "libgrid" }), side = h("div", { class: "libside" });
     const search = h("input", { class: "field", placeholder: tabs === "docs" ? "按文稿标题、编号搜索" : "按名称、资产名或标签搜索", value: Library.q, oninput: (e) => { Library.q = e.target.value.trim().toLowerCase(); draw(); } });
@@ -1119,10 +1276,13 @@ const Library = {
     wrap.replaceChildren(
       h("div", { class: "phead" }, h("button", { class: "iconbtn back", title: "回货架", onclick: () => (location.hash = "#/") }, "←"),
         h("div", {}, h("h1", {}, "素材库", h("small", {}, "Library")), h("p", {}, `${o.items.length} 件资产、${ndocs} 篇文稿，所有项目共用。工匠做的新素材经你确认后存到这里，可以取用到任何项目。`))),
-      h("div", { class: "tabs libtabs" }, [["assets", "资产", o.items.length], ["docs", "文稿", ndocs]].map(([k, n, c]) =>
-        h("button", { class: tabs === k ? "on" : "", onclick: () => { Library.tab = k; Library.cat = ""; Library.q = ""; Sound.click(); Library.load(wrap); } }, n, h("span", { class: "n" }, c)))),
+      Library.tabsBar(wrap, tabs, o.items.length, ndocs),
       h("div", { class: "libbody" }, side, h("div", {}, h("div", { class: "toolbar" }, search, tabs === "assets" ? sort : null), grid)));
     draw();
+  },
+  tabsBar(wrap, cur, nItems, nDocs) {
+    return h("div", { class: "tabs libtabs" }, [["assets", "资产", nItems], ["docs", "文稿", nDocs], ["blueprints", "📐 设计图纸", Library.nbp ?? ""]].map(([k, n, c]) =>
+      h("button", { class: cur === k ? "on" : "", onclick: () => { Library.tab = k; Library.cat = ""; Library.q = ""; Sound.click(); history.replaceState(null, "", k === "blueprints" ? "#/library/blueprints" : "#/library"); Library.load(wrap); } }, n, h("span", { class: "n" }, c))));
   },
   async copyDoc(project, d) {
     const o = Library.o;
@@ -1382,30 +1542,40 @@ const Cloud = {
     const KN = { image2d: "2D 图（写实 / 二次元）", mesh3d: "AI 3D 模型", music: "AI 音乐", voice: "配音" };
     const body = h("div", { class: "cloudbody" });
     const box = h("div", { class: "hbox cloud" },
-      h("div", { class: "mhd" }, h("b", {}, "云端素材"), h("span", {}, "本机做不了的风格走这里。现在还没接任何服务：先写任务单，也可以把别处生成的文件放进任务文件夹再导入"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
+      h("div", { class: "mhd" }, h("b", {}, "云端素材"), h("span", {}, "本机做不了的风格走这里：写任务单，配好服务商密钥后自动生成；没配密钥时，可以把别处生成的文件放进任务文件夹再导入"), h("button", { class: "iconbtn", onclick: () => close() }, "✕")),
       body);
     const veil = h("div", { class: "modal", onclick: (e) => { if (e.target === veil) close(); } }, box);
     const close = () => { veil.remove(); removeEventListener("keydown", escKey); };
     const escKey = (e) => { if (e.key === "Escape") close(); };
     addEventListener("keydown", escKey);
     document.body.append(veil);
-    const load = async () => {
+    let keepMsg = null;
+    const load = async (keep) => {
       const o = await api.get(`/api/cloud/${pv.id}`);
       if (o.error) return body.replaceChildren(h("div", { class: "empty" }, o.error));
       const kind = h("select", { class: "field" }, Object.keys(o.kinds).map((k) => h("option", { value: k }, KN[k] || k)));
       const style = h("select", { class: "field" }, h("option", { value: "" }, "（不指定风格）"), Object.entries(o.styles).filter(([, s]) => !s.local).map(([k, s]) => h("option", { value: k }, `${{ realistic: "写实", anime: "二次元" }[k] || k} · 对标 ${s.benchmark.split("(")[0]}`)));
-      const name = h("input", { class: "field", placeholder: "英文名，如 hero_portrait" }), prompt = h("textarea", { class: "field", rows: 2, placeholder: "要什么：一句话描述画面、物体或曲子" });
-      const msg = h("div", { class: "k" });
+      const name = h("input", { class: "field", placeholder: "名字，如 公主立绘 或 princess_portrait" }), prompt = h("textarea", { class: "field", rows: 2, placeholder: "要什么：一句话描述画面、物体或曲子（至少 8 个字）" });
+      const msg = keep && keepMsg ? keepMsg : h("div", { class: "cloudmsg" });
+      keepMsg = msg;
+      const say = (cls, title, lines) => msg.replaceChildren(h("div", { class: "cloudnote " + cls }, h("b", {}, title), ...lines.map((l) => h("div", {}, l))));
       const make = h("button", { class: "btn hot", onclick: async () => {
+        msg.replaceChildren();
         const r = await api.post("/api/cloud/job", { project: pv.id, kind: kind.value, style: style.value, name: name.value.trim(), prompt: prompt.value.trim() });
-        if (r.status === "invalid") { msg.textContent = (r.check?.items || []).filter((i) => !i.ok).map((i) => i.check + (i.detail ? "：" + i.detail : "")).join("；"); Sound.fail(); return; }
-        toast("☁️", "任务单写好了", "接入服务商后会自动生成；也可以先手动放文件再导入"); load();
+        if (r.error) { say("bad", "任务单没写成", [r.error]); Sound.fail(); return; }
+        if (r.status === "invalid") { say("bad", "任务单没写成，原因：", r.errors?.length ? r.errors : (r.check?.items || []).filter((i) => !i.ok).map((i) => i.check + (i.detail ? "：" + i.detail : ""))); Sound.fail(); return; }
+        const keyless = !(r.configured_providers || []).length;
+        say(keyless ? "warn" : "ok", keyless ? `任务单「${r.title || r.name}」写好了，但不会自动生成` : `任务单「${r.title || r.name}」写好了`,
+          keyless ? ["原因：这一类还没有配置任何一家服务商的密钥。", "可以去上面的服务商官网申请密钥；也可以先在别处生成，把文件放进下面任务单的文件夹，再点“检查并导入”。"] : [r.note || ""]);
+        toast("☁️", "任务单写好了", keyless ? "还没配置服务商密钥，需要手动放文件导入" : "等服务商生成"); load(true);
       } }, "写任务单");
       const providers = h("div", { class: "prov" }, Object.entries(o.kinds).map(([k, spec]) => h("div", { class: "pk" }, h("b", {}, KN[k] || k),
-        h("div", {}, o.adapters.filter((a) => a.kinds.includes(k)).map((a) => h("span", { class: "tag" + (a.configured ? " ok" : ""), title: a.configured ? "已配置密钥" : `需要环境变量 ${a.env}` }, (a.configured ? "● " : "○ ") + a.name))),
+        h("div", {}, o.adapters.filter((a) => a.kinds.includes(k)).map((a) => h("a", { class: "tag provlink" + (a.configured ? " ok" : ""), href: a.site || a.docs, target: "_blank", rel: "noopener",
+          title: (a.configured ? "已配置密钥" : `还没配置密钥：申请后设置环境变量 ${a.env}`) + " · 点开官网" }, (a.configured ? "● " : "○ ") + a.name + " ↗"))),
+        h("div", { class: "provdocs" }, o.adapters.filter((a) => a.kinds.includes(k) && a.docs).map((a) => h("a", { href: a.docs, target: "_blank", rel: "noopener" }, a.name + " 文档"))),
         h("small", {}, "验收：" + spec.checks.join("、")))));
       const jobs = h("div", { class: "jobs" }, o.jobs.length ? o.jobs.map((j) => h("div", { class: "job " + j.status },
-        h("div", {}, h("b", {}, j.name), h("span", { class: "tag" }, KN[j.kind] || j.kind), j.style ? h("span", { class: "tag" }, j.style) : "", h("span", { class: "tag" }, j.status === "done" ? "已导入" : "等服务商")),
+        h("div", {}, h("b", {}, j.title || j.name), h("span", { class: "tag" }, KN[j.kind] || j.kind), j.style ? h("span", { class: "tag" }, j.style) : "", h("span", { class: "tag" }, j.status === "done" ? "已导入" : "等服务商")),
         h("div", { class: "k" }, j.prompt),
         j.status === "done" ? h("div", { class: "k" }, `${j.result_files.length} 个文件已进 assets/`) :
           h("div", { class: "drop" }, h("code", {}, j.drop_folder.replace(/^.*\/projects\//, "projects/")), j.waiting.length ? ` · 等待导入：${j.waiting.join("、")}` : " · 把文件放进这个文件夹",

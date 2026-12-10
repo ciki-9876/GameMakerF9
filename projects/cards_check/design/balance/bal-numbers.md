@@ -5,7 +5,7 @@ title: 数值模拟报告
 status: review
 owner: Claude
 generated: true
-links: [BAL-SIMS, DATA-CARDS, DATA-ENEMIES, DATA-FIGHTS, DATA-STRINGS, SYS-DUEL]
+links: [BAL-SIMS, DATA-CARDS, DATA-ENEMIES, DATA-FIGHTS, DATA-STRINGS, SYS-DUEL, SYS-MAP]
 refs: [Machinations, Ian Schreiber Game Balance Concepts]
 ---
 
@@ -26,23 +26,25 @@ refs: [Machinations, Ian Schreiber Game Balance Concepts]
 ## 关卡节奏：fight_pacing
 
 规格写在 [[BAL-SIMS]]。
-图：`review/numbers/fight_pacing.png`。5 关（0 个休整点），秩相关 0.90，最大跳变 ×1.46，回落 1 次。
+图：`review/numbers/fight_pacing.png`。7 关（0 个休整点），秩相关 0.99，最大跳变 ×1.21，回落 0 次。
 
 | 关卡 | 强度 | 玩家强度 | 难度 | 备注 |
 | --- | --- | --- | --- | --- |
 | f1 | 28 | 1.0 | 28.00 | |
 | f2 | 34 | 1.1 | 29.57 | |
-| f3 | 58 | 1.3 | 44.62 | |
-| f4 | 64 | 1.4 | 44.14 | |
-| f5 | 95 | 1.6 | 59.38 | |
+| e1 | 47 | 1.3 | 36.15 | |
+| f3 | 58 | 1.4 | 40.00 | |
+| f4 | 64 | 1.6 | 40.00 | |
+| e2 | 77 | 1.8 | 44.00 | |
+| f5 | 95 | 1.9 | 50.00 | |
 
 校验：
 
 ```
 == fight_pacing: 3/3 通过
-  [PASS] 整体上升（秩相关 ≥ 0.8）：0.90
-  [PASS] 相邻关卡难度跳变不超过 ×2.2：最大 ×1.46（f2→f3）
-  [PASS] 最后一关是高潮（全程最难的前 10%）：59.38 / 最高 59.38
+  [PASS] 整体上升（秩相关 ≥ 0.8）：0.99
+  [PASS] 相邻关卡难度跳变不超过 ×2.2：最大 ×1.21（f2→e1）
+  [PASS] 最后一关是高潮（全程最难的前 10%）：50.00 / 最高 50.00
 ```
 
 ## 掉落收集：rare_rewards

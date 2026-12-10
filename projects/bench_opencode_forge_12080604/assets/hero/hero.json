@@ -1,0 +1,103 @@
+{
+ "name": "hero",
+ "cell": [
+  27,
+  34
+ ],
+ "origin": [
+  13.5,
+  22.15
+ ],
+ "dirs": [
+  "e",
+  "w"
+ ],
+ "anims": [
+  {
+   "name": "idle_e",
+   "row": 0,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "idle_w",
+   "row": 1,
+   "count": 4,
+   "fps": 6,
+   "loop": true
+  },
+  {
+   "name": "hurt_e",
+   "row": 2,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "hurt_w",
+   "row": 3,
+   "count": 3,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_e",
+   "row": 4,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "death_w",
+   "row": 5,
+   "count": 7,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "run_e",
+   "row": 6,
+   "count": 6,
+   "fps": 14,
+   "loop": true
+  },
+  {
+   "name": "run_w",
+   "row": 7,
+   "count": 6,
+   "fps": 14,
+   "loop": true
+  },
+  {
+   "name": "jump_e",
+   "row": 8,
+   "count": 2,
+   "fps": 8,
+   "loop": false
+  },
+  {
+   "name": "jump_w",
+   "row": 9,
+   "count": 2,
+   "fps": 8,
+   "loop": false
+  },
+  {
+   "name": "fall_e",
+   "row": 10,
+   "count": 2,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "fall_w",
+   "row": 11,
+   "count": 2,
+   "fps": 10,
+   "loop": true
+  }
+ ],
+ "style": "ember",
+ "kind": "voxel"
+}

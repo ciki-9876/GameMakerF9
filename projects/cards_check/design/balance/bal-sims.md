@@ -63,7 +63,9 @@ refs: [Slay the Spire, Machinations]
 ```schema table=fights
 {
  "n": {"type": "int", "min": 1, "monotonic": "strict_inc"},
- "enemies": {"ref": "enemies"}
+ "enemies": {"ref": "enemies"},
+ "kind": {"enum": ["fight", "elite", "boss"]},
+ "tier": {"type": "int", "min": 1, "max": 2}
 }
 ```
 

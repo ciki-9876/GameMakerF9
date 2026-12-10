@@ -1,0 +1,406 @@
+{
+ "project": "accept2_opencode_12090124",
+ "playbook": "G-DECKBUILDER",
+ "target_hours": 3.0,
+ "target_basis": "参数 target_hours",
+ "basis": "经验值：按本项目已做的三个 Demo 的实际产出和对标作品的公开内容量估的，只用于排期，不是行业标准",
+ "items": [
+  {
+   "item": "卡牌",
+   "need": 65,
+   "have": 16,
+   "source": "cards 表",
+   "cost_min": 4,
+   "kind": "数据+图标",
+   "missing": 49
+  },
+  {
+   "item": "普通敌人",
+   "need": 16,
+   "have": 3,
+   "source": "enemies 表",
+   "cost_min": 12,
+   "kind": "数据+角色美术+动画",
+   "missing": 13
+  },
+  {
+   "item": "战斗编排",
+   "need": 23,
+   "have": 5,
+   "source": "fights 表",
+   "cost_min": 3,
+   "kind": "数据",
+   "missing": 18
+  },
+  {
+   "item": "首领",
+   "need": 4,
+   "have": 1,
+   "source": "enemies 表",
+   "cost_min": 40,
+   "kind": "数据+美术+专属机制",
+   "missing": 3
+  },
+  {
+   "item": "遗物",
+   "need": 24,
+   "have": 0,
+   "source": "无 relics 表",
+   "cost_min": 5,
+   "kind": "数据+图标+效果代码",
+   "missing": 24
+  },
+  {
+   "item": "事件节点",
+   "need": 12,
+   "have": 0,
+   "source": "无 events 表",
+   "cost_min": 8,
+   "kind": "文本+选择",
+   "missing": 12
+  },
+  {
+   "item": "音乐曲目",
+   "need": 5,
+   "have": 3,
+   "source": "specs/music/*.json",
+   "cost_min": 8,
+   "kind": "音频",
+   "missing": 2
+  },
+  {
+   "item": "音效",
+   "need": 27,
+   "have": 14,
+   "source": "specs/sfx.json",
+   "cost_min": 1,
+   "kind": "音频",
+   "missing": 13
+  }
+ ],
+ "milestones": [
+  {
+   "name": "原型",
+   "share": 0.15,
+   "content": [
+    {
+     "item": "卡牌",
+     "target": 10,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "普通敌人",
+     "target": 3,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "战斗编排",
+     "target": 4,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "首领",
+     "target": 1,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "遗物",
+     "target": 4,
+     "gap": 4,
+     "minutes": 20
+    },
+    {
+     "item": "事件节点",
+     "target": 2,
+     "gap": 2,
+     "minutes": 16
+    },
+    {
+     "item": "音乐曲目",
+     "target": 1,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "音效",
+     "target": 5,
+     "gap": 0,
+     "minutes": 0
+    }
+   ],
+   "agent_hours": 3.6,
+   "exit": [
+    "每张原型假设卡给出“成立/不成立”结论（≥3 张，至少核心假设成立）",
+    "机器人能从头玩到尾（QA 机器人关通过）",
+    "真人试玩 3–5 人一轮，playtest_ingest 报告无“卡关点”类建议或已有对策"
+   ],
+   "user": "找 3–5 人试玩一轮（约 1 小时）"
+  },
+  {
+   "name": "垂直切片",
+   "share": 0.3,
+   "content": [
+    {
+     "item": "卡牌",
+     "target": 20,
+     "gap": 4,
+     "minutes": 16
+    },
+    {
+     "item": "普通敌人",
+     "target": 5,
+     "gap": 2,
+     "minutes": 24
+    },
+    {
+     "item": "战斗编排",
+     "target": 7,
+     "gap": 2,
+     "minutes": 6
+    },
+    {
+     "item": "首领",
+     "target": 2,
+     "gap": 1,
+     "minutes": 40
+    },
+    {
+     "item": "遗物",
+     "target": 8,
+     "gap": 4,
+     "minutes": 20
+    },
+    {
+     "item": "事件节点",
+     "target": 4,
+     "gap": 2,
+     "minutes": 16
+    },
+    {
+     "item": "音乐曲目",
+     "target": 2,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "音效",
+     "target": 9,
+     "gap": 0,
+     "minutes": 0
+    }
+   ],
+   "agent_hours": 6.0,
+   "exit": [
+    "一段完整内容（一局的前三分之一或一关）的美术、音频、手感达到上线水准",
+    "QA 九道关全过",
+    "这段内容的真人“想再玩一局”平均 ≥3.5"
+   ],
+   "user": "主观打分美术/手感，拍板风格"
+  },
+  {
+   "name": "Alpha",
+   "share": 0.6,
+   "content": [
+    {
+     "item": "卡牌",
+     "target": 39,
+     "gap": 19,
+     "minutes": 76
+    },
+    {
+     "item": "普通敌人",
+     "target": 10,
+     "gap": 5,
+     "minutes": 60
+    },
+    {
+     "item": "战斗编排",
+     "target": 14,
+     "gap": 7,
+     "minutes": 21
+    },
+    {
+     "item": "首领",
+     "target": 3,
+     "gap": 1,
+     "minutes": 40
+    },
+    {
+     "item": "遗物",
+     "target": 15,
+     "gap": 7,
+     "minutes": 35
+    },
+    {
+     "item": "事件节点",
+     "target": 8,
+     "gap": 4,
+     "minutes": 32
+    },
+    {
+     "item": "音乐曲目",
+     "target": 3,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "音效",
+     "target": 17,
+     "gap": 3,
+     "minutes": 3
+    }
+   ],
+   "agent_hours": 7.5,
+   "exit": [
+    "必备系统全部可用（genre_playbook 的必备系统在设计审查里无缺口）",
+    "能从头玩到尾，允许占位美术",
+    "design_review 无严重项"
+   ],
+   "user": "通玩一遍提意见"
+  },
+  {
+   "name": "Beta",
+   "share": 1.0,
+   "content": [
+    {
+     "item": "卡牌",
+     "target": 65,
+     "gap": 26,
+     "minutes": 104
+    },
+    {
+     "item": "普通敌人",
+     "target": 16,
+     "gap": 6,
+     "minutes": 72
+    },
+    {
+     "item": "战斗编排",
+     "target": 23,
+     "gap": 9,
+     "minutes": 27
+    },
+    {
+     "item": "首领",
+     "target": 4,
+     "gap": 1,
+     "minutes": 40
+    },
+    {
+     "item": "遗物",
+     "target": 24,
+     "gap": 9,
+     "minutes": 45
+    },
+    {
+     "item": "事件节点",
+     "target": 12,
+     "gap": 4,
+     "minutes": 32
+    },
+    {
+     "item": "音乐曲目",
+     "target": 5,
+     "gap": 2,
+     "minutes": 16
+    },
+    {
+     "item": "音效",
+     "target": 27,
+     "gap": 10,
+     "minutes": 10
+    }
+   ],
+   "agent_hours": 9.8,
+   "exit": [
+    "内容达到目标时长（机器人和真人平均用时都达到）",
+    "不再加系统，只修问题和打磨",
+    "第二轮真人试玩，漏斗无 ≥30% 的单点流失"
+   ],
+   "user": "第二轮试玩 5–8 人"
+  },
+  {
+   "name": "上线",
+   "share": 1.0,
+   "content": [
+    {
+     "item": "卡牌",
+     "target": 65,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "普通敌人",
+     "target": 16,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "战斗编排",
+     "target": 23,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "首领",
+     "target": 4,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "遗物",
+     "target": 24,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "事件节点",
+     "target": 12,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "音乐曲目",
+     "target": 5,
+     "gap": 0,
+     "minutes": 0
+    },
+    {
+     "item": "音效",
+     "target": 27,
+     "gap": 0,
+     "minutes": 0
+    }
+   ],
+   "agent_hours": 3.0,
+   "exit": [
+    "gameforge-launch 的发布清单全部通过（授权、隐私、多语言、导出包冒烟）",
+    "商店页素材和文案就绪",
+    "版本号与更新日志"
+   ],
+   "user": "注册商店账号、定价、点发布（不可撤销的都由你做）"
+  }
+ ],
+ "agent_hours_total": 29.9,
+ "proto_cards": [
+  {
+   "id": "PROTO-01",
+   "title": "原型假设卡 01：意图可读能否撑起攻守取舍",
+   "verdict": "待测"
+  },
+  {
+   "id": "PROTO-02",
+   "title": "原型假设卡 02：三选一是否让牌组越打越像自己",
+   "verdict": "待测"
+  },
+  {
+   "id": "PROTO-03",
+   "title": "原型假设卡 03：15 分钟一局能否让人想再来一局",
+   "verdict": "待测"
+  }
+ ]
+}

@@ -4,7 +4,7 @@ type: vision
 title: 愿景与范围
 status: review
 owner: Claude
-links: [CORE-LOOP, SYS-DUEL, DATA-CARDS, TECH-ARCH]
+links: [CORE-LOOP, SYS-DUEL, SYS-MAP, DATA-CARDS, TECH-ARCH]
 refs: [Slay the Spire, Monster Train]
 ---
 
@@ -21,7 +21,7 @@ refs: [Slay the Spire, Monster Train]
 ## 体验支柱
 
 1. **看得见的威胁**：敌人头顶写着下一步要做什么，玩家据此在攻和守之间取舍（[[SYS-DUEL]]）。
-2. **牌组越打越像自己**：每赢一场从三张新牌里挑一张，路线因选择而不同（[[DATA-CARDS]]）。
+2. **牌组越打越像自己**：每赢一场从三张新牌里挑一张，在地图上自己挑路线：精英换稀有牌、篝火保命、宝箱补强（[[DATA-CARDS]]、[[SYS-MAP]]）。
 3. **一手一结算**：能量、抽牌、出牌都在一屏里，打出的每张牌立刻有反馈（[[SYS-UI]]、[[SYS-DUEL]]）。
 
 ## 对标游戏
@@ -34,4 +34,4 @@ refs: [Slay the Spire, Monster Train]
 
 ## 范围
 
-一个主角、16 张牌、4 种敌人（含首领）、5 场战斗的一条路线，网页上直接玩；不做地图分支、商店、遗物。
+一个主角、16 张牌、4 种敌人（含首领）、7 种敌人组合，一张 7 层的分岔洞穴地图（战斗、精英、篝火、宝箱、首领，见 [[SYS-MAP]]），网页上直接玩；不做商店、遗物、事件。

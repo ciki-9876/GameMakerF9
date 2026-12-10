@@ -1,0 +1,23 @@
+{
+ "name": "fx_hit",
+ "cell": [
+  20,
+  20
+ ],
+ "anims": [
+  {
+   "name": "default",
+   "row": 0,
+   "count": 5,
+   "fps": 16,
+   "loop": false
+  }
+ ],
+ "kind": "vfx",
+ "recipe": {
+  "name": "fx_hit",
+  "effect": "hit",
+  "size": 20,
+  "frames": 5
+ }
+}

@@ -1,0 +1,28 @@
+# 老锚：第一关开场对白。旗标 met_keeper / asked_woods。每句下面的 @en 是英文版。
+=== keeper_intro
+<<if met_keeper>>
+    老锚：鱼还在等你。往右走，一路把它们领回去。
+    @en Old Anchor: The fish are still waiting. Head right and lead them home.
+    <<end>>
+<<endif>>
+<<set met_keeper=true>>
+老锚：雾起来了，灯塔还是黑的。萤火鱼昨夜全被浪打散了。
+@en Old Anchor: The fog is rolling in and the lighthouse is still dark. Last night's waves scattered every firefish.
+老锚：我这双老腿跳不过那些木桩了。你替我去，好吗？
+@en Old Anchor: These old legs can't hop those pilings anymore. Will you go for me?
+-> 交给我。
+@en Leave it to me.
+    老锚：碰一下航标灯它就会亮。掉进水里也别怕，你会在最近那盏灯下爬上岸。
+    @en Old Anchor: Touch a beacon and it lights. If you fall in, don't be afraid. You'll climb out under the nearest light.
+    老锚：跟着萤火鱼走，它们总跳在该跳的地方。
+    @en Old Anchor: Follow the firefish. They always leap where you should jump.
+    <<end>>
+-> 雾里有什么？ [set asked_woods=true]
+@en What's out in the fog?
+    老锚：爬上岸的海泥团，还有礁洞里飞出来的蝙蝠。
+    @en Old Anchor: Mud blobs crawling out of the tide, and bats from the reef caves.
+    老锚：从上面踩它们，别迎面撞上去。
+    @en Old Anchor: Stomp them from above. Don't run into them.
+    老锚：去吧。塔顶的灯池亮了，船就找得到家。
+    @en Old Anchor: Go on. Once the lamp pool at the top is lit, the boats will find their way home.
+    <<end>>
