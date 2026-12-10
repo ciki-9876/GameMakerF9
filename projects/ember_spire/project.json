@@ -12,5 +12,6 @@
   "title": "music_title",
   "level": "music_duel",
   "boss": "music_boss"
- }
+ },
+ "version": "0.1.0"
 }

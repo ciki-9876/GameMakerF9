@@ -93,6 +93,8 @@
 | 验证闭环 | scope_estimate（按品类手册的范围块估内容量和 Agent 工作量，写原型 → 垂直切片 → Alpha → Beta → 上线里程碑）、playtest_kit（网页试玩包：先征得同意，匿名记录关卡、死亡位置、选择、用时，结尾 6 题问卷，数据只回本机工作室或存成文件寄回；可让机器人自动试玩）、playtest_ingest（卡关点、死亡热图、漏斗、选择率、问卷、模拟基线、真人与机器人对照 → 建议任务）。游戏用 `Engine.log` 埋点。技能 gameforge-playtest |
 | 关卡与数值 | level_generate、balance_sim（俯视角）；platformer_levels、movement_check（横版） |
 | 数值设计（任意题材） | numbers_tables、numbers_set、numbers_curve、numbers_check、numbers_sim、numbers_init：数值表留在文稿里，曲线生成列、列规则护栏，成长/经济/抽卡/掉落/战斗/关卡节奏六种模拟（技能 gameforge-numbers） |
+| 多语言 | loc_export（界面字符串、带译名的数据字段、.dlg 对白导出成某语言的 CSV）、loc_import（译文写回文稿和对白脚本）、loc_check（漏译、占位符、发布字体缺字、比现有语言宽太多）。技能 gameforge-localize |
+| 发布 | store_kit（itch.io 封面、Steam 各尺寸胶囊图和库图、16:9 截图，全部整数倍放大不糊，商店文案草稿来自 VISION）、release_check（QA、版本号、更新说明、致谢与字体授权、存档版本、基本设置、多语言、网页版不连外部网址、暗模式、商店页、正式包；另列人工项）。不上传任何东西。技能 gameforge-launch |
 | 引擎 | godot_new、godot_import、godot_run、godot_test、godot_screenshot |
 | 整体 | project_new、project_concept（按需求选场景、配色、音乐、关卡名）、project_build、qa_report |
 

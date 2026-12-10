@@ -114,7 +114,7 @@ def call(name, args):
 def load_all():
     """Import optional tool modules so they register themselves."""
     import importlib
-    for mod in ("godot_tools", "design", "story", "balance", "numbers", "knowledge", "review", "playtest", "scope", "library", "modules", "memory", "blueprints", "level", "sfx", "music", "qa", "lowpoly", "cloud", "toon", "platformer", "project", "concept", "web_tools", "release"):
+    for mod in ("godot_tools", "design", "story", "balance", "numbers", "knowledge", "review", "playtest", "scope", "library", "modules", "memory", "blueprints", "level", "sfx", "music", "qa", "lowpoly", "cloud", "toon", "platformer", "project", "concept", "web_tools", "release", "loc", "launch"):
         try:
             importlib.import_module(f"forge.{mod}")
         except ModuleNotFoundError as e:
