@@ -33,12 +33,12 @@
 - [x] A7 bench `long` 第 1–2 轮，两个后端验收 · 提交 `8662aa1`
 
 **阶段 B　实验与不变量（网页）**
-- [ ] B1 网页引擎约定 + 卡牌、横版参考 `sim_*.mjs`
-- [ ] B2 `experiment_run`（sim 块 `kind: game`、并行分种子、区间、快照、进度、续跑）
-- [ ] B3 `experiment_compare`
-- [ ] B4 项目不变量（登记表、invariant_add、QA「测试与试玩」关子项）
-- [ ] B5 《烬塔》EXP-01、EXP-02 与两个不变量
-- [ ] B6 bench `long` 第 3–5 轮，两个后端验收
+- [x] B1 网页引擎约定 + 卡牌、横版参考 `sim_*.mjs` · 提交 `8dcdaeb`
+- [x] B2 `experiment_run`（sim 块 `kind: game`、并行分种子、区间、快照、进度、续跑） · 提交 `8dcdaeb`
+- [x] B3 `experiment_compare` · 提交 `8dcdaeb`
+- [x] B4 项目不变量（登记表、invariant_add、QA「测试与试玩」关子项） · 提交 `8dcdaeb`
+- [x] B5 《烬塔》EXP-01、EXP-02 与两个不变量 · 提交 `8dcdaeb`
+- [ ] B6 bench `long` 第 3–5 轮，两个后端验收 · 进行中 · 阶段 B 线程
 
 **阶段 C　美术与音频上限**
 - [ ] C1 风格圣经 style_bible / style_check（先写《烬塔》；预留 3D 字段，见 H）
