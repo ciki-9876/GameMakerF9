@@ -352,3 +352,4 @@ footer a { color: var(--dim); } footer a:hover { color: var(--gold); }
   .reveal { transition: none; opacity: 1; transform: none; filter: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+@media (max-width: 480px) { .switch button { font-size: 13px; padding-left: 12px; padding-right: 12px; white-space: nowrap; } }

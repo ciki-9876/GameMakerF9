@@ -97,7 +97,7 @@ ProjectView.prototype.modViz = function (m) {
       const nums = Object.entries(r).filter(([k, x]) => typeof x === "number" && k !== t.key).slice(0, 6);
       const tag = r.type || r.kind || r.rarity || r.ai || "";
       return h("div", { class: "rowcard" + (tag ? " t-" + String(tag).replace(/\W/g, "") : "") },
-        a?.preview ? h("img", { class: "px", src: a.preview, loading: "lazy" }) : h("div", { class: "rc-ico" }, m.icon),
+        a?.sprite?.anims?.length ? spriteCanvas(a.sprite, 80) : a?.preview ? h("img", { class: "px", src: a.preview, loading: "lazy" }) : h("div", { class: "rc-ico" }, m.icon),
         h("b", {}, label(r)), h("span", { class: "rc-id" }, r[t.key] + (tag ? " · " + tag : "")),
         nums.length ? h("div", { class: "rc-stats" }, nums.map(([k, x]) => h("span", {}, h("i", {}, k), x))) : null);
     }));
@@ -119,7 +119,7 @@ ProjectView.prototype.modViz = function (m) {
     const langs = Object.keys(t.rows[0] || {}).filter((k) => k !== t.key);
     return h("div", { class: "langbars" }, h("div", { class: "note s" }, `界面文字 ${t.rows.length} 条`), langs.map((l) => {
       const n = t.rows.filter((r) => String(r[l] ?? "").trim()).length, pc = Math.round((n / Math.max(1, t.rows.length)) * 100);
-      return h("div", { class: "langbar" }, h("b", {}, l), h("div", { class: "bar" }, h("i", { style: { width: pc + "%" } })), h("span", {}, `${n}/${t.rows.length}`));
+      return h("div", { class: "langbar" }, h("b", {}, l), h("div", { class: "lbar" }, h("i", { style: { width: pc + "%" } })), h("span", {}, `${n}/${t.rows.length}`));
     }));
   }
   if (m.id === "tech") return h("div", { class: "note" }, `平台：${v.platform === "web" ? "网页（Canvas + ES 模块，不用打包）" : "Godot 4"} · 题材包：${v.genre || "—"} · 项目代码 ${m.code.length} 个文件（只有放在 code/ 里的是本项目自己的，其余来自共用核心和玩法包）`);
@@ -263,7 +263,7 @@ const Blueprints = {
   saveFrom(pv, m) {
     const { close, body } = Sheet.open(`把「${m.name}」保存为设计图纸`, "工匠会读这个模块的文稿和代码，整理成能在别的项目复用的技术方案（代码 + 文稿 + 接入步骤 + 验证方法），存进图纸库");
     const what = [m.docs.length && `${m.docs.length} 篇文稿`, m.tables.length && `${m.tables.length} 张数据表`, m.code.length && `${m.code.length} 个代码文件`].filter(Boolean).join("、");
-    body.append(h("p", {}, `模块里现在有：${what || "—"}。`),
+    body.append(...[h("p", {}, `模块里现在有：${what || "—"}。`),
       m.code.length ? null : h("p", { class: "note" }, "这个项目的模块代码在共用玩法包里，工匠会把需要的文件原样复制进项目 code/ 再打包（行为不变）。"),
       h("p", { class: "note s" }, "这是一轮工匠任务，会出现在右边的对话里，可以随时停下；做完的图纸在“素材库 → 设计图纸”里。"),
       h("div", { class: "row mt" }, h("span", { class: "grow" }), h("button", { class: "btn", onclick: close }, "取消"),
@@ -272,7 +272,7 @@ const Blueprints = {
           if (r.error) return toast("⚠️", "没能开始", r.error);
           W.jobs[r.job] = pv.id; W.mine.add(r.job); close();
           toast("📐", "工匠开始画图纸", `「${m.name}」做完后会出现在图纸库`);
-        } }, "开始封装")));
+        } }, "开始封装"))].filter(Boolean));
   },
   render(wrap, o, bp) {
     const items = bp.blueprints || [], MODS = bp.modules || {};
