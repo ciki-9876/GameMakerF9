@@ -19,7 +19,7 @@ PLAT = "zz_exp_plat_tmp"
 GENRES = ROOT / "gameforge" / "templates" / "genres"
 
 EXP = """---
-id: BAL-EXP-TEST
+id: BAL-EXPERIMENTS
 type: balance
 title: 测试实验
 status: draft
@@ -63,7 +63,7 @@ def cards_project():
         p = dst / d
         shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
     (dst / "design" / "balance").mkdir(exist_ok=True)
-    (dst / "design" / "balance" / "bal-exp-test.md").write_text(EXP)
+    (dst / "design" / "balance" / "bal-experiments.md").write_text(EXP)   # same id PROTO-01 links to
     return dst
 
 
@@ -164,7 +164,7 @@ class CardsExperiment(unittest.TestCase):
         self.assertEqual(rows["INV-1"]["last"], "通过")
         self.assertTrue(rows["INV-1"]["last_ok"])
         doc = (self.root / INV.REL).read_text()
-        self.assertIn("BAL-EXP-TEST", doc.split("---")[1])       # linked to the experiment's doc
+        self.assertIn("BAL-EXPERIMENTS", doc.split("---")[1])       # linked to the experiment's doc
         # break the lantern: no energy, no bonus → the lantern no longer helps and the commit invariant fails in QA
         duel = self.root / "design" / "system" / "sys-duel.md"
         keep = duel.read_text()
