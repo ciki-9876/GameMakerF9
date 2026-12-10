@@ -24,6 +24,9 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   POST /api/library/{suggest|add|dismiss|update|remove}   library edits (add copies files and recipe in)
   POST /api/library/use {id, project, overwrite?}   job: snapshot, copy the item and its recipe in, re-import
   GET  /api/library/docs                  every project's design docs, grouped by project (read live)
+  GET  /api/probe                         AIGC 探针: every card, status counts, weekly briefs, current gaps
+  POST /api/probe/{add|scan|update|brief|pick|convert}   探针 actions (add a link/keyword, scan GitHub+HN, edit a card,
+                                          write the weekly brief, mark ticked cards 待深挖, open a case study)
   GET  /api/design/raw?project=&path=     a design doc's full text, for the whole-doc editor
   POST /api/design/doc {project, path, text}   job: snapshot, save the doc, lint, then the craftsman gets the diff and builds it
   POST /api/design/table {project, path, index, table, rows}   job: snapshot, rewrite one ```data block, lint, export, rebuild
@@ -81,6 +84,7 @@ from forge import memory as MEM  # noqa: E402
 from forge import ledger as LEDGER, collab as COLLAB  # noqa: E402
 from forge import blueprints as BP  # noqa: E402
 from forge import art_style as ART  # noqa: E402
+from forge import probe as PROBE  # noqa: E402
 import chats as CH  # noqa: E402
 
 forge_tools.load_all()
@@ -1289,6 +1293,8 @@ class H(BaseHTTPRequestHandler):
                                "projects": [{"id": x, "title": manifest(x).get("title", x)} for x in ps if (PROJECTS / x / "project.json").exists()]})
         if path == "/api/library/docs":
             return self._json({"projects": LIBR.docs()})
+        if path == "/api/probe":
+            return self._json(PROBE.overview())
         if path == "/api/blueprints":
             return self._json({"blueprints": [bp_view(b) for b in BP.items()], "modules": MODS.INFO})
         if path.startswith("/api/blueprints/"):
@@ -1431,6 +1437,13 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, KeyError) as e:
                 return self._json({"error": str(e)}, 400)
             return self.send_error(404)
+        if path.startswith("/api/probe/"):
+            try:
+                return self._json(probe_action(path[len("/api/probe/"):], req))
+            except (ValueError, KeyError) as e:
+                return self._json({"error": str(e)}, 400)
+            except Exception as e:                   # network trouble while fetching a link or scanning
+                return self._json({"error": f"{type(e).__name__}: {e}"}, 502)
         if path.startswith(("/api/chats/", "/api/memory", "/api/modules/", "/api/blueprint/remove", "/api/style")):
             p = str(req.get("project", ""))
             try:
@@ -1537,6 +1550,28 @@ class H(BaseHTTPRequestHandler):
         if closed:
             emit(job, "decisions", project=req["project"], pending=len(LEDGER.list_(req["project"])), closed=closed)
         return self._json({"job": job, "receipt": busy, "closed": closed})
+
+
+def probe_action(act, req):
+    """The 探针 page's actions; each returns what the page redraws from."""
+    if act == "add":
+        ref = str(req.get("ref", "")).strip()
+        if not ref:
+            raise ValueError("贴一个链接或输入关键词")
+        r = PROBE.add(ref, str(req.get("note", "")))
+        return {"card": r} if "key" in r else {"scan": r}
+    if act == "scan":
+        return {"scan": PROBE.scan(days=int(req.get("days", 7)), limit=int(req.get("limit", 8)))}
+    if act == "update":
+        return {"card": PROBE.update(str(req.get("id", "")), req.get("status"), req.get("scores"), req.get("highlight"),
+                                     req.get("kind"), req.get("note"), req.get("code_native"))}
+    if act == "brief":
+        return {"brief": PROBE.brief(int(req.get("days", 7)), int(req.get("top", 15)))}
+    if act == "pick":
+        return PROBE.pick([str(i) for i in req.get("ids") or []])
+    if act == "convert":
+        return PROBE.convert(str(req.get("id", "")), str(req.get("hook", "")))
+    raise ValueError(f"unknown probe action {act}")
 
 
 def main():
