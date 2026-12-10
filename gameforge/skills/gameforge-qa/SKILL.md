@@ -25,3 +25,5 @@ keeps distance from contact enemies, picks up hearts when low, talks to NPCs, op
 
 Visual review: `godot_screenshot room=<N> bot=true frames=600 every=60` records the bot playing room N into review/godot_frames.
 Compare against the benchmark images in review/ before calling art done.
+
+Project invariants: when `design/plan/plan-invariants.md` has active commit-tier rows, the 测试与试玩 gate also runs them ("不变量 2/2"); a broken one fails the gate with the INV id, the numbers and the experiment REPORT.md. See skill gameforge-experiment before touching a failing invariant.

@@ -9,6 +9,7 @@ godot/data/<table>.json (and the web build copies from there), so the game never
                                                          "reward": {"ref": "items"}, "rarity": {"enum": ["R", "SR"]}}
   ```curve table=levels column=xp        a generator: {"key": "level", "x": [1, 30], "expr": "100*x**1.5", "nice": 2}
   ```sim name=leveling kind=progression  a simulation spec with its targets (kinds below)
+  ```sim name=EXP-01 kind=game           an experiment that plays the real game logic (forge/experiment.py)
 
 Simulation kinds: progression (level/XP pacing by player profile), economy (sources, sinks, converters, upkeep, snowball
 upgrades — a Machinations-style resource flow, Monte Carlo), gacha (tiers, soft/hard pity, featured 50/50 + guarantee:
@@ -162,7 +163,7 @@ def _rows(raw):
 
 def scan(project):
     """Every block of every design doc: tables (with source doc and format), schemas, curves, sims."""
-    out = {"tables": {}, "schemas": {}, "curves": [], "sims": [], "errors": []}
+    out = {"tables": {}, "schemas": {}, "curves": [], "sims": [], "experiments": [], "errors": []}
     for p in sorted(ddir(project).rglob("*.md")):
         if p.name in ("INDEX.md", "CHANGELOG.md"):
             continue
@@ -189,6 +190,9 @@ def scan(project):
                         out["schemas"][a.get("table")] = spec
                     elif kind == "curve":
                         out["curves"].append({**spec, "table": a.get("table"), "column": a.get("column"), "doc": did, "path": str(p)})
+                    elif a.get("kind", spec.get("kind")) == "game":     # a game experiment (forge/experiment.py)
+                        out["experiments"].append({**spec, "name": a.get("name", f"EXP-{len(out['experiments']) + 1:02d}"),
+                                                   "kind": "game", "doc": did, "path": str(p)})
                     else:
                         out["sims"].append({**spec, "name": a.get("name", f"sim{len(out['sims']) + 1}"),
                                             "kind": a.get("kind", spec.get("kind")), "doc": did})
@@ -1322,3 +1326,7 @@ def numbers_init(args):
                        "cost": {"type": "number", "min": 1}}, {"table": "units"})
             extra.append("units 表（DATA-UNITS，带校验规则）")
     return {"doc": str(p), "added": added, "tables": extra, "next": "改 BAL-SIMS 里的规格和目标 → numbers_sim → numbers_check → design_export"}
+
+
+# game experiments and project invariants register their tools when numbers is loaded (tools.load_all imports numbers)
+from . import experiment, invariants  # noqa: E402,F401
