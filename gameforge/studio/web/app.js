@@ -148,14 +148,25 @@ function spriteCanvas(sp, size = 112, prefer) {
 const ICONS = { spark: "🔥", hero: "🗡️", note: "🎵", flag: "🚩", seal: "🏵️", worlds: "🌗", chat: "💬", shelf: "📚" };
 const W = { state: null, level: 1, jobs: {}, mine: new Set(), feed: {}, busy: null };
 async function loadState() {
-  const s = await api.get("/api/state"); W.state = s; W.level = s.level; renderLevel(s); setBusy(s.busy, s.queued); return s;
+  const s = await api.get("/api/state"); W.state = s; W.level = s.level; renderLevel(s); setBusy(s.busy, s.queued, s.busy_since); if (s.step) W.step = s.step; return s;
 }
 function renderLevel(s) {
   $("#lvlNum").textContent = s.level; $("#xpBar").style.width = (100 * s.into / s.need).toFixed(1) + "%"; $("#xpText").textContent = `Lv.${s.level} · ${s.into} / ${s.need} XP`;
 }
-function setBusy(job, queued) {
-  W.busy = job; $("#busy").classList.toggle("on", !!job);
-  $("#busyText").textContent = job ? (job.startsWith("agent") ? "工匠在干活" : job.startsWith("forge") ? "炉火正旺" : "重新锻造中") + (queued ? ` · 排队 ${queued}` : "") : "";
+/* 正在跑: the header bar says what is running, for how long, the last step and how many wait behind it */
+function setBusy(job, queued, since) {
+  if (job !== W.busy) { W.busySince = since ? since * 1000 : Date.now(); W.step = null; }
+  else if (since) W.busySince = since * 1000;
+  W.busy = job; W.queued = queued || 0; $("#busy").classList.toggle("on", !!job);
+  clearInterval(W.busyTick); if (job) W.busyTick = setInterval(drawBusy, 1000);
+  drawBusy();
+}
+function drawBusy() {
+  const job = W.busy;
+  if (!job) { $("#busyText").textContent = ""; return clearInterval(W.busyTick); }
+  const s = Math.max(0, Math.round((Date.now() - W.busySince) / 1000)), t = s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+  $("#busyText").textContent = [(job.startsWith("agent") ? "工匠在干活" : job.startsWith("forge") ? "炉火正旺" : "重新锻造中") + " · " + t,
+    W.step ? "最近：" + W.step : "", W.queued ? `排队 ${W.queued}` : ""].filter(Boolean).join(" · ");
 }
 $("#lvl").onclick = () => {
   const old = $(".drawer"); if (old) return old.remove();
@@ -209,7 +220,8 @@ function onEvent(ev) {
   const p = jobProject(ev);
   switch (ev.type) {
     case "queued": if (old) break; setBusy(W.busy || ev.job, ev.position); break;
-    case "job_start": setBusy(ev.job, 0); Embers.heat(0.6); break;
+    case "job_start": setBusy(ev.job, 0, ev.t); Embers.heat(0.6); break;
+    case "agent_tool": if (!old) { W.step = ev.name + (ev.file ? " " + ev.file.split("/").pop() : ""); drawBusy(); } break;
     case "status": if (W.mine.has(ev.job) && ev.project) { W.pendingForge = ev.project; } break;
     case "plan": (W.planned ||= {})[ev.job] = ev.project; if (W.mine.has(ev.job) && route().view !== "p") { location.hash = "#/p/" + ev.project; } break;
     case "xp": {
@@ -423,7 +435,7 @@ const TABS = [["live", "现场"], ["modules", "模块"], ["assets", "资产"], [
 const THEMES = { meadow: "黄昏草地", ruins: "青色遗迹", storm: "雨夜海崖", snow: "雪山清晨", desert: "正午沙漠", cavern: "紫色洞窟" };
 const KIND = { character: "角色", prop: "道具", vfx: "特效", ui: "界面", tiles: "场景", audio: "声音", sprite: "精灵" };
 const STUDIO_TABS = [["gallery", "画廊"], ["modules", "模块"], ["play", "试玩"], ["docs", "文稿"], ["assets", "资产"], ["qa", "验收"], ["live", "现场"]];
-const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码", test: "测试", qa: "验收", level: "关卡", ui: "界面" };
+const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码", test: "测试", qa: "验收", level: "关卡", ui: "界面", playtest: "试玩" };
 const SUGGEST = {
   custom: ["把玩法写成核心循环文稿", "给主角画一套动作", "实现第一个系统并写测试", "截一张图看看现在的样子", "做一组音效", "下一步该做什么？"],
   platformer: ["主角换成蓝色头发", "第二关再难一点", "加一个会跳的新敌人", "把守林人的对白改得更俏皮", "跳得更高一点", "多放些萤火"],
@@ -493,7 +505,10 @@ class ProjectView {
     const pct = rows.length ? Math.round((col.done.length / rows.length) * 100) : 0;
     const fresh = [];
     const card = (t) => {
-      const was = prev[t.id], el = h("div", { class: "task " + t.status + (was && was !== t.status ? " moved" : "") }, h("span", { class: "tid" }, t.id), h("span", { class: "tt" }, t.title), h("span", { class: "ta" }, AREA[t.area] || t.area || ""));
+      const was = prev[t.id], el = h("div", { class: "task " + t.status + (was && was !== t.status ? " moved" : "") }, h("span", { class: "tid" }, t.id), h("span", { class: "tt" }, t.title), h("span", { class: "ta" }, AREA[t.area] || t.area || ""),
+        ...[t.evidence ? ["ev", "✓ " + t.evidence] : null, t.untested && t.untested !== "无" ? ["un", "未测：" + t.untested] : null, t.decision ? ["dc", "依赖 " + t.decision] : null]
+          .filter(Boolean).map(([k, x]) => h("span", { class: "tx " + k, title: x }, x)));
+      if (t.accept) el.title = "验收标准：" + t.accept;
       if (was && was !== t.status && t.status === "done") fresh.push(el);
       return el;
     };
@@ -644,6 +659,7 @@ class ProjectView {
         this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
       case "job_error": this.setLive("出错了：" + ev.text); for (const s of Object.keys(STAGE_NAMES)) { const el = $(`.stage[data-s="${s}"]`, this.pipeEl); if (el?.classList.contains("run")) this.setStage(s, "fail", true); } break;
       case "log": this.setLive(ev.text); break;
+      case "decisions": if (!quiet) this.chat?.loadDecisions(); break;
       case "library_used": if (!quiet) ev.ok ? toast("📚", `「${ev.name}」已放进项目`, (ev.copied || []).join("、")) : toast("⚠️", "没能取用", ev.error || ""); break;
       case "doc_saved":
         if (!quiet && ev.ok && ev.changed) toast("📄", `${ev.path} 已保存`, `+${ev.added} / -${ev.removed} 行` + (ev.lint_ok ? "，文稿检查通过" : "，文稿检查有问题，工匠会一起看"));
@@ -1015,9 +1031,9 @@ class Chat {
     this.el = h("div", { class: "panel chat" },
       h("div", { class: "hd" }, avatar, h("div", { class: "grow" }, h("b", {}, pro ? "工匠 · 开发搭档" : "工匠"), h("span", {}, pro ? "你定玩法，我出美术、写文稿和代码，每步都验证" : "说出你想改的地方，我来动手，改完再验收一遍")),
         h("button", { class: "iconbtn small", title: "改动历史：每轮对话一个快照，可看差异、一键回滚", onclick: () => History.open(this.pv) }, "🕘"),
-        h("button", { class: "iconbtn small", title: "项目记忆：所有会话共用的偏好、决定和约定，工匠每轮都会读", onclick: () => Memory.open(this.pv) }, "🧠"),
+        this.memBtn = h("button", { class: "iconbtn small mem", title: "项目记忆：所有会话共用的偏好、教训、决定和约定，工匠每轮都会读", onclick: () => Memory.open(this.pv) }, "🧠"),
         this.engine = h("button", { class: "engine mini" + (Engine.s?.backend === "opencode" ? " oc" : ""), title: "换模型", onclick: () => Settings.open() }, h("i", { class: "dot" }), h("span", {}, engineLabel(true)))),
-      this.convBar = h("div", { class: "convbar" }),
+      this.convBar = h("div", { class: "convbar" }), this.decEl = h("div", { class: "decstrip" }),
       this.msgs, this.sugg, this.bindRow = h("div", { class: "bindrow" }), h("div", { class: "compose" }, this.input,
         this.stopBtn = h("button", { class: "stop", title: "让工匠停下", onclick: () => this.stop() }, "■"),
         h("button", { onclick: () => this.send(), title: "发送" }, "➤")));
@@ -1033,7 +1049,15 @@ class Chat {
     this.greet = [...this.msgs.childNodes];
     this.drawBind();
     this.initConvs();
+    this.decisions = []; this.loadDecisions();
   }
+  /* ---- 待你决定: open decisions from the ledger, above the chat; hidden while there are none */
+  async loadDecisions() {
+    const [r, m] = await Promise.all([api.get(`/api/decisions/${this.pv.id}`), api.get(`/api/memory/${this.pv.id}`)]);
+    if (!r.error) { this.decisions = r.pending || []; this.drawDecisions(); }
+    if (!m.error && this.memBtn) { const over = m.stats?.over; this.memBtn.classList.toggle("warn", !!over); this.memBtn.title = over ? "项目记忆该整理了：较早的几条这轮没带上。点开整理" : "项目记忆：所有会话共用的偏好、教训、决定和约定，工匠每轮都会读"; }
+  }
+  drawDecisions() { this.decEl.replaceChildren(...Decisions.strip(this, this.decisions)); this.decEl.classList.toggle("on", this.decisions.length > 0); }
   /* ---- conversations: several per project, each with its own context; the project memory is shared */
   async initConvs() {
     const r = await api.get(`/api/chats/${this.pv.id}`);
@@ -1141,7 +1165,8 @@ class Chat {
     this.typing = h("div", { class: "typing" }, h("i"), h("i"), h("i")); this.msgs.append(this.typing); this.msgs.scrollTop = 1e9;
     const r = await api.post("/api/agent", { project: this.pv.id, message: t, conv: this.conv, module: this.module || "" });
     W.jobs[r.job] = this.pv.id; W.mine.add(r.job);
-    if (W.busy && W.busy !== r.job) this.say("sys", "前面还有活儿，排队中…");
+    if (r.closed?.length) { this.decisions = this.decisions.filter((d) => !r.closed.includes(d.id)); this.drawDecisions(); toast("✅", `${r.closed.join("、")} 已答复`, "工匠会按你的答复去做"); }
+    if (r.receipt) this.say("sys", r.receipt); else if (W.busy && W.busy !== r.job) this.say("sys", "前面还有活儿，排队中…");
   }
   async newSession(module) {
     Sound.click();
@@ -1208,7 +1233,7 @@ class Chat {
       }
       case "library_offer": stopTyping(); this.msgs.append(Library.offerCard(this.pv, ev.offer)); this.msgs.scrollTop = 1e9; if (!quiet) Sound.chime?.(); break;
       case "rolled_back": this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, `↶ 已回到快照 ${ev.id.slice(0, 7)}，正在重新构建`))); this.msgs.scrollTop = 1e9; break;
-      case "agent_done": stopTyping(); this.setRunning(false); if (ev.stopped) this.say("sys", "工匠停下了"); else if (ev.error) this.say("sys", "工匠这次没做完"); else { this.say("sys", `完成 · ${ev.turns || "?"} 步${usageLine(ev)}`); if (!quiet) { Sound.chord(67); burstAt(this.el, 40); } } this.pv.refresh(); break;
+      case "agent_done": stopTyping(); this.setRunning(false); if (ev.stopped) this.say("sys", "工匠停下了"); else if (ev.error) this.say("sys", "工匠这次没做完"); else { this.say("sys", `完成 · ${ev.turns || "?"} 步${usageLine(ev)}`); if (!quiet) { Sound.chord(67); burstAt(this.el, 40); } } this.pv.refresh(); if (!quiet) this.loadDecisions(); break;
     }
   }
 }

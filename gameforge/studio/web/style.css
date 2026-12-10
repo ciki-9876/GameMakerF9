@@ -905,3 +905,28 @@ button.seal { min-width: 0; overflow-wrap: anywhere; }
 .dgrid { color: var(--paper-ink); }
 .dgrid .btn:not(.hot) { background: rgba(90, 47, 42, .1); color: var(--paper-head); box-shadow: none; }
 .cart h3 { line-height: 1.4; }
+
+/* ---- 待你决定 (decision ledger strip above the chat), task evidence, memory warning, busy bar */
+.decstrip { display: none; padding: 8px 14px 0; }
+.decstrip.on { display: block; }
+.dectoggle { width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: var(--r-s); background: rgba(254, 174, 52, .12); box-shadow: inset 0 0 0 1px rgba(254, 174, 52, .4); color: var(--text); cursor: pointer; text-align: left; font-size: 12px; }
+.dectoggle b { color: var(--gold); white-space: nowrap; }
+.dectoggle span { flex: 1; min-width: 0; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dectoggle i { font-style: normal; color: var(--dim); }
+.dectoggle .decdot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); animation: blink 1.6s infinite; }
+.declist { display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow: auto; padding: 6px 0 2px; }
+.deccard { padding: 9px 11px; border-radius: var(--r-s); background: rgba(15, 11, 25, .6); box-shadow: var(--edge); font-size: 12px; }
+.deccard.wait { opacity: .8; }
+.deccard p { margin: 4px 0 0; color: var(--dim); line-height: 1.5; }
+.dechd { display: flex; align-items: baseline; gap: 8px; }
+.dechd b { font-size: 13px; font-weight: 600; }
+.decid { font: 10px var(--pix); color: var(--gold); }
+.decrec span { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: rgba(99, 199, 77, .16); color: var(--mint); font-size: 11px; }
+.decbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.task .tx { grid-column: 2; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task .tx.ev { color: var(--mint); } .task .tx.un { color: var(--gold); } .task .tx.dc { color: var(--dim); }
+.iconbtn.mem.warn { box-shadow: var(--edge), 0 0 0 1px var(--gold); position: relative; }
+.iconbtn.mem.warn::after { content: ""; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.memwarn { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; margin-bottom: 10px; border-radius: var(--r-s); background: rgba(254, 174, 52, .12); box-shadow: inset 0 0 0 1px rgba(254, 174, 52, .4); font-size: 12px; }
+.memwarn b { color: var(--gold); } .memwarn span { color: var(--dim); }
+#busyText { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

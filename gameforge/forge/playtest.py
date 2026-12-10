@@ -288,8 +288,9 @@ def heatmap(points, out, cell=16):
       "write playtest/SUMMARY-<date>.md + review/playtest.json: per-stage starts, win/loss, deaths, median time, quits, the "
       "funnel (share of runs reaching each stage), death heatmaps (when positions are logged), card pick/skip rates, "
       "questionnaire averages and answers, humans vs bots side by side, and findings turned into suggested tasks "
-      "(stuck points, funnel drops, low 'play again', never-picked options, bot/human gaps).",
-      {"project": PROJ, "humans_only": {"type": "boolean", "default": False}})
+      "(stuck points, funnel drops, low 'play again', never-picked options, bot/human gaps). Projects with a task board get "
+      "the suggested tasks added as todo cards (area playtest) unless to_board is false.",
+      {"project": PROJ, "humans_only": {"type": "boolean", "default": False}, "to_board": {"type": "boolean", "default": True}})
 def playtest_ingest(args):
     project = args["project"]
     root = WORKSHOP / "projects" / project
@@ -399,4 +400,8 @@ def playtest_ingest(args):
             "findings": findings, "heatmaps": heat}
     write_json(root / "review" / "playtest.json", data)
     tasks = [{"area": "playtest", "title": f"{f['title']}：{f['fix']}"[:80]} for f in findings if f["severity"] != "提示"]
-    return {**data, "summary": str(out), "inbox_moved": moved, "suggested_tasks": tasks}
+    board = []
+    if tasks and args.get("to_board", True) and (root / "design" / "plan" / "plan-tasks.md").exists():
+        from . import collab                    # projects with a task board get the suggestions as todo cards
+        board = collab.tasks_add(project, tasks, area="playtest")
+    return {**data, "summary": str(out), "inbox_moved": moved, "suggested_tasks": tasks, "added_to_board": [t["id"] for t in board]}

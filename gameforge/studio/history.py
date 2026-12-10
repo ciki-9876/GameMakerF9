@@ -1,7 +1,8 @@
 """Per-project snapshots for the craftsman chat: before and after every turn the project's own files (design docs,
 recipes, code/, assets, project.json — not the rebuilt godot/ and web/ builds) are committed to a private git history in
 projects/<p>/.history, so any turn can be inspected (files changed, diff) and rolled back in one click. The workspace's own
-git repository never sees it (.gitignore has projects/*/.history/)."""
+git repository never sees it (.gitignore has projects/*/.history/). memory.md, requests.md (the user's own words) and
+handoff.md (where the last chat stopped) are left out, so a rollback never loses them."""
 import subprocess
 import time
 from pathlib import Path
@@ -14,6 +15,8 @@ review/chat/
 review/godot_frames/
 .history/
 memory.md
+requests.md
+handoff.md
 *.import
 .godot/
 __pycache__/
