@@ -140,8 +140,19 @@ class CheckTest(Base):
         self.asset("crate", "crate.vox", "crate.gltf", "crate.png")
         self.asset("toon/hero", "hero.gltf")
         r = ART.check(TMP)
-        self.assertEqual(r["families"], {"voxel": ["crate"], "toon": ["toon/hero"]})
+        self.assertEqual(r["families"], {"pixel": ["crate"], "toon": ["toon/hero"]})
         self.assertFalse(r["passed"])
+
+    def test_starter_ui_kit_and_audio_belong_to_no_style(self):
+        m = json.loads((self.root / "project.json").read_text())
+        (self.root / "project.json").write_text(json.dumps({**m, "ui_kit": "forge_ui"}))
+        ART.set_style(TMP, "toon")
+        self.asset("forge_ui", "panel.png")
+        self.asset("sfx", "hit.wav")
+        self.asset("toon/hero", "hero.gltf")
+        r = ART.check(TMP)
+        self.assertTrue(r["passed"], r["check_text"])
+        self.assertEqual(r["families"], {"toon": ["toon/hero"]})
 
     def test_no_assets_writes_nothing(self):
         ART.set_style(TMP, "pixel")

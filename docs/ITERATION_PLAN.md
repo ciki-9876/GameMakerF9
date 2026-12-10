@@ -81,7 +81,7 @@
 - [ ] H7 双后端验收 + PROGRESS
 
 **插单　自由创作美术风格**（用户 2026-12-10 提出，清单见 `docs/ART_STYLES.md`）
-- [ ] S1 自由创作「美术风格」选择：8 种风格清单、art_style_list/set/check、风格圣经 ART-STYLE、每轮注入、QA 资产关 · 进行中 · 风格选择线程（双后端验收中）
+- [x] S1 自由创作「美术风格」选择：8 种风格清单、art_style_list/set/check、风格圣经 ART-STYLE、每轮注入、QA 资产关 · 提交 `c996c91`、本次验收提交
 
 **阶段 I　游戏优质 AIGC 探针**（详见第 4 节阶段 I）
 - [x] I1 最小版：probe 模块 9 个工具、GitHub + Hacker News 信源、六维打分与纯代码加权、探针库、每周简报、转案例研究入口、测试与技能 · PR #3 合并

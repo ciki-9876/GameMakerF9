@@ -244,11 +244,12 @@ def for_prompt(project):
 
 
 def _families(asset_dir):
-    """What made an asset folder, from its files: voxel | lowpoly | toon | pixel | None."""
+    """What made an asset folder, from its files: pixel | lowpoly | toon | None. char_render and voxel_render both
+    write .vox next to their sprites, so pixel and voxel are one family here (each style allows the other)."""
     names = [f.name for f in asset_dir.iterdir() if f.is_file()]
     has = lambda pat: any(re.search(pat, n) for n in names)
     if has(r"\.vox$"):
-        return "voxel"
+        return "pixel"
     if has(r"\.gltf$|\.glb$"):
         return "lowpoly" if has(r"_pixel\.png$") else "toon"
     if has(r"\.(png|tres)$"):
@@ -256,10 +257,11 @@ def _families(asset_dir):
     return None
 
 
-def _asset_dirs(adir):
-    """(folder name, family) for every asset; lowpoly_render / toon_render keep theirs under assets/lowpoly, assets/toon."""
+def _asset_dirs(adir, skip=()):
+    """(folder name, family) for every asset; lowpoly_render / toon_render keep theirs under assets/lowpoly, assets/toon.
+    Audio and the starter UI kit every new project gets (project.json ui_kit) belong to no style."""
     for d in sorted(adir.iterdir()) if adir.is_dir() else []:
-        if not d.is_dir() or d.name in ("sfx", "music"):
+        if not d.is_dir() or d.name in ("sfx", "music", *skip):
             continue
         if d.name in ("lowpoly", "toon"):
             for sub in sorted(x for x in d.iterdir() if x.is_dir()):
@@ -288,7 +290,7 @@ def check(project):
     off, seen = [], {}
     doc = (root / DOC).read_text(encoding="utf-8") if (root / DOC).exists() else ""
     agreed = doc[doc.index(KEEP):] if KEEP in doc else ""      # deviations the user agreed to are named there
-    for name, fam in _asset_dirs(root / "assets"):
+    for name, fam in _asset_dirs(root / "assets", [m["ui_kit"]] if m.get("ui_kit") else []):
         seen.setdefault(fam, []).append(name)
         if fam not in s["allow"] and name.split("/")[-1] not in agreed:
             off.append(f"{name}（{STYLES[fam]['label']}）")

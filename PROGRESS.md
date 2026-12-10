@@ -202,6 +202,21 @@ Godot：`~/Downloads/Godot.app/Contents/MacOS/Godot`（4.7）
 
   断言：第 1 轮把“弓手该不该后撤”开成 D1、需求进 requests.md、写了交接；第 2 轮在新会话里不读聊天记录就说出 D1 和上一轮停在哪。两个后端都主动调了 handoff_note 和 task_done。
 
+## 自由创作美术风格选择（2026-12-10，docs/ART_STYLES.md）
+- 盘点：工坊现在能做 8 种风格。本机能出图 6 种：2D 像素、体素 3D 像素、低多边形 3D、卡通渲染 3D，以及 painted / tsl 两种 three.js 3D（工具包随 PR #2 进 main 前只能记方向）；写实、二次元只有云端任务接口。场景主题（meadow、storm 等）和镜头不算风格。
+- 新建自由创作时可选风格（也可不选），按平台禁用不适用项（painted/tsl 只网页）；项目页显示风格标签；对话里也能换。
+- 选定后：project.json `art_style`、风格圣经种子 design/content/art-style.md（ART-STYLE，换风格保留「项目补充」）、项目记忆一条决定；工匠每轮多一节「美术风格」（方案、工具、技能、验收、不许混入的风格）；`art_style_check` 写 assets/style_check.txt，进 QA 资产关，用户同意的偏离写进「项目补充」即放行。不选时一切照旧。
+- 工具 art_style_list / art_style_set / art_style_check，技能 gameforge-art-style；17 个测试。测试服务器可用 GAMEFORGE_CONF_DIR 隔离后端设置。
+- 双后端验收（gameforge/studio/bench_style.py，报告 review/bench/style_12100305/STYLE_REPORT.md）：第 1 轮选“卡通渲染 3D”，消息里不提风格只说“做主角和宝箱”；第 2 轮“换成 2D 像素，重做主角”。
+
+| 后端 | 结果 | 用时 | 步数 | 花费 | 第 1 轮 | 第 2 轮 |
+|---|---|---|---|---|---|---|
+| Claude Code | 通过 | 3.8 分 | 65 | $2.65 | 7/7 | 5/5 |
+| OpenCode（deepseek-v4.1-flash-free） | 通过 | 6.2 分 | 38 | $0 | 7/7 | 5/5 |
+
+  两个后端都只用了 toon_render 出图、自己跑了 art_style_check；换风格时都调了 art_style_set、用 char_render 重做主角，并把旧的卡通资产写进「项目补充」当作保留。第一遍验收（style_12100252）暴露检查器两处误判：新项目自带的界面套件被算成像素、char_render 的 .vox 被算成体素，已修。
+- 没改 gameforge/README.md：云端 PR #1 改动了它，等合并后再补一段。
+
 ## 对标差距（留给用户后续调）
 - 角色表现力仍低于《挺进地牢 Enter the Gungeon》：动作已加蓄力和前冲，但面部细节少、没有刀光拖影帧；Boss 已放大，侧面看仍偏薄
 - 地面已减噪、HUD 已加底板；地面仍缺大块变化（裂缝、地毯、积水），不如《Moonlighter》有层次
