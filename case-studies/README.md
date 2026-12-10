@@ -9,6 +9,7 @@
 | [STUDIO_MODULE.md](STUDIO_MODULE.md) | 炉火工坊“案例研究”模块设想（链接 → 报告 → 手法 → 原型 → 图纸） |
 | [hillpasstrail/](hillpasstrail/) | 案例一：开源 WebGL2 赛车《Hill Pass Trail》 |
 | [kindle/](kindle/) | 案例二：网页 3D 小游戏《Kindle》 |
+| [transfer/](transfer/) | 迁移测试：两套方法封装成工具包和技能（`gameforge/kits/three/`、`gameforge/skills/gameforge-3d-*`），再做末路房车和三路 MOBA 地图检验 |
 | [V2.md](V2.md) | 第二版复现：补齐六项技术缺口，复刻赛车、水灵、狐狸，附学习效果自评 |
 
 ## 两个案例的核心结论
