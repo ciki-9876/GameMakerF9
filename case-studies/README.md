@@ -9,6 +9,7 @@
 | [STUDIO_MODULE.md](STUDIO_MODULE.md) | 炉火工坊“案例研究”模块设想（链接 → 报告 → 手法 → 原型 → 图纸） |
 | [hillpasstrail/](hillpasstrail/) | 案例一：开源 WebGL2 赛车《Hill Pass Trail》 |
 | [kindle/](kindle/) | 案例二：网页 3D 小游戏《Kindle》 |
+| [V2.md](V2.md) | 第二版复现：补齐六项技术缺口，复刻赛车、水灵、狐狸，附学习效果自评 |
 
 ## 两个案例的核心结论
 
@@ -19,5 +20,7 @@
 
 - 彩绘树林：直接双击 `hillpasstrail/proto/index.html`（零依赖）。
 - 漂浮小岛山火：`kindle/proto/index.html` 需要联网加载 three.js（CDN），或在本目录起一个静态服务器后打开。
+
+- 第二版：`hillpasstrail/proto-v2/`（山道拉力）、`kindle/proto-v2/`（水灵救狐），说明见 [V2.md](V2.md)。
 
 截图用 Playwright + SwiftShader 在云端生成，见各案例的 `shots/`。
