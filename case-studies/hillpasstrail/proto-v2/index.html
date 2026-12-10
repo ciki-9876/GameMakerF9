@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>复现 v2 · 山道拉力（自建拉力车 + 彩绘山林 + 湿路反射）</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#9fb4c2;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+  canvas{display:block}
+  .panel{position:fixed;background:rgba(14,16,20,.82);color:#f3efe6;border:2px solid #f3efe6;box-shadow:4px 4px 0 rgba(0,0,0,.35);
+    transform:skewX(-8deg);padding:8px 14px;font-weight:800;letter-spacing:.04em}
+  .panel > *{transform:skewX(8deg)}
+  #spd{left:22px;bottom:20px;min-width:150px}
+  #spd .n{font-size:44px;line-height:1;font-style:italic}
+  #spd .u{font-size:11px;opacity:.7}
+  #info{left:22px;top:18px;font-size:12px;line-height:1.7;font-weight:600}
+  #info b{color:#ff9a3c}
+  #fx{right:22px;top:18px;font-size:12px;line-height:1.7;font-weight:600}
+  #fx .off{opacity:.4;text-decoration:line-through}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="info" class="panel"><div><b>W/S</b> 油门/刹车 · <b>A/D</b> 转向 · <b>空格</b> 手刹漂移 · <b>Shift</b> 氮气<br><b>V</b> 切换视角 · <b>T</b> 晴天/黄昏 · <b>P</b> 自动驾驶 · <b>R</b> 回到路上</div></div>
+<div id="fx" class="panel"><div id="fxl"></div></div>
+<div id="spd" class="panel"><div><div class="n" id="kmh">0</div><div class="u">KM/H</div></div></div>
+<script type="module">
+/*
+ * 独立实现（非拷贝）。学习 Hill Pass Trail 之后，用 three.js 把第一版缺的东西补上：
+ *   - 自建拉力车模型（侧面轮廓挤出 + 宽体轮拱 + 尾翼 + 12 辐轮毂 + 涂装），可驾驶，带悬挂俯仰/侧倾
+ *   - 程序化 PBR 路面：Canvas 画反照率 + 高度 → Sobel 生成法线 + 水洼粗糙度；配合天空环境贴图出“湿路倒影”
+ *   - 阴影贴图：跟着车走的太阳光阴影，叶子用 alpha 裁剪投影
+ *   - 彩绘树：叶卡用“球面法线”（第一版学到的手法）+ 三阶卡通色带（MeshToonMaterial 渐变图）
+ *   - HDR + 泛光 + ACES；后期里做深度描边、中景 Kuwahara 油画笔触、暗角
+ * 数字键 1-5 开关后期手法；URL 参数：?t=秒（自动驾驶这么久后定格）&cam=orbit&yaw=…（展示车模）&time=dusk
+ */
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const Q = new URLSearchParams(location.search);
+const frozen = Q.has('t') ? parseFloat(Q.get('t')) : null;
+const fx = { ink: Q.get('ink') !== '0', kuw: Q.get('kuw') !== '0', bloom: Q.get('bloom') !== '0', shadow: Q.get('shadow') !== '0', sph: Q.get('sph') !== '0' };
+
+function rng(seed){ let s=seed>>>0; return ()=>{ s=(s+0x6D2B79F5)>>>0; let t=s; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+// 平滑值噪声（确定性）
+const perm = new Uint8Array(512); { const r=rng(99); const p=[...Array(256).keys()]; for(let i=255;i>0;i--){ const j=r()*(i+1)|0; [p[i],p[j]]=[p[j],p[i]]; } for(let i=0;i<512;i++) perm[i]=p[i&255]; }
+function vn2(x,y){ const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi; const h=(a,b)=>perm[(perm[a&255]+b)&255]/255;
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf); return (h(xi,yi)*(1-u)+h(xi+1,yi)*u)*(1-v) + (h(xi,yi+1)*(1-u)+h(xi+1,yi+1)*u)*v; }
+const fbm = (x,y,o=4)=>{ let a=0, f=1, s=0.5; for(let i=0;i<o;i++){ a+=vn2(x*f,y*f)*s; f*=2.03; s*=0.5; } return a; };
+
+// ================= 渲染器 =================
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.25, 900);
+
+// ================= 天空 + 环境光（湿路就是靠它反射天空） =================
+const sky = new Sky();   // 物理天空只用来生成环境反射；画面里的天空用下面自己画的风格化天穹
+// 风格化天穹：渐变 + 太阳光晕 + 程序化云（不受雾影响）
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(850, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { uTop:{value:new THREE.Color()}, uHor:{value:new THREE.Color()}, uSunC:{value:new THREE.Color()}, uSun:{value:new THREE.Vector3()} },
+  vertexShader:`varying vec3 vD; void main(){ vD=normalize(position); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }`,
+  fragmentShader:`uniform vec3 uTop,uHor,uSunC,uSun; varying vec3 vD;
+    float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+    float fbm(vec2 p){ float a=0.,s=.5; for(int i=0;i<5;i++){ a+=n(p)*s; p*=2.03; s*=.5; } return a; }
+    void main(){ vec3 d=normalize(vD); float y=max(d.y,0.);
+      vec3 c=mix(uHor, uTop, pow(y,.55));
+      float sd=max(dot(d,normalize(uSun)),0.); c+=uSunC*(pow(sd,8.)*.35+pow(sd,600.)*6.);
+      vec2 cp=d.xz/(d.y+.12)*1.6; float cl=smoothstep(.48,.78,fbm(cp*.6+vec2(3.,1.)));
+      vec3 cc=mix(vec3(1.), uSunC, .25)*(.92+.25*pow(sd,4.)); cc=mix(cc*.78, cc, smoothstep(.5,.85,fbm(cp*.6+vec2(3.1,1.05))));
+      c=mix(c, cc, cl*smoothstep(.02,.18,d.y)*.92);
+      if (d.y<0.) c=uHor*.92;
+      gl_FragColor=vec4(c,1.); }` }));
+skyDome.renderOrder = -10; skyDome.frustumCulled = false; scene.add(skyDome);
+// 360° 远山剪影：两圈噪声山脊，颜色预先混好空气透视（远处偏蓝、近处偏青绿）
+for (const [rad, hgt, col, seed] of [[620, 120, 0x8fa6bd, 3], [470, 80, 0x7f9a8a, 8]]){
+  const N=256, pos=[], idx=[];
+  for (let i=0;i<=N;i++){ const a=i/N*Math.PI*2, h=hgt*(0.35+0.65*fbm(Math.cos(a)*3+seed, Math.sin(a)*3+seed, 5));
+    pos.push(Math.cos(a)*rad, -40, Math.sin(a)*rad, Math.cos(a)*rad, h, Math.sin(a)*rad); if (i<N) idx.push(i*2,i*2+1,i*2+2, i*2+1,i*2+3,i*2+2); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx);
+  const m=new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, fog: false, side: THREE.DoubleSide })); m.userData.ridge=true; m.renderOrder=-5; scene.add(m);
+}
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-45, right:45, top:45, bottom:-45, near:1, far:220 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xbcd2e8, 0x4a4030, 0.9); scene.add(hemi);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const TIMES = {
+  day:  { elev: 38, azim: 145, turb: 6, ray: 1.6, sun: 0xfff1dc, sunI: 2.6, hemiI: 0.75, fog: 0xa9c0cc, top: 0x3f78bd, hor: 0xc2d8e3, exp: 0.82 },
+  dusk: { elev: 8,  azim: 120, turb: 9, ray: 3.0, sun: 0xffa45c, sunI: 2.6, hemiI: 0.5, fog: 0xc99682, top: 0x3b4f86, hor: 0xf0b48c, exp: 0.85 },
+};
+let timeKey = Q.get('time') === 'dusk' ? 'dusk' : 'day', envRT = null;
+const sunDir = new THREE.Vector3();
+function applyTime(){
+  const T = TIMES[timeKey], u = sky.material.uniforms;
+  u.turbidity.value = T.turb; u.rayleigh.value = T.ray; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.82;
+  sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - T.elev), THREE.MathUtils.degToRad(T.azim));
+  u.sunPosition.value.copy(sunDir);
+  sun.color.set(T.sun); sun.intensity = T.sunI; hemi.intensity = T.hemiI;
+  scene.fog = new THREE.Fog(T.fog, 110, 640);
+  const su=skyDome.material.uniforms; su.uTop.value.set(T.top); su.uHor.value.set(T.hor); su.uSunC.value.set(T.sun); su.uSun.value.copy(sunDir);
+  scene.traverse(o=>{ if (o.userData.ridge) o.material.color.set(o.material.color.getHex()); });
+  renderer.toneMappingExposure = T.exp;
+  // 用天空生成预过滤环境贴图（PMREM）：所有 PBR 材质的反射和环境光都来自它
+  const envScene = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000); s2.material.uniforms = THREE.UniformsUtils.clone(u); envScene.add(s2);
+  if (envRT) envRT.dispose(); envRT = pmrem.fromScene(envScene, 0, 0.1, 2000); scene.environment = envRT.texture;
+  scene.environmentIntensity = parseFloat(Q.get('env')||'0.12');   // 物理天空的亮度很高，环境光要压低
+}
+applyTime();
+
+// ================= 赛道：闭合样条 + 地形 =================
+const R = rng(2026);
+const ctrl = [];
+for (let i = 0; i < 14; i++){
+  const a = i/14*Math.PI*2, r = 170 + (R()-0.5)*90;
+  ctrl.push(new THREE.Vector3(Math.cos(a)*r, 0, Math.sin(a)*r*0.75));
+}
+const curve = new THREE.CatmullRomCurve3(ctrl, true, 'catmullrom', 0.5);
+const LEN = curve.getLength(), NS = Math.round(LEN); // 每米一个采样
+const roadPts = curve.getSpacedPoints(NS);
+roadPts.forEach((p,i) => p.y = 14*Math.sin(i/NS*Math.PI*2*2+0.7) + 6*Math.sin(i/NS*Math.PI*2*5));   // 起伏的爬坡/下坡
+const ROAD_W = 7.2;
+// 空间哈希：快速找最近的路面采样点
+const BUCK = 12, buckets = new Map();
+roadPts.forEach((p,i) => { if (i===NS) return; const k=`${Math.floor(p.x/BUCK)},${Math.floor(p.z/BUCK)}`; (buckets.get(k)||buckets.set(k,[]).get(k)).push(i); });
+function nearestRoad(x, z){
+  const bx=Math.floor(x/BUCK), bz=Math.floor(z/BUCK); let best=-1, bd=1e9;
+  let found=-1;
+  for (let r=0; r<45 && (found<0 || r<=found+1); r++)
+    for (let i=-r;i<=r;i++) for (let j=-r;j<=r;j++){ if (Math.max(Math.abs(i),Math.abs(j))!==r) continue;
+      const l=buckets.get(`${bx+i},${bz+j}`); if (!l) continue;
+      for (const k of l){ const p=roadPts[k], d=(p.x-x)**2+(p.z-z)**2; if (d<bd){ bd=d; best=k; } if (found<0) found=r; } }
+  if (best<0) return { i:0, d:999, y:0 };
+  return { i:best, d:Math.sqrt(bd), y:roadPts[best].y };
+}
+function terrainH(x, z){
+  const n = nearestRoad(x, z);
+  const hills = (fbm(x*0.010, z*0.010, 4)-0.42)*46 + (fbm(x*0.05+7, z*0.05, 3)-0.5)*5;
+  const away = THREE.MathUtils.smoothstep(n.d, ROAD_W*0.5+1.5, 34);
+  const sink = 0.5*(1-THREE.MathUtils.smoothstep(n.d, ROAD_W*0.5+0.5, ROAD_W*0.5+2.5));   // 路面下的地形压低，避免地形穿过路面
+  return { h: n.y - 0.08 - sink + (hills + Math.min(30, Math.max(0, n.d-6)*0.07)) * away, n };
+}
+
+// --- 程序化 PBR 路面贴图（反照率 / 法线 / 粗糙度）---
+function roadTextures(){
+  const W=256, H=1024, r=rng(5);
+  const height = new Float32Array(W*H), alb = document.createElement('canvas'), rough = document.createElement('canvas');
+  alb.width=rough.width=W; alb.height=rough.height=H;
+  const ga=alb.getContext('2d'), gr=rough.getContext('2d');
+  const ia=ga.createImageData(W,H), ir=gr.createImageData(W,H);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    const u=x/W, v=y/H*4;
+    const rut = Math.exp(-((u-0.3)**2)/0.004) + Math.exp(-((u-0.7)**2)/0.004);        // 两条车辙
+    const gravel = fbm(x*0.5, y*0.5, 2);
+    const big = fbm(u*6, v*6, 4);
+    const puddle = THREE.MathUtils.smoothstep(big + rut*0.16, 0.585, 0.62);             // 水洼：低洼处积水
+    const edge = THREE.MathUtils.smoothstep(Math.abs(u-0.5), 0.36, 0.5);               // 路肩长草
+    let hgt = gravel*0.6 - rut*0.35 + big*0.5; hgt = hgt*(1-puddle) + 0.2*puddle;
+    height[y*W+x]=hgt;
+    const mud=[0.34,0.27,0.20], dry=[0.50,0.44,0.36], grass=[0.25,0.33,0.15];
+    const k=(y*W+x)*4, mix=THREE.MathUtils.clamp(gravel*0.9+0.05-rut*0.4,0,1);
+    for (let c=0;c<3;c++){ let col = mud[c]*(1-mix)+dry[c]*mix; col *= 0.85+0.3*fbm(x*0.9,y*0.9,1); col = col*(1-edge)+grass[c]*edge; col *= 1-puddle*0.45; ia.data[k+c]=Math.min(255,col*255); }
+    ia.data[k+3]=255;
+    const rv = (0.9 - puddle*0.85 - rut*0.15)*255; ir.data[k]=ir.data[k+1]=ir.data[k+2]=rv; ir.data[k+3]=255;
+  }
+  ga.putImageData(ia,0,0); gr.putImageData(ir,0,0);
+  // Sobel：从高度算法线
+  const nc=document.createElement('canvas'); nc.width=W; nc.height=H; const gn=nc.getContext('2d'), inn=gn.createImageData(W,H);
+  const hh=(x,y)=>height[((y+H)%H)*W+((x+W)%W)];
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    const dx=(hh(x+1,y-1)+2*hh(x+1,y)+hh(x+1,y+1))-(hh(x-1,y-1)+2*hh(x-1,y)+hh(x-1,y+1));
+    const dy=(hh(x-1,y+1)+2*hh(x,y+1)+hh(x+1,y+1))-(hh(x-1,y-1)+2*hh(x,y-1)+hh(x+1,y-1));
+    const n=new THREE.Vector3(-dx*1.2,-dy*1.2,1).normalize(), k=(y*W+x)*4;
+    inn.data[k]=(n.x*0.5+0.5)*255; inn.data[k+1]=(n.y*0.5+0.5)*255; inn.data[k+2]=(n.z*0.5+0.5)*255; inn.data[k+3]=255;
+  }
+  gn.putImageData(inn,0,0);
+  const mk=(c,srgb)=>{ const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; if (srgb) t.colorSpace=THREE.SRGBColorSpace; return t; };
+  return { map: mk(alb,true), normalMap: mk(nc,false), roughnessMap: mk(rough,false) };
+}
+{
+  const pos=[], uv=[], idx=[];
+  for (let i=0;i<=NS;i++){
+    const p=roadPts[i%NS], t=curve.getTangentAt((i%NS)/NS); const side=new THREE.Vector3(-t.z,0,t.x).normalize();
+    for (const s of [-1,1]){ pos.push(p.x+side.x*s*ROAD_W/2, p.y+0.04, p.z+side.z*s*ROAD_W/2); uv.push(s<0?0:1, i/ROAD_W/1.0/4); }
+    if (i<NS) idx.push(i*2,i*2+1,i*2+2, i*2+1,i*2+3,i*2+2);   // 注意绕序：法线要朝上，否则整条路被背面剔除
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals();
+  const tex=roadTextures();
+  const road=new THREE.Mesh(g, new THREE.MeshStandardMaterial({ ...tex, normalScale:new THREE.Vector2(0.7,0.7), metalness:0, envMapIntensity:7, polygonOffset:true, polygonOffsetFactor:-2 }));
+  road.receiveShadow=true; scene.add(road);
+}
+// 地形网格：路附近贴着路，远处起伏成山；顶点色 = 草地/岩石
+const terrainMesh = (() => {
+  const S=760, N=260, g=new THREE.PlaneGeometry(S,S,N,N); g.rotateX(-Math.PI/2);
+  const p=g.attributes.position, col=new Float32Array(p.count*3);
+  for (let i=0;i<p.count;i++){
+    const x=p.getX(i), z=p.getZ(i), { h, n } = terrainH(x,z); p.setY(i, h);
+    const g1=fbm(x*0.05,z*0.05,3), rock=THREE.MathUtils.smoothstep(h-n.y, 18, 30);
+    const c=new THREE.Color().setRGB(0.30+g1*0.16, 0.45+g1*0.16, 0.18+g1*0.06, THREE.SRGBColorSpace).lerp(new THREE.Color().setRGB(0.52,0.50,0.46, THREE.SRGBColorSpace), rock*0.8);
+    if (n.d < ROAD_W*0.5+1.2) c.setRGB(0.42,0.34,0.24, THREE.SRGBColorSpace);
+    col.set([c.r,c.g,c.b], i*3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col,3)); g.computeVertexNormals();
+  const m=new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.95, metalness:0 }));
+  m.receiveShadow=true; scene.add(m); return m;
+})();
+const _ray = new THREE.Raycaster(), _down = new THREE.Vector3(0,-1,0);
+function groundAt(x, z){ // 车轮贴地：直接对地形网格做射线（和画面完全一致）
+  const { h, n } = terrainH(x, z);
+  if (n.d < ROAD_W*0.5) { // 路面：取样条上的高度插值
+    const a=roadPts[n.i], b=roadPts[(n.i+1)%NS]; return a.y + (b.y-a.y)*0.5;
+  }
+  return h;
+}
+
+// ================= 彩绘树（球面法线叶卡 + 三阶卡通色带） =================
+function leafTex(seed, kind){
+  const S=128, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), r=rng(seed);
+  for (let i=0;i<(kind==='pine'?60:46);i++){
+    const a=r()*Math.PI*2, d=Math.sqrt(r())*S*0.38; g.save(); g.translate(S/2+Math.cos(a)*d, S/2+Math.sin(a)*d); g.rotate(kind==='pine'? -Math.PI/2+(r()-0.5)*0.8 : r()*6.28);
+    const v=190+r()*65|0; g.fillStyle=`rgb(${v},${v},${v})`; g.beginPath();
+    if (kind==='pine') g.ellipse(0,0,10+r()*6,1.8,0,0,7); else g.ellipse(0,0,6+r()*5,3+r()*2.5,0,0,7);
+    g.fill(); g.restore(); }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const toonRamp = (() => { const d=new Uint8Array([105,105,105,255, 175,175,175,255, 255,255,255,255]); const t=new THREE.DataTexture(d,3,1); t.minFilter=t.magFilter=THREE.NearestFilter; t.needsUpdate=true; return t; })();
+function buildTreeGeo(kind, seed){
+  // 叶卡：随机朝向的正方形面片，法线不用面片自己的，而是“面片中心 - 叶团球心”（关键！）
+  const r=rng(seed), parts=[];
+  const blobs = kind==='pine'
+    ? Array.from({length:6},(_,i)=>[0, 2.2+i*1.25, 0, 2.4-i*0.33])
+    : Array.from({length:5},()=>[(r()-0.5)*2.6, 4.2+r()*2.2, (r()-0.5)*2.6, 1.8+r()*0.9]);
+  const pos=[], nor=[], uv=[], idx=[], sphN=[];
+  for (const [bx,by,bz,br] of blobs){
+    const cards = kind==='pine' ? 26 : 34;
+    for (let c=0;c<cards;c++){
+      let dx,dy,dz; do{ dx=r()*2-1; dy=r()*2-1; dz=r()*2-1; } while(dx*dx+dy*dy+dz*dz>1);
+      const l=Math.hypot(dx,dy,dz)||1, sh=0.55+0.45*Math.cbrt(l);
+      const cx=bx+dx/l*br*sh, cy=by+dy/l*br*sh*(kind==='pine'?0.45:0.85), cz=bz+dz/l*br*sh;
+      const n=new THREE.Vector3(dx/l, dy/l*0.8+0.3, dz/l).normalize();
+      const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(r()*6.28, r()*6.28, r()*6.28));
+      const sz=(kind==='pine'?1.3:1.25)*(0.8+r()*0.5), base=pos.length/3;
+      for (const [ox,oy,u,v] of [[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){
+        const o=new THREE.Vector3(ox*sz,oy*sz,0).applyQuaternion(q);
+        pos.push(cx+o.x, cy+o.y, cz+o.z); uv.push(u,v); sphN.push(n.x,n.y,n.z);
+        const fn=new THREE.Vector3(0,0,1).applyQuaternion(q); nor.push(fn.x,fn.y,fn.z);
+      }
+      idx.push(base,base+1,base+2, base,base+2,base+3);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(sphN,3)); g.setAttribute('flatNormal',new THREE.Float32BufferAttribute(nor,3));
+  g.setIndex(idx); return g;
+}
+const trees = { leaves: [], trunks: [] };
+{
+  const kinds=[ ['broad',11,0x6f9c45], ['broad',12,0xd69a3a], ['pine',13,0x3f6b3c], ['pine',14,0x4c7a3f], ['broad',15,0x88a84d] ];
+  const placements = kinds.map(()=>[]); const r=rng(77);
+  for (let k=0;k<1400;k++){
+    const x=(r()-0.5)*700, z=(r()-0.5)*700, { h, n } = terrainH(x,z);
+    if (n.d < ROAD_W*0.5+3.5 || n.d > 160) continue;
+    if (r() > 1.15 - n.d/90) continue;                    // 路边更密
+    placements[r()*kinds.length|0].push([x,h,z, 0.75+r()*0.6, r()*6.28]);
+  }
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion();
+  kinds.forEach(([kind,seed,color],ki)=>{
+    const g=buildTreeGeo(kind,seed), map=leafTex(seed,kind), list=placements[ki];
+    const mat=new THREE.MeshToonMaterial({ color, map, alphaTest:0.5, side:THREE.DoubleSide, gradientMap: toonRamp });
+    // 风：顶点着色器里按高度摆动；开关 5 = 球面法线 / 面片法线 对照
+    mat.userData.uSph = { value: fx.sph ? 1 : 0 }; mat.userData.uTime = { value: 0 };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uSph = mat.userData.uSph; sh.uniforms.uTime = mat.userData.uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 flatNormal; uniform float uSph; uniform float uTime;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(mix(flatNormal, normal, uSph));')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat sw = sin(uTime*1.4 + instanceMatrix[3].x*0.13 + instanceMatrix[3].z*0.1)*0.05*position.y*0.15; transformed.x += sw; transformed.z += sw*0.6;');
+    };
+    const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
+    const leaves=new THREE.InstancedMesh(g, mat, list.length); leaves.customDepthMaterial=depthMat;
+    const trunkGeo = kind==='pine' ? new THREE.CylinderGeometry(0.12,0.32,8,7).translate(0,4,0) : new THREE.CylinderGeometry(0.16,0.34,5.4,7).translate(0,2.7,0);
+    const trunk=new THREE.InstancedMesh(trunkGeo, new THREE.MeshToonMaterial({ color: kind==='pine'?0x4a3426:0x6a5040, gradientMap: toonRamp }), list.length);
+    const col=new THREE.Color();
+    list.forEach(([x,y,z,s,a],i)=>{ m4.compose(new THREE.Vector3(x,y-0.2,z), q.setFromAxisAngle(new THREE.Vector3(0,1,0),a), new THREE.Vector3(s,s,s));
+      leaves.setMatrixAt(i,m4); trunk.setMatrixAt(i,m4); leaves.setColorAt(i, col.setHSL(0,0,0.85+r()*0.3)); });
+    leaves.castShadow=leaves.receiveShadow=true; trunk.castShadow=trunk.receiveShadow=true;
+    scene.add(leaves, trunk); trees.leaves.push(leaves);
+  });
+}
+// 路边：木栅栏 + 紫色小花 + 草丛（实例化）
+{
+  const posts=[], rails=[], r=rng(31);
+  for (let i=0;i<NS;i+=3){
+    const p=roadPts[i], t=curve.getTangentAt(i/NS), side=new THREE.Vector3(-t.z,0,t.x).normalize();
+    const s = (Math.floor(i/90)%2) ? 1 : -1;                                 // 栅栏左右交替出现
+    const x=p.x+side.x*s*(ROAD_W/2+1.3), z=p.z+side.z*s*(ROAD_W/2+1.3), y=groundAt(x,z);
+    posts.push([x,y,z,Math.atan2(t.x,t.z)]);
+  }
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion();
+  const postM=new THREE.InstancedMesh(new THREE.BoxGeometry(0.16,1.2,0.16).translate(0,0.6,0), new THREE.MeshToonMaterial({color:0x5a4030, gradientMap:toonRamp}), posts.length);
+  const railM=new THREE.InstancedMesh(new THREE.BoxGeometry(0.08,0.12,3.05), new THREE.MeshToonMaterial({color:0x6b4c38, gradientMap:toonRamp}), posts.length*2);
+  posts.forEach(([x,y,z,a],i)=>{ postM.setMatrixAt(i, m4.compose(new THREE.Vector3(x,y,z), q.setFromAxisAngle(new THREE.Vector3(0,1,0),a), new THREE.Vector3(1,1,1)));
+    const nx=posts[(i+1)%posts.length]; const mid=new THREE.Vector3((x+nx[0])/2,(y+nx[1])/2,(z+nx[2])/2);
+    const d=Math.hypot(nx[0]-x,nx[2]-z); const show = d<4 ? 1 : 0.0001;
+    for (const [k,h] of [[0,0.55],[1,0.95]]) railM.setMatrixAt(i*2+k, m4.compose(mid.clone().setY(mid.y+h), q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.atan2(nx[0]-x, nx[2]-z)), new THREE.Vector3(show, show, d/3)));
+  });
+  postM.castShadow=railM.castShadow=true; postM.receiveShadow=railM.receiveShadow=true; scene.add(postM, railM);
+  // 草丛与花：一簇 = 几片交叉的弯曲细叶
+  const blade=new THREE.PlaneGeometry(0.09,0.7,1,3).translate(0,0.35,0); { const p=blade.attributes.position; for(let i=0;i<p.count;i++){ const y=p.getY(i); p.setX(i, p.getX(i)*(1-y/0.75)); p.setZ(i, y*y*0.3); } }
+  const tuft=mergeGeometries([0,1,2,3,4].map(k=>blade.clone().rotateY(k*1.26).translate(Math.sin(k*2.1)*0.12,0,Math.cos(k*1.7)*0.12)));
+  const grassMat=new THREE.MeshToonMaterial({ color:0x6d8f3c, side:THREE.DoubleSide, gradientMap:toonRamp });
+  grassMat.onBeforeCompile = sh => { sh.uniforms.uTime = grassMat.userData.uTime = { value: 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;')
+      .replace('#include <beginnormal_vertex>','vec3 objectNormal = vec3(0.,1.,0.);')       // 草叶法线朝上：避免一明一暗的纸片感
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x += sin(uTime*2.2 + instanceMatrix[3].x*0.4 + instanceMatrix[3].z*0.3)*0.12*position.y;'); };
+  const flowerMat=new THREE.MeshToonMaterial({ color:0x9a7be0, emissive:0x2a1650, gradientMap:toonRamp });
+  const flower=new THREE.IcosahedronGeometry(0.09,0).translate(0,0.55,0);
+  const G=[], F=[];
+  for (let k=0;k<16000;k++){
+    const i=r()*NS|0, p=roadPts[i], t=curve.getTangentAt(i/NS), side=new THREE.Vector3(-t.z,0,t.x).normalize();
+    const s=r()<0.5?-1:1, off=ROAD_W/2+0.4+Math.pow(r(),1.6)*9; const x=p.x+side.x*s*off+(r()-0.5)*1.5, z=p.z+side.z*s*off+(r()-0.5)*1.5;
+    const y=terrainH(x,z).h; (r()<0.16 ? F : G).push([x,y,z,(0.45+r()*0.6)*Math.min(1,(off-ROAD_W/2)/2.5+0.4),r()*6.28]);
+  }
+  for (const [list, geo, mat] of [[G,tuft,grassMat],[F,flower,flowerMat]]){
+    const im=new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([x,y,z,s,a],i)=>im.setMatrixAt(i, m4.compose(new THREE.Vector3(x,y,z), q.setFromAxisAngle(new THREE.Vector3(0,1,0),a), new THREE.Vector3(s,s,s))));
+    im.receiveShadow=true; scene.add(im); if (mat===grassMat) trees.grass=grassMat;
+  }
+}
+
+// ================= 拉力车（自建模型） =================
+function canvasTex(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t; }
+function buildCar(){
+  const car=new THREE.Group(), body=new THREE.Group(); car.add(body);
+  const paint=new THREE.MeshPhysicalMaterial({ color:0x1f8fb8, roughness:0.42, metalness:0.1, clearcoat:0.8, clearcoatRoughness:0.2, envMapIntensity:0.8 });
+  const dark=new THREE.MeshStandardMaterial({ color:0x1a1c1f, roughness:0.7 });
+  const glass=new THREE.MeshStandardMaterial({ color:0x0b1016, roughness:0.12, metalness:0.0, envMapIntensity:0.6 });
+  const chrome=new THREE.MeshStandardMaterial({ color:0xcfd3d6, roughness:0.2, metalness:1 });
+  // 1) 车身：侧面轮廓（80 年代掀背拉力车）挤出成整块，带倒角
+  const prof=new THREE.Shape();
+  [[-2.15,0.30],[-2.22,0.62],[-2.05,0.92],[-1.55,1.00],[-1.15,1.38],[0.30,1.40],[1.00,0.98],[2.05,0.86],[2.22,0.62],[2.18,0.30]].forEach(([x,y],i)=> i?prof.lineTo(x,y):prof.moveTo(x,y));
+  prof.closePath();
+  const bodyGeo=new THREE.ExtrudeGeometry(prof,{ depth:1.62, bevelEnabled:true, bevelThickness:0.09, bevelSize:0.07, bevelSegments:3, curveSegments:4 });
+  bodyGeo.translate(0,0,-0.81); bodyGeo.rotateY(-Math.PI/2);   // x=宽度、z=车长（+z 朝前）
+  const shell=new THREE.Mesh(bodyGeo, paint); body.add(shell);
+  // 2) 侧窗/前后挡风：略小的轮廓挤出，深色玻璃，比车身宽一点点
+  const win=new THREE.Shape(); [[-1.42,1.02],[-1.08,1.33],[0.25,1.35],[0.86,1.02]].forEach(([x,y],i)=> i?win.lineTo(x,y):win.moveTo(x,y)); win.closePath();
+  const winGeo=new THREE.ExtrudeGeometry(win,{ depth:1.80, bevelEnabled:true, bevelThickness:0.02, bevelSize:0.02, bevelSegments:1 }); winGeo.translate(0,0,-0.90); winGeo.rotateY(-Math.PI/2);
+  body.add(new THREE.Mesh(winGeo, glass));
+  // 前挡风和后窗：沿着轮廓的斜面贴一块玻璃（再加一圈深色胶条）
+  for (const [x0,y0,x1,y1] of [[0.30,1.40,1.00,0.98],[-1.55,1.00,-1.15,1.38]]){
+    const len=Math.hypot(x1-x0,y1-y0), g=new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.02, len*0.86), glass);
+    g.position.set(0,(y0+y1)/2+0.075,(x0+x1)/2+(x0>0?0.05:0.04)); g.rotation.x = -Math.atan2(y1-y0, x1-x0); body.add(g);
+  }
+  // B 柱
+  const pillar=new THREE.Mesh(new THREE.BoxGeometry(1.80,0.34,0.12), paint); pillar.position.set(0,1.18,-0.25); body.add(pillar);
+  // 3) 宽体轮拱：圆角块贴在车身两侧，轮子从下面露出来；再加侧裙、后视镜、格栅
+  const flareShape=new THREE.Shape(); flareShape.moveTo(-0.70,0.42); flareShape.quadraticCurveTo(-0.62,0.86,-0.30,0.88); flareShape.lineTo(0.34,0.88); flareShape.quadraticCurveTo(0.66,0.86,0.74,0.42); flareShape.lineTo(0.52,0.42); flareShape.quadraticCurveTo(0.40,0.74,0,0.75); flareShape.quadraticCurveTo(-0.40,0.74,-0.50,0.42); flareShape.closePath();
+  const flareGeo=new THREE.ExtrudeGeometry(flareShape,{ depth:0.2, bevelEnabled:true, bevelThickness:0.04, bevelSize:0.035, bevelSegments:2 });
+  for (const [x,z] of [[1,1.38],[-1,1.38],[1,-1.35],[-1,-1.35]]){
+    const f=new THREE.Mesh(flareGeo, paint); f.rotation.y=Math.PI/2; f.position.set(x>0?0.78:-0.98, 0, z); body.add(f);   // 旋转后挤出方向朝 +x
+  }
+  for (const s of [-1,1]){
+    const skirt=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.16,1.5), dark); skirt.position.set(s*0.9,0.36,0.02); body.add(skirt);
+    const mirror=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.12,0.14), paint); mirror.position.set(s*0.98,1.05,0.88); body.add(mirror);
+  }
+  const grille=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.2,0.04), dark); grille.position.set(0,0.66,2.31); body.add(grille);
+  // 4) 涂装：金/橙斜条纹 + 门上号码牌（贴花用 Canvas 画）
+  const livery=canvasTex(512,128,(g,w,h)=>{ g.clearRect(0,0,w,h);
+    g.fillStyle='#e7b23a'; g.beginPath(); g.moveTo(40,h); g.lineTo(110,h); g.lineTo(200,0); g.lineTo(130,0); g.fill();
+    g.fillStyle='#ef6a2b'; g.beginPath(); g.moveTo(120,h); g.lineTo(150,h); g.lineTo(240,0); g.lineTo(210,0); g.fill();
+    g.fillStyle='#f5f1e6'; g.fillRect(300,22,150,84); g.strokeStyle='#14161a'; g.lineWidth=6; g.strokeRect(300,22,150,84);
+    g.fillStyle='#14161a'; g.font='italic 900 70px system-ui'; g.textAlign='center'; g.fillText('07',375,89); });
+  for (const s of [-1,1]){ const d=new THREE.Mesh(new THREE.PlaneGeometry(3.6,0.9), new THREE.MeshPhysicalMaterial({ map:livery, transparent:true, roughness:0.4, clearcoat:1, polygonOffset:true, polygonOffsetFactor:-4 }));
+    d.position.set(s*0.905,0.62,0.1); d.rotation.y=s*Math.PI/2; if (s<0) d.scale.x=-1; body.add(d); }
+  const hoodStripe=new THREE.Mesh(new THREE.PlaneGeometry(0.5,4.3), new THREE.MeshPhysicalMaterial({ color:0xe7b23a, roughness:0.4, clearcoat:1, polygonOffset:true, polygonOffsetFactor:-4 }));
+  hoodStripe.rotation.x=-Math.PI/2; hoodStripe.position.set(0,1.0,0.6); hoodStripe.visible=false; body.add(hoodStripe);
+  // 5) 尾翼、车顶进气口、前保险杠灯组、尾灯、排气
+  const wing=new THREE.Group();
+  wing.add(new THREE.Mesh(new THREE.BoxGeometry(1.86,0.06,0.42), paint));
+  for (const s of [-1,1]){ const e=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.26,0.5), paint); e.position.set(s*0.93,-0.08,0); wing.add(e);
+    const st=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.34,0.1), dark); st.position.set(s*0.5,-0.2,0.05); wing.add(st); }
+  wing.position.set(0,1.45,-1.95); wing.rotation.x=-0.12; body.add(wing);
+  const scoop=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.14,0.62), dark); scoop.position.set(0,1.47,-0.2); body.add(scoop);
+  const lampMat=new THREE.MeshStandardMaterial({ color:0xfff4d6, emissive:0xfff0c8, emissiveIntensity:1.2 });
+  for (const x of [-0.6,-0.2,0.2,0.6]){ const l=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,0.08,14).rotateX(Math.PI/2), lampMat); l.position.set(x,0.93,2.12); body.add(l);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.12,0.025,6,14), dark); rim.position.copy(l.position).setZ(2.15); body.add(rim); }
+  const tail=new THREE.MeshStandardMaterial({ color:0xff3b1c, emissive:0xff2a10, emissiveIntensity:1.4 });
+  for (const s of [-1,1]){ const t=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.16,0.05), tail); t.position.set(s*0.55,0.78,-2.25); body.add(t); }
+  const bumper=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.22,0.3), dark); bumper.position.set(0,0.38,2.15); body.add(bumper);
+  const bumperR=bumper.clone(); bumperR.position.z=-2.2; body.add(bumperR);
+  const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.25,10).rotateX(Math.PI/2), chrome); exhaust.position.set(0.55,0.32,-2.32); body.add(exhaust);
+  const mudflap=new THREE.BoxGeometry(0.42,0.32,0.03); for (const s of [-1,1]){ const m=new THREE.Mesh(mudflap, new THREE.MeshStandardMaterial({color:0xd0402a, roughness:0.8})); m.position.set(s*0.78,0.25,-1.98); body.add(m); }
+  // 6) 车轮：轮胎 + 12 辐轮毂 + 刹车盘卡钳
+  const wheels=[];
+  const tireGeo=new THREE.CylinderGeometry(0.36,0.36,0.3,28,1,false).rotateZ(Math.PI/2);
+  const tireMat=new THREE.MeshStandardMaterial({ color:0x18191b, roughness:0.92 });
+  const rimMat=new THREE.MeshStandardMaterial({ color:0xd9dadc, roughness:0.28, metalness:0.9 });
+  for (const [x,z,front] of [[0.86,1.38,1],[-0.86,1.38,1],[0.86,-1.35,0],[-0.86,-1.35,0]]){
+    const pivot=new THREE.Group(); pivot.position.set(x,0.36,z); car.add(pivot);
+    const spin=new THREE.Group(); pivot.add(spin);
+    spin.add(new THREE.Mesh(tireGeo, tireMat));
+    const side=Math.sign(x);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.06,12).rotateZ(Math.PI/2), rimMat); hub.position.x=side*0.14; spin.add(hub);
+    const rimRing=new THREE.Mesh(new THREE.TorusGeometry(0.25,0.025,6,24).rotateY(Math.PI/2), rimMat); rimRing.position.x=side*0.13; spin.add(rimRing);
+    for (let k=0;k<12;k++){ const sp=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.24,0.035), rimMat); sp.position.set(side*0.135, Math.cos(k/12*6.28)*0.13, Math.sin(k/12*6.28)*0.13); sp.rotation.x=-k/12*6.28; spin.add(sp); }
+    const caliper=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.16,0.12), new THREE.MeshStandardMaterial({ color:0xd23a2a, roughness:0.4 })); caliper.position.set(side*0.1,0.13,0.08); pivot.add(caliper);
+    wheels.push({ pivot, spin, front, x, z });
+  }
+  car.traverse(o=>{ if (o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
+  return { car, body, wheels };
+}
+const CAR = buildCar(); scene.add(CAR.car);
+
+// ================= 驾驶（街机拉力：自行车模型 + 侧滑） =================
+const st = { s: 6, x: 0, z: 0, yaw: 0, v: 0, vlat: 0, yawRate: 0, steer: 0, pitch: 0, roll: 0, auto: frozen !== null || Q.get('auto') === '1', boost: 1 };
+function resetCar(s){ const p=roadPts[Math.round(s)%NS], t=curve.getTangentAt((s%NS)/NS); st.x=p.x; st.z=p.z; st.yaw=Math.atan2(t.x,t.z); st.v=0; st.vlat=0; st.yawRate=0; }
+resetCar(st.s);
+const keys={};
+addEventListener('keydown', e=>{ keys[e.code]=true;
+  if (e.code==='KeyR'){ const n=nearestRoad(st.x,st.z); resetCar(n.i); }
+  if (e.code==='KeyP') st.auto=!st.auto;
+  if (e.code==='KeyV') camMode = camMode==='chase' ? 'hood' : 'chase';
+  if (e.code==='KeyT'){ timeKey = timeKey==='day'?'dusk':'day'; applyTime(); }
+  const m={Digit1:'ink',Digit2:'kuw',Digit3:'bloom',Digit4:'shadow',Digit5:'sph'}[e.code]; if (m){ fx[m]=!fx[m]; applyFx(); }
+});
+addEventListener('keyup', e=>keys[e.code]=false);
+function drive(dt){
+  let thr=(keys.KeyW||keys.ArrowUp)?1:0, brk=(keys.KeyS||keys.ArrowDown)?1:0, str=((keys.KeyA||keys.ArrowLeft)?1:0)-((keys.KeyD||keys.ArrowRight)?1:0);
+  const hand = keys.Space ? 1 : 0, nitro = keys.ShiftLeft||keys.ShiftRight;
+  if (st.auto){ // 自动驾驶：看前方 ~20m 的路，算转向
+    const n=nearestRoad(st.x,st.z), look=roadPts[(n.i+Math.round(14+st.v*0.6))%NS];
+    let a=Math.atan2(look.x-st.x, look.z-st.z)-st.yaw; a=Math.atan2(Math.sin(a),Math.cos(a));
+    str=THREE.MathUtils.clamp(a*2.2,-1,1); thr = st.v < 26 - Math.abs(a)*30 ? 1 : 0; brk = st.v > 30 - Math.abs(a)*30 ? 0.6 : 0;
+  }
+  st.steer += (str*0.55/(1+st.v*0.035) - st.steer)*Math.min(1,dt*8);
+  const grip = nearestRoad(st.x,st.z).d < ROAD_W*0.5 ? 1 : 0.72;              // 出路面抓地变差、阻力变大
+  const acc = thr*(nitro?14:8.5) - brk*(st.v>0?16:5) - st.v*0.04*(2-grip) - Math.sign(st.v)*0.6;
+  st.v = Math.max(-6, st.v + acc*dt);
+  const target = st.v/2.6*Math.tan(st.steer);                                 // 自行车模型的目标偏航率
+  st.yawRate += (target*(hand?1.45:1) - st.yawRate)*Math.min(1, dt*(hand?3:7)*grip);
+  st.yaw += st.yawRate*dt;
+  st.vlat += (-st.yawRate*st.v*0.09*(hand?2.2:1) - st.vlat)*Math.min(1,dt*(hand?1.2:4)*grip);   // 侧滑：手刹时车尾甩出
+  const fx_=Math.sin(st.yaw), fz=Math.cos(st.yaw);
+  st.x += (fx_*st.v + fz*st.vlat)*dt; st.z += (fz*st.v - fx_*st.vlat)*dt;
+  st.pitch += ((-acc*0.006) - st.pitch)*Math.min(1,dt*6); st.roll += (st.yawRate*st.v*0.004 - st.roll)*Math.min(1,dt*6);
+}
+function placeCar(t){
+  const fx_=Math.sin(st.yaw), fz=Math.cos(st.yaw), rx=fz, rz=-fx_;
+  const hF=groundAt(st.x+fx_*1.4, st.z+fz*1.4), hB=groundAt(st.x-fx_*1.4, st.z-fz*1.4);
+  const hL=groundAt(st.x-rx*0.8, st.z-rz*0.8), hR=groundAt(st.x+rx*0.8, st.z+rz*0.8);
+  CAR.car.position.set(st.x, (hF+hB+hL+hR)/4 + 0.02, st.z);
+  CAR.car.rotation.set(0,0,0); CAR.car.rotateY(st.yaw); CAR.car.rotateX(-Math.atan2(hF-hB, 2.8)); CAR.car.rotateZ(Math.atan2(hR-hL, 1.6));
+  CAR.body.rotation.set(st.pitch, 0, st.roll); CAR.body.position.y = 0.06 + Math.sin(t*23)*0.004*Math.min(1, st.v/10);
+  for (const w of CAR.wheels){ w.spin.rotation.x += st.v*0.016/0.36; if (w.front) w.pivot.rotation.y = st.steer; }
+}
+
+// ================= 相机 =================
+let camMode = Q.get('cam') || 'chase';
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+function updateCamera(dt, snap){
+  const fx_=Math.sin(st.yaw), fz=Math.cos(st.yaw), p=CAR.car.position;
+  let want, look;
+  if (camMode==='orbit'){ const a=parseFloat(Q.get('yaw')||'2.3')+st.yaw, d=parseFloat(Q.get('dist')||'7.5');
+    want=new THREE.Vector3(p.x+Math.sin(a)*d, p.y+parseFloat(Q.get('h')||'1.9'), p.z+Math.cos(a)*d); look=p.clone().add(new THREE.Vector3(0,0.75,0)); }
+  else if (camMode==='hood'){ want=new THREE.Vector3(p.x+fx_*0.4, p.y+1.55, p.z+fz*0.4); look=new THREE.Vector3(p.x+fx_*20, p.y+1.0, p.z+fz*20); }
+  else { const back=7.2+st.v*0.05; want=new THREE.Vector3(p.x-fx_*back, p.y+2.6, p.z-fz*back); look=new THREE.Vector3(p.x+fx_*3, p.y+1.1, p.z+fz*3);
+    want.y = Math.max(want.y, groundAt(want.x,want.z)+1.2); }
+  const k = snap ? 1 : 1-Math.exp(-dt*(camMode==='hood'?30:6));
+  camPos.lerp(want, k); camLook.lerp(look, k);
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  camera.fov = (camMode==='hood'?70:58) + Math.min(10, st.v*0.18); camera.updateProjectionMatrix();
+  // 阴影相机跟着车走，保证近处阴影清晰
+  sun.position.copy(p).addScaledVector(sunDir, 120); sun.target.position.copy(p);
+}
+
+// ================= 后期：深度描边 + 中景 Kuwahara + 泛光 + ACES =================
+const depthRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType });
+depthRT.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
+// 场景先画进自带深度纹理的 HDR 目标，后期再同时读颜色和深度（不能让同一张深度既当输入又当输出）
+composer.addPass({ enabled:true, needsSwap:false, clear:false, renderToScreen:false, setSize(w,h){ depthRT.setSize(w,h); }, dispose(){},
+  render(r){ r.setRenderTarget(depthRT); r.clear(); r.render(scene, camera); } });
+const paint = new ShaderPass({
+  uniforms: { tDiffuse:{value:null}, tDepth:{value:null}, uTexel:{value:new THREE.Vector2()}, uNear:{value:camera.near}, uFar:{value:camera.far}, uInk:{value:1}, uKuw:{value:1} },
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`uniform sampler2D tDiffuse, tDepth; uniform vec2 uTexel; uniform float uNear, uFar, uInk, uKuw; varying vec2 vUv;
+    float lin(float d){ float z=d*2.-1.; return 2.*uNear*uFar/(uFar+uNear-z*(uFar-uNear)); }
+    vec3 kuwahara(vec2 uv){ vec3 best=vec3(0); float bv=1e9;
+      for(int q=0;q<4;q++){ vec2 s=vec2((q&1)==0?-1.:1., (q&2)==0?-1.:1.); vec3 sum=vec3(0), sq=vec3(0);
+        for(int j=0;j<=2;j++) for(int i=0;i<=2;i++){ vec3 c=texture2D(tDiffuse, uv+vec2(i,j)*s*uTexel*1.4).rgb; c=c/(1.+c); sum+=c; sq+=c*c; }
+        vec3 m=sum/9.; float v=dot(sq/9.-m*m, vec3(.299,.587,.114)); if(v<bv){ bv=v; best=m; } }
+      return best/max(1.-best, vec3(.04)); }
+    void main(){ float d=texture2D(tDepth,vUv).r; vec3 c=texture2D(tDiffuse,vUv).rgb;
+      if (d>=.99999){ gl_FragColor=vec4(c,1.); return; }                         // 天空豁免
+      float z=lin(d);
+      if (uKuw>.5) c = mix(c, kuwahara(vUv), smoothstep(22., 45., z)*(1.-smoothstep(200.,320.,z)));
+      if (uInk>.5){ float dz=0.; vec2 o[4]; o[0]=vec2(1,0); o[1]=vec2(-1,0); o[2]=vec2(0,1); o[3]=vec2(0,-1);
+        for(int k=0;k<4;k++){ float zn=lin(texture2D(tDepth, vUv+o[k]*uTexel*1.3).r); dz=max(dz, (zn-z)/max(z,1.)); }  // 只描“前景压在背景上”的外轮廓
+        float ink = smoothstep(.06,.16,dz)*smoothstep(90.,6.,z);
+        c = mix(c, c*vec3(.16,.15,.19), ink*.85); }
+      gl_FragColor=vec4(c,1.); }` }, 'tNone');
+paint.uniforms.tDiffuse.value = depthRT.texture;
+composer.addPass(paint);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.92); composer.addPass(bloom);
+const grade = new ShaderPass({ uniforms:{ tDiffuse:{value:null} },
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c=texture2D(tDiffuse,vUv);
+    float v = 1. - pow(clamp(length(vUv-.5)*1.15,0.,1.), 2.4)*.26; gl_FragColor=vec4(c.rgb*v, c.a); }` });
+composer.addPass(new OutputPass()); composer.addPass(grade);
+function applyFx(){
+  paint.uniforms.uInk.value = fx.ink?1:0; paint.uniforms.uKuw.value = fx.kuw?1:0; bloom.enabled = fx.bloom; renderer.shadowMap.enabled = fx.shadow;
+  scene.traverse(o=>{ if (o.material) o.material.needsUpdate = true; });
+  for (const l of trees.leaves) l.material.userData.uSph.value = fx.sph?1:0;
+  const row=(k,n,t)=>`<div class="${fx[k]?'':'off'}">${n} ${t}</div>`;
+  document.getElementById('fxl').innerHTML = row('ink',1,'深度描边')+row('kuw',2,'中景油画笔触')+row('bloom',3,'HDR 泛光')+row('shadow',4,'阴影贴图')+row('sph',5,'球面法线树冠');
+}
+function resize(){
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  const pr=renderer.getPixelRatio(); paint.uniforms.uTexel.value.set(1/(innerWidth*pr), 1/(innerHeight*pr));
+}
+addEventListener('resize', resize); resize(); applyFx();
+
+// ================= 主循环 =================
+let last=performance.now(), simT=0;
+function step(dt){ simT+=dt; drive(dt); placeCar(simT); }
+if (frozen !== null){ for (let t=0; t<frozen; t+=1/30) step(1/30); }
+updateCamera(0, true);
+paint.uniforms.tDepth.value = depthRT.depthTexture;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if (frozen===null) step(dt);
+  const t = frozen ?? now/1000;
+  for (const l of trees.leaves) l.material.userData.uTime.value = t;
+  if (trees.grass.userData.uTime) trees.grass.userData.uTime.value = t;
+  updateCamera(frozen===null?dt:0, frozen!==null);
+  document.getElementById('kmh').textContent = Math.round(Math.abs(st.v)*3.6);
+  composer.render();
+  window.__frames=(window.__frames||0)+1;
+  window.__S = { st, camera, CAR, scene, composer, renderer };
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
