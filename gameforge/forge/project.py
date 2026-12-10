@@ -32,16 +32,26 @@ def _root(project):
 
 
 @tool("project_new", "Start a new game from a one-line brief and a genre pack (topdown = rooms/melee/loot roguelite, "
-      "platformer = Celeste-style side view, towerdef = tower defense (web), cards = deck-building card battles (web), custom = free creation for original gameplay): writes projects/<p>/project.json, the genre's design doc set (vision, loop, "
+      "platformer = Celeste-style side view, towerdef = tower defense (web), cards = deck-building card battles (web), custom = free creation for original gameplay; "
+      "3D in the browser: drive = third-person driving / road survival, arena = top-down strategy / MOBA map): writes projects/<p>/project.json, the genre's design doc set (vision, loop, "
       "systems, content tables, strings, story, dialogue, tech) with the title and brief filled in, and the asset "
       "recipes (specs/). Never overwrites existing files. With build=true runs project_build afterwards.",
       {"project": PROJ, "title": {"type": "string"}, "title_en": {"type": "string"},
-       "genre": {"type": "string", "enum": ["topdown", "platformer", "custom", "towerdef", "cards"], "default": "platformer",
+       "genre": {"type": "string", "enum": ["topdown", "platformer", "custom", "towerdef", "cards", "drive", "arena"], "default": "platformer",
                  "description": "custom = free creation: no gameplay template, only the shared core, a starter scene, "
                                 "a blank design set (vision, core loop, tech, UI, strings, task board) to fill in with the user"},
        "platform": {"type": "string", "enum": ["godot", "web"], "default": "godot",
                     "description": "godot = Godot 4.7 project; web = plays straight in the browser (plain Canvas + ES "
                                    "modules, see web_new). Web genres: platformer, custom, towerdef, cards (towerdef and cards are web only)"},
+       "render": {"type": "string", "enum": ["canvas2d", "web3d"],
+                  "description": "web only: canvas2d = pixel-art 2D (default); web3d = three.js 3D (genres drive, arena)"},
+       "style3d": {"type": "string", "enum": ["painted", "tsl"],
+                   "description": "3D look, independent of camera and genre: painted = hand-painted (ink lines, painterly "
+                                  "mid-ground, toon trees, bloom; WebGL); tsl = stylized PBR on WebGPU/TSL (layered ground "
+                                  "textures, grid simulations such as fog of war or fire, reflective water). Default by genre"},
+       "camera": {"type": "string", "enum": ["chase", "orbit", "moba", "diorama"],
+                  "description": "3D camera, independent of style: chase = behind a vehicle, orbit = third person around "
+                                 "a character, moba = high top-down with pan/zoom, diorama = narrow-angle miniature. Default by genre"},
        "brief": {"type": "string", "description": "one-line pitch (Chinese)"},
        "tagline": {"type": "string"}, "tagline_en": {"type": "string"},
        "build": {"type": "boolean", "default": False}})
@@ -56,16 +66,27 @@ def project_new(args):
     root = _root(project)
     root.mkdir(parents=True, exist_ok=True)
     title = args.get("title") or project
-    platform = args.get("platform") or ("web" if genre in ("towerdef", "cards") else "godot")
+    from .web3d import WEB3D_GENRES, DEFAULTS as D3, STYLES, CAMERAS
+    is3d = genre in WEB3D_GENRES or args.get("render") == "web3d"
+    platform = args.get("platform") or ("web" if genre in ("towerdef", "cards") or is3d else "godot")
     allowed = json.loads((pack / "genre.json").read_text()).get("platforms")
     if allowed and platform not in allowed:
         raise ValueError(f"genre {genre} is {'/'.join(allowed)} only")
-    if platform == "web":
+    if is3d:
+        if genre not in WEB3D_GENRES:
+            raise ValueError(f"genre {genre} has no 3D pack yet; 3D genres: {', '.join(WEB3D_GENRES)}")
+        if platform != "web":
+            raise ValueError("3D games are web only for now (render web3d)")
+    elif platform == "web":
         from .web_tools import WEB_GENRES
         if genre not in WEB_GENRES:
             raise ValueError(f"genre {genre} has no web pack yet; web genres: {', '.join(WEB_GENRES)}")
     m = {"name": project, "title": title, "title_en": args.get("title_en") or title, "genre": genre, "style": "ember",
          "platform": platform, "brief": args.get("brief", ""), **DEFAULT_KITS.get(genre, {})}
+    if is3d:
+        m.update(render="web3d", style3d=args.get("style3d") or D3[genre]["style3d"], camera=args.get("camera") or D3[genre]["camera"])
+        if m["style3d"] not in STYLES or m["camera"] not in CAMERAS:
+            raise ValueError(f"style3d must be one of {list(STYLES)}, camera one of {list(CAMERAS)}")
     mp = root / "project.json"
     if mp.exists():
         m = {**m, **json.loads(mp.read_text())}
@@ -137,9 +158,25 @@ def build_assets(project, on_item=None):
     for r in (json.loads(vs.read_text()) if vs.exists() else []):
         reps.append(vfx.render(r, A / r["name"])["report"])
         done("vfx", r["name"], reps[-1], A / r["name"])
-    kit = m.get("ui_kit", "ember_ui")
-    reps.append(ui.render({"name": kit, "material": m.get("ui_material", "stone"), "style": style}, A / kit)["report"])
-    done("ui", kit, reps[-1], A / kit)
+    for f in sorted((specs / "blender").glob("*.json")):   # 3D models from Blender recipes (forge/blender.py)
+        from . import blender
+        spec = json.loads(f.read_text())
+        nm = spec.get("name") or f.stem
+        r = Report(f"model:{nm}")
+        if not blender.find_blender():
+            r.check("Blender 模型（跳过：这台机器没有无头 Blender，运行 blender_setup）", True)
+        else:
+            try:
+                b = blender.blender_build({"project": project, "name": nm})
+                r.items = b["check"]["items"]
+            except Exception as e:  # noqa: BLE001 - one broken recipe should not stop the whole build
+                r.check("Blender 配方运行成功", False, str(e)[-300:])
+        reps.append(r)
+        done("model", nm, r, A / nm)
+    if m.get("render") != "web3d":   # the pixel UI kit is for 2D games; 3D games draw their HUD in the page
+        kit = m.get("ui_kit", "ember_ui")
+        reps.append(ui.render({"name": kit, "material": m.get("ui_material", "stone"), "style": style}, A / kit)["report"])
+        done("ui", kit, reps[-1], A / kit)
     if m.get("genre") == "platformer":
         from . import side_kit
         _, rep = side_kit.render_kit(A / m.get("side_kit", "meadow_kit"), m.get("side_theme", "meadow"), style)
@@ -220,7 +257,8 @@ def project_build(args):
     web = m.get("platform") == "web"
     if web and ("godot" in steps or "web" in steps or "engine" in steps):
         w = _call("web_new", project)
-        rep.check("网页版组装", w["check"]["passed"], f"{w['sprites']} 个精灵、{w['data_files']} 个数据文件")
+        rep.check("网页版组装", w["check"]["passed"], f"{len(w['models'])} 个 3D 模型、{w['data_files']} 个数据文件、three.js {'已离线打包' if w['offline'] else '走 CDN'}"
+                  if w.get("render") == "web3d" else f"{w['sprites']} 个精灵、{w['data_files']} 个数据文件")
         log["web_new"] = w
     elif "godot" in steps:
         log["godot_new"] = _call("godot_new", project)

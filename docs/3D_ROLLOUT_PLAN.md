@@ -229,6 +229,19 @@ A1–A3（记忆、决定台账、需求单）
 | three.js 版本升级打破工具包 | 老项目坏掉 | vendor 固定版本，项目记录 three 版本号 |
 | 3D 资产文件大 | 仓库和库体积膨胀 | 默认三角形预算；GLB 不进公开仓库，只进素材库 |
 
+## 11. 实施进度（2026-12-10，云端线程，PR #2）
+
+已做（不碰面板前端，不碰 server.py、提示词和记忆模块）：
+
+- **H1**：`project_new` 认 `render` / `style3d` / `camera`，玩法包按默认值填；`web_new` 识别 web3d，组装 `templates/web3d`（`core/engine3d.js` 的 check / shot / bot 协议、`core/data.js`）+ 两个风格工具包 + 玩法包 + 项目 `code/`；three.js 0.187.0 第一次用时从 npm 取到 `.tools/three/`（校验 sha512），每次只拷贝游戏实际 import 到的文件（约 20 个）进 `vendor/three/`，导出的 zip 断网能玩。`web_run` / `web_screenshot` 对 3D 用软件渲染，页面用 `__hold` / `__done` 把 load 事件挂住，等 GPU 异步工作做完再取结果。
+- **H2**：玩法包 `drive`（房车末世移植，规则在 `game/logic.js`，DATA-DRIVE 数值表，单测 4 个、机器人、关卡和数值两道检查）和 `arena`（三路地图移植，布局和兵线对推规则在 `game/logic.js`，DATA-ARENA 数值表，单测 4 个、机器人、两道检查）。两个新建项目 QA 都是 9/9。
+- **H3**：`forge/blender.py`：`blender_status`、`blender_setup`、`blender_recipes`、`blender_build`、`model_check`（不用 Blender，直接读 GLB）、`model_preview`（无头浏览器出 6 格预览图）、`model_override`。配方 `vehicle_rv`、`building_shack`、`tree_cluster`，公共函数 `blender/gflib.py`。`project_build` 会构建 `specs/blender/*.json`，没有 Blender 时跳过、玩法包退回简易模型。另有交互查看器 `templates/web3d/viewer/`（拖拽旋转，1–5 切换材质、线框、法线、顶点色、UV 棋盘格），H5 可以直接嵌进面板。
+- **H4（部分）**：素材库 `type: model` 入库时记下 3D 信息（`meta.model`），配方种类加 `blender`，取用时配方一起拷贝，跨风格取用给提示。
+- **H6（部分）**：新技能 `gameforge-web3d`，素材库技能补了 3D 一节。提示词（pro.md / agent.md）没动，等阶段 A 的线程改完再加。
+- 测试：`gameforge/tests/test_web3d.py` 12 个，全套 53 个通过。
+
+还没做：工作台 `kind: model3d`（studio/workbench.py）、3D→2D 精灵渲染、H5 面板、提示词里的 3D 分支、H7 双后端验收。本机还没试装 bpy。
+
 ## 10. 拍板记录（已全部定下）
 
 1. ~~3D 是否只走网页~~：已定（12-10），先只走网页，Godot 3D 以后再排。

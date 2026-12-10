@@ -39,3 +39,7 @@ Names come from the project's data tables first (a row whose `sprite`/`id`/`icon
 `name`), then a word list (slime → 史莱姆, fx_slash → 斩击特效). Use: player sprite → character; enemies table or a
 skeleton/slime/bat rig → monster; `fx_*` → effect; `*_ui` → ui; `*_kit`, tiles, parallax → scene; sounds by name (ui_* →
 ui, slash/hit/hurt → combat); music → ambience. The user has the last word on the card.
+
+## 3D 模型
+
+3D 模型（GLB）也进同一个素材库，类型是 model。入库时会记下三角形数、尺寸、部件、材质、Blender 配方和做它时的画面风格；取用时配方会一起放进 `specs/blender/`，拿过去还能改参数重建（见 gameforge-web3d）。
