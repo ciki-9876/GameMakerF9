@@ -148,10 +148,19 @@ def _db_path():
 
 
 def load():
+    """The probe library. A first run has no file yet (empty library); an unreadable file is set aside, not fatal."""
     p = _db_path()
+    db = None
     if p.exists():
-        return json.loads(p.read_text())
-    return {"next": 1, "items": {}}
+        try:
+            db = json.loads(p.read_text() or "{}")
+        except (ValueError, OSError):
+            p.replace(p.with_name(f"probe.bad-{int(time.time())}.json"))   # keep it for a human to look at
+    if not isinstance(db, dict):
+        db = {}
+    db.setdefault("next", 1)
+    db.setdefault("items", {})
+    return db
 
 
 def save(db):
@@ -166,7 +175,10 @@ def config():
     p = _db_path().parent / "config.json"
     cfg = {"sources": ["github", "hn"], "queries": {}, "extra_focus": []}
     if p.exists():
-        cfg.update(json.loads(p.read_text()))
+        try:
+            cfg.update(json.loads(p.read_text()))
+        except ValueError:
+            pass                                     # a broken config falls back to the defaults
     return cfg
 
 

@@ -213,6 +213,50 @@ class Probe(unittest.TestCase):
         with self.assertRaises(ValueError):
             S.probe_action("nope", {})
 
+    def test_empty_library_opens(self):
+        # first run on a machine: no probe folder at all → the 探针 page gets an empty library, not an error
+        self.assertFalse((self.tmp / "probe").exists())
+        o = P.overview()
+        self.assertEqual(o["items"], [])
+        self.assertEqual(sum(o["count"].values()), 0)
+        self.assertEqual(o["briefs"], [])
+        self.assertTrue(o["db"].endswith("probe.json"))
+
+    def test_broken_library_file_is_set_aside(self):
+        d = self.tmp / "probe"
+        d.mkdir()
+        (d / "probe.json").write_text("{not json")
+        (d / "config.json").write_text("")
+        o = P.overview()
+        self.assertEqual(o["items"], [])
+        self.assertEqual(len(list(d.glob("probe.bad-*.json"))), 1)       # kept for a human, not deleted
+        self.assertEqual(P.config()["sources"], ["github", "hn"])
+
+    def test_studio_http_probe_and_health(self):
+        # through the real handler: /api/probe answers JSON on an empty library; /api/health reports a fresh process
+        import json as _json
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        sys.path.insert(0, str(ROOT / "gameforge" / "studio"))
+        import server as S
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), S.H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            o = _json.loads(urllib.request.urlopen(base + "/api/probe", timeout=10).read())
+            self.assertEqual(o["items"], [])
+            self.assertIn("待看", o["count"])
+            hz = _json.loads(urllib.request.urlopen(base + "/api/health", timeout=10).read())
+            self.assertTrue(hz["ok"])
+            self.assertFalse(hz["stale"])
+            S.CODE_AT_START -= 100                              # as if the code on disk changed after start
+            self.assertTrue(S.health()["stale"])
+            S.CODE_AT_START += 100
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_tools_registered(self):
         tools.load_all()
         for name in ("probe_add", "probe_scan", "probe_list", "probe_update", "probe_brief", "probe_weekly",

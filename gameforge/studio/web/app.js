@@ -262,6 +262,10 @@ async function render() {
   scrollTo({ top: 0 });
 }
 addEventListener("hashchange", render);
+// A panel process started before a pull keeps serving the old API while the page is new: say so once.
+fetch("/api/health", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { stale: true }))
+  .then((o) => { if (o.stale) toast("⚠️", "面板后台需要重启", "代码已更新，但后台还是旧进程，新功能会读取失败。请重启 server.py 后刷新页面。"); })
+  .catch(() => {});
 
 /* ================================================================ home: the forge mouth */
 const GENRES = [

@@ -12,12 +12,23 @@ const Probe = {
   },
   async load(wrap) {
     let o;
-    try { o = await api.get("/api/probe"); } catch (e) { return wrap.replaceChildren(h("div", { class: "empty" }, "探针库读取失败，稍后再试")); }
+    try {
+      const r = await fetch("/api/probe", { cache: "no-store" });
+      o = await r.json().catch(() => null);
+      if (!r.ok || !o) throw new Error(Probe.why(r.status, o));
+    } catch (e) {
+      return wrap.replaceChildren(h("div", { class: "empty" }, h("b", {}, "探针库读取失败"), h("p", {}, e.message || String(e))));
+    }
     Probe.o = o;
     Probe.wrap = wrap;
     Probe.draw();
   },
   reload() { return Probe.load(Probe.wrap); },
+  why(status, body) {                           // turn a failed read into something the user can act on
+    if (status === 404) return "面板后台还是更新前启动的旧进程，没有探针接口。请重启面板服务（关掉运行 server.py 的终端后重新启动），再刷新页面。";
+    if (body && body.error) return "后台报错：" + body.error;
+    return status ? `后台返回 ${status}，请看运行 server.py 的终端输出。` : "连不上面板后台，请确认 server.py 还在运行。";
+  },
 
   /* ---------------------------------------------------------------- page */
   draw() {

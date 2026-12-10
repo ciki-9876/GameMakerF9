@@ -89,6 +89,15 @@ import chats as CH  # noqa: E402
 
 forge_tools.load_all()
 
+
+def code_mtime():
+    """Newest change time of the panel's Python code: a server started before a pull keeps serving the old routes."""
+    return max((f.stat().st_mtime for d in (HERE, GF / "forge") for f in d.glob("*.py")), default=0.0)
+
+
+STARTED_AT = time.time()
+CODE_AT_START = code_mtime()
+
 # ---------------------------------------------------------------- events + state
 
 EVENTS, EV_LOCK, EV_COND = [], threading.Lock(), threading.Condition()
@@ -1293,8 +1302,14 @@ class H(BaseHTTPRequestHandler):
                                "projects": [{"id": x, "title": manifest(x).get("title", x)} for x in ps if (PROJECTS / x / "project.json").exists()]})
         if path == "/api/library/docs":
             return self._json({"projects": LIBR.docs()})
+        if path == "/api/health":                      # the page warns when this process predates the code on disk
+            return self._json(health())
         if path == "/api/probe":
-            return self._json(PROBE.overview())
+            try:
+                return self._json(PROBE.overview())
+            except Exception as e:                   # say why, so the 探针 page can show it instead of a bare failure
+                traceback.print_exc()
+                return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
         if path == "/api/blueprints":
             return self._json({"blueprints": [bp_view(b) for b in BP.items()], "modules": MODS.INFO})
         if path.startswith("/api/blueprints/"):
@@ -1550,6 +1565,11 @@ class H(BaseHTTPRequestHandler):
         if closed:
             emit(job, "decisions", project=req["project"], pending=len(LEDGER.list_(req["project"])), closed=closed)
         return self._json({"job": job, "receipt": busy, "closed": closed})
+
+
+def health():
+    now = code_mtime()
+    return {"ok": True, "started": STARTED_AT, "stale": now > CODE_AT_START + 1, "pid": os.getpid()}
 
 
 def probe_action(act, req):
