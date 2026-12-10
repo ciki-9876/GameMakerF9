@@ -81,7 +81,7 @@
 - [ ] H7 双后端验收 + PROGRESS
 
 **阶段 I　游戏优质 AIGC 探针**（详见第 4 节阶段 I）
-- [x] I1 最小版：probe 模块 9 个工具、GitHub + Hacker News 信源、六维打分与纯代码加权、探针库、每周简报、转案例研究入口、测试与技能 · 进行中 · 云端线程（PR 待开）
+- [x] I1 最小版：probe 模块 9 个工具、GitHub + Hacker News 信源、六维打分与纯代码加权、探针库、每周简报、转案例研究入口、测试与技能 · PR #3 待合并
 - [ ] I2 打分校准：用户标注 20–30 条，调权重，`probe_calibrate` 报一致度
 - [ ] I3 更多信源：Reddit、itch.io、Hugging Face、arXiv cs.GR（需登录的站只走「丢链接」）
 - [ ] I4 深看：只对勾选项打开演示页截图、读 README，写中文亮点、修正分数
