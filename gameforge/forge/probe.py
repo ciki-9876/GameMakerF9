@@ -679,6 +679,30 @@ def pick(ids=None, brief_path=None):
     return {"picked": done}
 
 
+def briefs(limit=8):
+    """Weekly briefs, newest first: name, path, text and the card ids each one lists (with ticked state)."""
+    d = _db_path().parent / "briefs"
+    out = []
+    for f in sorted(d.glob("*.md"), reverse=True)[:limit] if d.is_dir() else []:
+        text = f.read_text()
+        ids = [{"id": m.group(2), "ticked": m.group(1).lower() == "x"}
+               for m in re.finditer(r"^- \[([ xX])\] \*\*(P\d+)\*\*", text, re.M)]
+        out.append({"name": f.stem, "path": str(f), "text": text, "items": ids})
+    return out
+
+
+def overview():
+    """Everything the studio's 探针 page needs in one read."""
+    db = load()
+    cards = sorted(db["items"].values(), key=lambda c: -c["total"])
+    count = {s: 0 for s in STATUSES}
+    for c in cards:
+        count[c["status"]] = count.get(c["status"], 0) + 1
+    return {"items": cards, "statuses": STATUSES, "kinds": KINDS, "subtypes": SUBTYPES, "dims": {k: v[0] for k, v in DIMS.items()},
+            "count": count, "code_native": sum(1 for c in cards if c["code_native"]), "briefs": briefs(),
+            "gaps": [g["gap"] for g in gaps()], "db": str(_db_path())}
+
+
 # ---------------------------------------------------------------- convert → case study
 
 def _license_verdict(c):

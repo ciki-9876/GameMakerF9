@@ -245,6 +245,7 @@ function onEvent(ev) {
 
 /* ================================================================ router */
 function route() {
+  if (/^#\/probe/.test(location.hash)) return { view: "probe" };
   const l = location.hash.match(/^#\/library(?:\/(\w+))?/);
   if (l) return { view: "library", tab: l[1] };
   const m = location.hash.match(/^#\/p\/([\w]+)(?:\/(\w+))?(?:\/(\w+))?/);
@@ -255,6 +256,7 @@ async function render() {
   const r = route(), app = $("#app");
   $$(".modal, .convmenu").forEach((m) => m.remove());     // a sheet or menu belongs to the page it was opened on
   if (r.view === "p") { if (P && P.id === r.id) { if (r.tab) P.tab(r.tab, false, r.sub); return; } P = new ProjectView(r.id, r.tab, r.sub); app.replaceChildren(P.el); await P.load(); }
+  else if (r.view === "probe") { P = null; app.replaceChildren(Probe.el()); }
   else if (r.view === "library") { P = null; if (r.tab) { Library.tab = r.tab; Library.cat = ""; } app.replaceChildren(Library.el()); }
   else { P = null; app.replaceChildren(Home.el()); Home.refreshShelf(); }
   scrollTo({ top: 0 });

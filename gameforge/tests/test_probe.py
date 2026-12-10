@@ -195,6 +195,24 @@ class Probe(unittest.TestCase):
         agpl = self.by_title("guizang")
         self.assertTrue(P._license_verdict(agpl).startswith("⚠️"))
 
+    def test_studio_overview_and_actions(self):
+        sys.path.insert(0, str(ROOT / "gameforge" / "studio"))
+        import server as S                                   # the 探针 page's API goes through probe_action
+        r = S.probe_action("add", {"ref": "https://github.com/Noniv/atlantis", "note": "单文件 WebGPU"})
+        pid = r["card"]["id"]
+        S.probe_action("brief", {"days": 7})
+        o = P.overview()
+        self.assertEqual(o["count"]["待看"], 1)
+        self.assertEqual(o["code_native"], 1)
+        self.assertEqual(o["briefs"][0]["items"], [{"id": pid, "ticked": False}])
+        self.assertEqual(S.probe_action("pick", {"ids": [pid]})["picked"], [pid])
+        S.probe_action("convert", {"id": pid})
+        self.assertEqual(P.overview()["count"]["拆解中"], 1)
+        with self.assertRaises(ValueError):
+            S.probe_action("add", {"ref": " "})
+        with self.assertRaises(ValueError):
+            S.probe_action("nope", {})
+
     def test_tools_registered(self):
         tools.load_all()
         for name in ("probe_add", "probe_scan", "probe_list", "probe_update", "probe_brief", "probe_weekly",
