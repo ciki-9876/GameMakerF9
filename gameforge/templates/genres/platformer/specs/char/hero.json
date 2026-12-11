@@ -1,1 +1,1 @@
-{"name": "hero", "rig": "humanoid", "view": "side", "hair": "short", "weapon": "none", "scarf": true, "colors": {"shirt": "blue:2", "hair": "rust:1", "pants": "grey:2", "boots": "brown:1", "accent": "gold:3", "scarf": "red:3"}, "anims": ["idle", "run", "jump", "fall", "hurt", "death"]}
+{"name": "hero", "rig": "humanoid", "view": "side", "hair": "short", "weapon": "none", "scarf": true, "colors": {"shirt": "blue:2", "hair": "rust:1", "pants": "grey:2", "boots": "brown:1", "accent": "gold:3", "scarf": "red:3"}, "anims": ["idle", "run", "jump", "fall", "land", "hurt", "death"]}

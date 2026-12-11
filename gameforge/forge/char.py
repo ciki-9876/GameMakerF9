@@ -8,14 +8,14 @@ renders it with forge.voxel. Recipe fields:
              "eye": "grey:0", "accent": "gold:3"},
   "hair": "short" | "long" | "hood" | "helmet" | "bald", "weapon": "sword" | "staff" | "gun" | "none",
   "build": "normal" | "stout" | "tall", "head": "dino" (optional head shape; replaces the face and hair),
-  "anims": ["idle", "walk", "attack", "hurt", "death", "roll"], "dirs": 8,
+  "anims": ["idle", "walk", "attack", "hurt", "death", "roll"], "dirs": 8,      # side view also: run, jump, fall, land
   "view": "topdown" | "side"      # side: platformer sprites, dirs e/w, low camera; adds run/jump/fall anims
 }
 """
 import copy
 
 ANIM_FPS = {"idle": 6, "walk": 10, "attack": 14, "hurt": 10, "death": 10, "roll": 14, "cast": 10,
-            "run": 14, "jump": 8, "fall": 10}
+            "run": 14, "jump": 10, "fall": 10, "land": 12}
 SIDE_PROJECTION = {"kind": "oblique", "ky": 0.3, "kz": 1.0}   # platformer: mostly profile, a sliver of top
 
 
@@ -161,8 +161,10 @@ def humanoid(r):
 def humanoid_anims(names, has_weapon=True):
     A = {}
     if "idle" in names:
+        # breathing: the torso settles, arms and head follow a frame later (secondary motion)
         A["idle"] = {"frames": 4, "keys": {
             "torso": [[0, {"pos": [0, 0, 0]}], [1, {"pos": [0, 0, -0.6], "ease": "step"}], [3, {"pos": [0, 0, 0], "ease": "step"}]],
+            "head": [[0, {"rot": [0, 0, 0]}], [1, {"rot": [-1, 0, 0]}], [3, {"rot": [5, 0, 0]}], [4, {"rot": [0, 0, 0]}]],
             "arm_l": [[0, {"rot": [0, 0, 0]}], [2, {"rot": [6, 0, 0]}], [3, {"rot": [0, 0, 0]}]],
             "arm_r": [[0, {"rot": [0, 0, 0]}], [2, {"rot": [6, 0, 0]}], [3, {"rot": [0, 0, 0]}]]}}
     if "walk" in names:
@@ -231,21 +233,32 @@ def humanoid_anims(names, has_weapon=True):
                      [4, {"pos": [0, 0, 1]}], [5, {"pos": [0, 0, 0]}]],
             "torso": [[0, {"rot": [16, 0, 0]}], [6, {"rot": [16, 0, 0]}]],
             "head": [[0, {"rot": [-8, 0, 0]}], [6, {"rot": [-8, 0, 0]}]]}}
-    if "jump" in names:   # rising: front knee tucked, arms thrown forward-up
-        A["jump"] = {"frames": 2, "loop": False, "keys": {
-            "leg_l": [[0, {"rot": [40, 0, 0]}], [1, {"rot": [70, 0, 0]}]],
-            "leg_r": [[0, {"rot": [-30, 0, 0]}], [1, {"rot": [-15, 0, 0]}]],
-            "arm_l": [[0, {"rot": [100, 0, 0]}], [1, {"rot": [140, 0, 0]}]],
-            "arm_r": [[0, {"rot": [60, 0, 0]}], [1, {"rot": [110, 0, 0]}]],
-            "torso": [[0, {"rot": [8, 0, 0]}], [1, {"rot": [0, 0, 0]}]],
-            "root": [[0, {"pos": [0, 0, 0]}], [1, {"pos": [0, 0, 1]}]]}}
-    if "fall" in names:   # falling: legs reach for the ground, arms flutter above the head
-        A["fall"] = {"frames": 2, "keys": {
-            "leg_l": [[0, {"rot": [25, 0, 0]}], [1, {"rot": [30, 0, 0]}]],
-            "leg_r": [[0, {"rot": [-20, 0, 0]}], [1, {"rot": [-25, 0, 0]}]],
-            "arm_l": [[0, {"rot": [150, 0, 0]}], [1, {"rot": [165, 0, 0]}]],
-            "arm_r": [[0, {"rot": [130, 0, 0]}], [1, {"rot": [115, 0, 0]}]],
-            "head": [[0, {"rot": [6, 0, 0]}], [1, {"rot": [6, 0, 0]}]]}}
+    if "jump" in names:   # anticipation crouch -> launch stretch -> knee tuck while rising -> apex
+        A["jump"] = {"frames": 4, "loop": False, "keys": {
+            "root": [[0, {"pos": [0, 0, -1.5]}], [1, {"pos": [0, 0, 1]}], [2, {"pos": [0, 0, 1]}], [3, {"pos": [0, 0, 1.5]}]],
+            "torso": [[0, {"rot": [18, 0, 0]}], [1, {"rot": [-4, 0, 0]}], [2, {"rot": [6, 0, 0]}], [3, {"rot": [2, 0, 0]}]],
+            "head": [[0, {"rot": [-8, 0, 0]}], [1, {"rot": [-2, 0, 0]}], [2, {"rot": [-10, 0, 0]}], [3, {"rot": [-4, 0, 0]}]],
+            "leg_l": [[0, {"rot": [35, 0, 0]}], [1, {"rot": [-10, 0, 0]}], [2, {"rot": [70, 0, 0]}], [3, {"rot": [50, 0, 0]}]],
+            "leg_r": [[0, {"rot": [-25, 0, 0]}], [1, {"rot": [10, 0, 0]}], [2, {"rot": [-15, 0, 0]}], [3, {"rot": [10, 0, 0]}]],
+            "arm_l": [[0, {"rot": [-40, 0, 0]}], [1, {"rot": [160, 0, 0]}], [2, {"rot": [140, 0, 0]}], [3, {"rot": [120, 0, 0]}]],
+            "arm_r": [[0, {"rot": [-30, 0, 0]}], [1, {"rot": [140, 0, 0]}], [2, {"rot": [110, 0, 0]}], [3, {"rot": [100, 0, 0]}]]}}
+    if "fall" in names:   # falling loop: legs reach for the ground, arms flutter above the head
+        A["fall"] = {"frames": 4, "keys": {
+            "leg_l": [[0, {"rot": [25, 0, 0]}], [2, {"rot": [35, 0, 0]}], [4, {"rot": [25, 0, 0]}]],
+            "leg_r": [[0, {"rot": [-20, 0, 0]}], [2, {"rot": [-30, 0, 0]}], [4, {"rot": [-20, 0, 0]}]],
+            "arm_l": [[0, {"rot": [150, 0, 0]}], [1, {"rot": [170, 0, 0]}], [3, {"rot": [140, 0, 0]}], [4, {"rot": [150, 0, 0]}]],
+            "arm_r": [[0, {"rot": [130, 0, 0]}], [2, {"rot": [105, 0, 0]}], [3, {"rot": [120, 0, 0]}], [4, {"rot": [130, 0, 0]}]],
+            "root": [[0, {"pos": [0, 0, 0]}], [2, {"pos": [0, 0, 0.5]}], [4, {"pos": [0, 0, 0]}]],
+            "head": [[0, {"rot": [6, 0, 0]}], [3, {"rot": [10, 0, 0]}], [4, {"rot": [6, 0, 0]}]]}}
+    if "land" in names:   # absorb the fall: squash low, overshoot up a little, settle
+        A["land"] = {"frames": 3, "loop": False, "keys": {
+            "root": [[0, {"pos": [0, 0, -2]}], [1, {"pos": [0, 0, 0.5]}], [2, {"pos": [0, 0, 0]}]],
+            "torso": [[0, {"rot": [22, 0, 0]}], [1, {"rot": [-4, 0, 0]}], [2, {"rot": [0, 0, 0]}]],
+            "head": [[0, {"rot": [-12, 0, 0]}], [1, {"rot": [6, 0, 0]}], [2, {"rot": [0, 0, 0]}]],
+            "leg_l": [[0, {"rot": [40, 0, 0]}], [1, {"rot": [8, 0, 0]}], [2, {"rot": [0, 0, 0]}]],
+            "leg_r": [[0, {"rot": [-30, 0, 0]}], [1, {"rot": [-6, 0, 0]}], [2, {"rot": [0, 0, 0]}]],
+            "arm_l": [[0, {"rot": [45, 0, -20]}], [1, {"rot": [-10, 0, 0]}], [2, {"rot": [0, 0, 0]}]],
+            "arm_r": [[0, {"rot": [45, 0, 20]}], [1, {"rot": [-10, 0, 0]}], [2, {"rot": [0, 0, 0]}]]}}
     for k, a in A.items():
         a.setdefault("fps", ANIM_FPS.get(k, 10))
     return A
@@ -360,8 +373,10 @@ def build_spec(recipe):
         raise ValueError(f"unknown rig {rig}")
     anims = {k: v for k, v in anims.items() if k in names} or anims
     if "scarf" in body.get("parts", {}):   # hangs when still, streams when running, lifts when falling
-        pose = {"idle": [(0, 62), (2, 58), (4, 62)], "walk": [(0, 35), (3, 28), (6, 35)], "run": [(0, 12), (2, 22), (4, 8), (6, 12)],
-                "jump": [(0, 40), (1, 50)], "fall": [(0, -25), (1, -40)], "hurt": [(0, 20), (2, 55)], "death": [(0, 40), (6, 80)]}
+        pose = {"idle": [(0, 62), (1, 61), (3, 56), (4, 62)], "walk": [(0, 35), (3, 28), (6, 35)],
+                "run": [(0, 12), (2, 22), (4, 8), (6, 12)], "jump": [(0, 70), (1, 30), (2, 40), (3, 52)],
+                "fall": [(0, -25), (2, -42), (4, -25)], "land": [(0, 75), (1, 45), (2, 60)], "hurt": [(0, 20), (2, 55)],
+                "death": [(0, 40), (6, 80)]}
         for an, a in anims.items():
             ks = pose.get(an, [(0, 60)])
             a["keys"]["scarf"] = [[f, {"rot": [ang, 0, 0]}] for f, ang in ks]
@@ -377,11 +392,17 @@ def build_spec(recipe):
 
 
 def render(recipe, out_dir=None):
-    from . import voxel
+    from . import voxel, anim_check
     spec = build_spec(recipe)
     res = voxel.render(spec, out_dir)
+    if recipe.get("rig", "humanoid") in ("humanoid", "skeleton"):    # animation craft rules (C2), read by the QA 资产 gate
+        rep = anim_check.check(spec)
+        if isinstance(res, dict):
+            res["anim_check"] = rep.text()
     if out_dir:
         from .core import write_json
         from pathlib import Path
         write_json(Path(out_dir) / f"{recipe['name']}_voxspec.json", spec)
+        if recipe.get("rig", "humanoid") in ("humanoid", "skeleton"):
+            (Path(out_dir) / f"{recipe['name']}_anim_check.txt").write_text(rep.text() + "\n", encoding="utf-8")
     return res

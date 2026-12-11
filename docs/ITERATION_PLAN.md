@@ -42,7 +42,7 @@
 
 **阶段 C　美术与音频上限**
 - [x] C1 风格圣经 style_bible / style_check（先写《烬塔》；预留 3D 字段，见 H）· PR #6 待合并（双后端验收 Claude Code 12/12、OpenCode 12/12，见 review/bench/bible_*）
-- [ ] C2 动画升级（jump/fall ≥4 帧、预备与跟随、次级动作）
+- [x] C2 动画升级（jump/fall ≥4 帧、预备与跟随、次级动作）· PR #6 待合并（新增落地动画与 anim_check，对比板 review/anim/；双后端验收各 8/8，见 review/bench/anim_*）
 - [ ] C3 场景辨识度与天气层
 - [ ] C4 分层音乐、音效变体与响度检查
 

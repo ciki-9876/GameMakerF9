@@ -70,13 +70,16 @@ export class LevelView {
     const s = this.sim, hero = s.hero, b = hero.body;
     for (const e of ev) {
       if (e.type === "jump") { this.hero.sx = 0.8; this.hero.sy = 1.2; Fx.spawn(this.fx, "fx_dust", e.x, e.y - 4); }
-      if (e.type === "land") { this.hero.sx = 1.25; this.hero.sy = 0.8; Fx.spawn(this.fx, "fx_dust", e.x, e.y - 4); }
+      if (e.type === "land") { this.hero.sx = 1.25; this.hero.sy = 0.8; this.landT = 0.25; Fx.spawn(this.fx, "fx_dust", e.x, e.y - 4); }
       if (e.type === "firefly" || e.type === "checkpoint" || e.type === "goal") Fx.spawn(this.fx, "fx_sparkle", e.x, e.y);
       if (e.type === "stomp") Fx.spawn(this.fx, "fx_hit", e.x, e.y - 4);
       if (e.type === "hurt") this.hero.flash = 0.1;
     }
     const dir = hero.facing > 0 ? "e" : "w";
-    this.hero.play(hero.hurtT > 0 ? "hurt_" + dir : !b.grounded() ? (b.vy < 0 ? "jump_" : "fall_") + dir : Math.abs(b.vx) > 8 ? "run_" + dir : "idle_" + dir);
+    this.landT = Math.max(0, (this.landT || 0) - 1 / 60);     // landing squash frames, skipped when already running
+    const landing = this.landT > 0 && b.grounded() && Math.abs(b.vx) <= 8 && this.hero.has("land_" + dir);
+    this.hero.play(hero.hurtT > 0 ? "hurt_" + dir : !b.grounded() ? (b.vy < 0 ? "jump_" : "fall_") + dir : landing ? "land_" + dir
+      : Math.abs(b.vx) > 8 ? "run_" + dir : "idle_" + dir);
     this.hero.visible = !hero.dead;
     this.hero.alpha = hero.invuln > 0 && !hero.dead && Math.floor(hero.invuln * 20) % 2 === 0 ? 0.35 : 1;
     this.hero.tick();
