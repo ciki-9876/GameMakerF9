@@ -262,10 +262,50 @@ async function render() {
   scrollTo({ top: 0 });
 }
 addEventListener("hashchange", render);
-// A panel process started before a pull keeps serving the old API while the page is new: say so once.
-fetch("/api/health", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { stale: true }))
-  .then((o) => { if (o.stale) toast("⚠️", "面板后台需要重启", "代码已更新，但后台还是旧进程，新功能会读取失败。请重启 server.py 后刷新页面。"); })
-  .catch(() => {});
+/* Code updates need nothing from the user: the panel process restarts itself once the new code passes a start check
+   and nothing is running (server.py watch_code), and this page reloads itself when the process or its own files change.
+   The bar below only says what is happening; it asks for a manual step only from a panel started before this feature. */
+const Up = {
+  base: null, state: "", fails: 0,
+  async check() {
+    let o = null;
+    try { const r = await fetch("/api/health", { cache: "no-store" }); o = r.ok ? await r.json() : { legacy404: true }; }
+    catch { Up.fails++; if (Up.base && Up.fails > 1) Up.show("down"); return; }
+    Up.fails = 0;
+    if (o.legacy404) return;
+    if (!Up.base) Up.base = o;
+    if (o.started !== Up.base.started || (o.web && Up.base.web && o.web > Up.base.web + 0.5)) return Up.reload();
+    if (o.autoreload === undefined) return Up.show(o.stale ? "legacy" : "");
+    if (o.broken) return Up.show("broken", o.broken);
+    if (o.restart_pending) return Up.show(o.busy ? "waiting" : "restarting");
+    Up.show("");
+  },
+  reload() {
+    const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value.trim();
+    if (typing || $(".modal")) return Up.show("ready");
+    location.reload();
+  },
+  show(kind, detail) {
+    if (kind === Up.state && kind !== "broken") return;
+    Up.state = kind;
+    $("#upbar")?.remove();
+    if (!kind) return;
+    const T = {
+      waiting: ["🔄", "工坊有更新", "等手上的任务做完，面板会自动重启并刷新这个页面，不用你操作。"],
+      restarting: ["🔄", "正在换上新版本", "几秒后自动刷新。"],
+      down: ["⏳", "面板后台暂时连不上", "如果是刚更新，几秒后会自动恢复；一直这样的话，请确认运行面板的窗口还开着。"],
+      ready: ["✨", "新版本已就绪", "你正在输入，所以没有自动刷新。"],
+      broken: ["⚠️", "新代码没能启动，先继续用旧版本", (detail || "").split("\n").filter(Boolean).slice(-2).join(" ")],
+      legacy: ["⚠️", "最后一次需要手动重启", "这个面板后台是在“自动更新”功能之前启动的：关掉运行面板的终端窗口，再运行 gameforge/studio/start.sh。之后有更新会自动重启，不用再手动。"],
+    }[kind];
+    const bar = h("div", { id: "upbar", class: "upbar " + kind }, h("span", { class: "i" }, T[0]), h("b", {}, T[1]), h("span", {}, T[2]),
+      kind === "ready" ? h("button", { class: "btn small", onclick: () => location.reload() }, "刷新") : null,
+      kind === "broken" ? h("button", { class: "btn small ghost", title: "修好代码后再试一次", onclick: async () => { const r = await api.post("/api/restart", {}); if (r.error) toast("⚠️", "还不能重启", r.error); } }, "重试") : null,
+      ["ready", "broken", "legacy"].includes(kind) ? h("button", { class: "iconbtn", title: "先不管", onclick: () => bar.remove() }, "✕") : null);
+    document.body.append(bar);
+  },
+};
+Up.check(); setInterval(Up.check, 4000);
 
 /* ================================================================ home: the forge mouth */
 const GENRES = [

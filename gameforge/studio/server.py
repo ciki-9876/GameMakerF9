@@ -10,6 +10,8 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   POST /api/rebuild {project, steps?}     rebuild a project (assets / levels / design / godot / qa)
   POST /api/agent   {project, message}    ask the agent (Claude Code or OpenCode, headless) to change something; streams its work
   POST /api/agent/stop                    stop the craftsman's current run
+  GET  /api/health                        process start time, pid, whether code changed since; POST /api/restart restarts
+                                          the panel as soon as it is idle (it also restarts itself after a code update)
   GET  /api/history/<p> · /api/history/<p>/<id>   chat-turn snapshots of the project's files; one snapshot's diff
   POST /api/rollback {project, id}        restore the project's files to a snapshot (current state saved first), rebuild
   GET  /api/cloud/<p>                     cloud interfaces: kinds, styles, adapters (configured or not), the project's jobs
@@ -95,8 +97,91 @@ def code_mtime():
     return max((f.stat().st_mtime for d in (HERE, GF / "forge") for f in d.glob("*.py")), default=0.0)
 
 
+def web_mtime():
+    """Newest change time of the page's files: an open page reloads itself when they change."""
+    return max((f.stat().st_mtime for f in (HERE / "web").glob("*.*")), default=0.0)
+
+
 STARTED_AT = time.time()
 CODE_AT_START = code_mtime()
+
+# ---------------------------------------------------------------- self-restart after a code update
+# A panel started before `git pull` (or an edit by the craftsman) keeps serving the old routes. Instead of asking the user
+# to restart server.py, the panel watches its own code: once it changed and stayed unchanged for a few seconds, it checks
+# the new code imports cleanly (a child `server.py --check`), waits until no job, agent run or probe enrichment is
+# running, and replaces itself with a fresh process on the same port (os.execv: same pid, same terminal). Open pages see
+# the new start time on /api/health and reload themselves. STUDIO_AUTORELOAD=0 turns this off.
+RESTART = {"pending": False, "broken": "", "seen": CODE_AT_START, "stable_since": 0.0, "forced": False,
+           "lock": threading.Lock()}
+
+
+def idle():
+    return CURRENT.get("job") is None and JOBS.empty() and not CURRENT.get("proc") and not ENRICH.get("running")
+
+
+def code_ok():
+    """'' if the code on disk imports and starts cleanly, else the error tail (the old process keeps serving then)."""
+    try:
+        r = subprocess.run([sys.executable, str(HERE / "server.py"), "--check"], cwd=WORKSHOP, capture_output=True,
+                           text=True, timeout=90, env={**os.environ, "STUDIO_NO_OPENCODE_FETCH": "1"})
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+    return "" if r.returncode == 0 and "STUDIO_CHECK_OK" in r.stdout else (r.stderr or r.stdout)[-800:] or "exit " + str(r.returncode)
+
+
+def restart_now():
+    """Replace this process with a fresh one running the code on disk. Holds the job lock so nothing is queued meanwhile."""
+    with RESTART["lock"]:
+        if not idle() and not RESTART.get("force_busy"):
+            return False
+        why = "代码已更新" if code_mtime() > CODE_AT_START + 1 else "按「重启」"
+        emit(None, "server_restart", reason=why)
+        print(f"游戏工坊 Studio：{why}，自动重启…", flush=True)
+        time.sleep(0.3)                                   # let the event reach open pages
+        try:
+            if SERVER.get("srv"):
+                SERVER["srv"].socket.close()             # free the port for the new process right away
+        except Exception:
+            pass
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+
+
+def watch_tick(settle=3.0):
+    """One look at the code on disk; restarts when it changed, settled, passes the check and nothing is running.
+    Returns what it decided (for tests and logs)."""
+    try:
+        now = code_mtime()
+    except OSError:
+        return "error"
+    if now > RESTART["seen"]:                             # still being edited / pulled: wait until it settles
+        RESTART.update(seen=now, stable_since=time.time(), broken="")
+        return "changing"
+    changed = now > CODE_AT_START + 1
+    if not (changed or RESTART["forced"]):
+        return "same"
+    if time.time() - RESTART["stable_since"] < settle:
+        return "settling"
+    RESTART["pending"] = True
+    if RESTART["broken"]:
+        return "broken"                                   # this version failed the check; a new edit clears it
+    if not idle():
+        return "busy"
+    err = code_ok()
+    if err:
+        RESTART["broken"] = err
+        print("游戏工坊 Studio：新代码没能通过启动检查，先继续用旧进程：\n" + err, flush=True)
+        return "broken"
+    restart_now()
+    return "restart"
+
+
+def watch_code(period=2.0):
+    while True:
+        time.sleep(period)
+        watch_tick()
+
+
+SERVER = {}
 
 # ---------------------------------------------------------------- events + state
 
@@ -1306,7 +1391,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(health())
         if path == "/api/probe":
             try:
-                return self._json(PROBE.overview())
+                return self._json({**PROBE.overview(), "enrich": {k: v for k, v in ENRICH.items() if k != "lock"}})
             except Exception as e:                   # say why, so the 探针 page can show it instead of a bare failure
                 traceback.print_exc()
                 return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
@@ -1509,6 +1594,13 @@ class H(BaseHTTPRequestHandler):
             emit(f"pt-{int(time.time() * 1000) % 10 ** 8}", "playtest_session", project=req.get("project"), file=f.name,
                  events=len(req.get("events") or []), survey=bool(req.get("survey")))
             return self._json({"ok": True})
+        if path == "/api/restart":               # 「一键重启」: restart as soon as nothing is running
+            if os.environ.get("STUDIO_AUTORELOAD", "1") == "0":
+                return self._json({"error": "自动重启已关闭（STUDIO_AUTORELOAD=0）"}, 400)
+            if RESTART["broken"]:
+                return self._json({"error": "新代码没能通过启动检查，先继续用旧进程：" + RESTART["broken"][-300:]}, 409)
+            RESTART.update(forced=True, pending=True, stable_since=0.0)
+            return self._json({"ok": True, "busy": not idle()})
         if path == "/api/agent/stop":
             return self._json({"stopped": stop_agent()})
         if path == "/api/agent/new_session":     # older pages: start a new conversation
@@ -1560,7 +1652,8 @@ class H(BaseHTTPRequestHandler):
             except Exception:
                 closed = []
         busy = receipt() if kind == "agent" else None
-        JOBS.put((kind, job, req))
+        with RESTART["lock"]:                            # never queue into a process that is about to replace itself
+            JOBS.put((kind, job, req))
         emit(job, "queued", kind=kind, position=JOBS.qsize())
         if closed:
             emit(job, "decisions", project=req["project"], pending=len(LEDGER.list_(req["project"])), closed=closed)
@@ -1569,7 +1662,35 @@ class H(BaseHTTPRequestHandler):
 
 def health():
     now = code_mtime()
-    return {"ok": True, "started": STARTED_AT, "stale": now > CODE_AT_START + 1, "pid": os.getpid()}
+    auto = os.environ.get("STUDIO_AUTORELOAD", "1") != "0"
+    return {"ok": True, "started": STARTED_AT, "stale": now > CODE_AT_START + 1, "pid": os.getpid(), "web": web_mtime(),
+            "autoreload": auto, "restart_pending": bool(RESTART["pending"] or now > CODE_AT_START + 1) and auto,
+            "busy": not idle(), "broken": RESTART["broken"][-400:]}
+
+
+ENRICH = {"running": False, "ids": [], "last": None, "lock": threading.Lock()}
+
+
+def probe_enrich_bg(ids=None, force=False):
+    """Play links + 中文概要 in the background (README fetches and one small LLM call per 8 cards take seconds to a
+    minute); the 探针 page polls /api/probe while `enrich.running` and redraws when it ends."""
+    if os.environ.get("GAMEFORGE_PROBE_BG") == "0":      # tests: no background network or LLM calls
+        return False
+    with ENRICH["lock"]:
+        if ENRICH["running"]:
+            return False
+        ENRICH.update(running=True, ids=list(ids or []))
+
+    def go():
+        try:
+            ENRICH["last"] = PROBE.enrich(ids or None, force=force)
+        except Exception as e:
+            traceback.print_exc()
+            ENRICH["last"] = {"errors": [f"{type(e).__name__}: {e}"]}
+        finally:
+            ENRICH.update(running=False, ids=[])
+    threading.Thread(target=go, daemon=True).start()
+    return True
 
 
 def probe_action(act, req):
@@ -1579,12 +1700,20 @@ def probe_action(act, req):
         if not ref:
             raise ValueError("贴一个链接或输入关键词")
         r = PROBE.add(ref, str(req.get("note", "")))
+        ids = [r["id"]] if "key" in r else [x["id"] for x in r.get("top", [])]
+        probe_enrich_bg(ids)
         return {"card": r} if "key" in r else {"scan": r}
     if act == "scan":
-        return {"scan": PROBE.scan(days=int(req.get("days", 7)), limit=int(req.get("limit", 8)))}
+        r = PROBE.scan(days=int(req.get("days", 7)), limit=int(req.get("limit", 8)))
+        probe_enrich_bg([x["id"] for x in r.get("top", [])])
+        return {"scan": r}
+    if act == "enrich":
+        ids = [str(i) for i in req.get("ids") or []]
+        return {"started": probe_enrich_bg(ids, bool(req.get("force"))), "running": True}
     if act == "update":
         return {"card": PROBE.update(str(req.get("id", "")), req.get("status"), req.get("scores"), req.get("highlight"),
-                                     req.get("kind"), req.get("note"), req.get("code_native"))}
+                                     req.get("kind"), req.get("note"), req.get("code_native"), req.get("summary"),
+                                     req.get("play_url"))}
     if act == "brief":
         return {"brief": PROBE.brief(int(req.get("days", 7)), int(req.get("top", 15)))}
     if act == "pick":
@@ -1595,13 +1724,26 @@ def probe_action(act, req):
 
 
 def main():
+    if "--check" in sys.argv:                            # used by the self-restart: the code imports and the routes load
+        print("STUDIO_CHECK_OK", flush=True)
+        return
     port = int(os.environ.get("STUDIO_PORT", "8790"))
     threading.Thread(target=worker, daemon=True).start()
+    if os.environ.get("STUDIO_AUTORELOAD", "1") != "0":
+        threading.Thread(target=watch_code, daemon=True).start()
     if not AB.opencode_exe() and os.environ.get("STUDIO_NO_OPENCODE_FETCH") != "1":
         print(f"首次启动：后台下载 OpenCode {AB.OB.VERSION} 到 .tools/（约 200 MB，只下一次）")
         AB.OB.ensure_async()
-    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    for i in range(20):                                  # after a self-restart the old socket may linger a moment
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+            break
+        except OSError:
+            if i == 19:
+                raise
+            time.sleep(0.25)
     srv.daemon_threads = True
+    SERVER["srv"] = srv
     print(f"游戏工坊 Studio → http://localhost:{port}")
     srv.serve_forever()
 
