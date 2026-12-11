@@ -59,7 +59,11 @@ def status():
 
 def _get(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": "gameforge-studio", "Accept": "application/json"})
-    return urllib.request.urlopen(req, timeout=timeout)
+    try:
+        from forge import net        # verifying context that falls back to certifi / system roots
+    except ImportError:
+        return urllib.request.urlopen(req, timeout=timeout)
+    return net.urlopen(req, timeout=timeout)
 
 
 def _fetch(log=None):
@@ -104,7 +108,14 @@ def _fetch(log=None):
                 os.replace(out, binary_path())
             return
         except Exception as e:  # try the next registry
-            errors.append(f"{reg.split('//')[1]}：{e}")
+            msg = str(e)
+            if "CERTIFICATE_VERIFY_FAILED" in msg:
+                try:
+                    from forge import net
+                    msg = net.explain(e)
+                except ImportError:
+                    pass
+            errors.append(f"{reg.split('//')[1]}：{msg}")
             if log:
                 log(f"  {errors[-1]}")
     raise RuntimeError("；".join(errors))
