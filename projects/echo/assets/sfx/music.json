@@ -1,0 +1,37 @@
+{
+ "songs": [
+  {
+   "name": "music_title",
+   "file": "projects/echo/assets/sfx/music_title.wav",
+   "seconds": 68.6,
+   "bars": 24
+  }
+ ],
+ "motifs": {
+  "music_title": {
+   "rhythm": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "steps": [
+    0,
+    1,
+    -2
+   ]
+  }
+ }
+}

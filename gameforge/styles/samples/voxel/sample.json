@@ -1,0 +1,14 @@
+{
+ "style": "voxel",
+ "label": "体素 3D 像素",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "体素小岛：一个体素模型（房子、树、池塘、灯）按斜投影渲染成 4 个方向的像素图；下排是体素防御塔、水晶和宝箱。同一模型另有 .vox / .gltf。",
+ "made_with": [
+  "voxel_render"
+ ],
+ "placeholder": false,
+ "live": null,
+ "built": "2026-12-10"
+}

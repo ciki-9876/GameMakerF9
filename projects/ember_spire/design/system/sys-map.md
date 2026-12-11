@@ -32,6 +32,19 @@ pillars: [路线是赌注]
 | 精英占比 | 约 15% | 第一行不出精英 |
 | 篝火 | 灯油 +2，或回复最大生命的 30% | 二选一，和 [[SYS-LANTERN]] 联动 |
 
+## 数据
+
+本层的生成规则。`weights` 是中间几行各类节点的比例（第一行全是战斗，首领前一行全是篝火），`no_elite_rows` 行之前不出精英；`gold` 是战斗掉的金币；`campfire` 是篝火两个选项的量；`shop` 是商店价格。生成器（web/game/map.js）保证每层至少一条路线同时经过篝火和商店、至少两条路线的精英数不同，不满足就换一张图。
+
+```data table=map key=id
+[
+ {"id": "rules", "rows": 6, "min_width": 2, "max_width": 4, "no_elite_rows": 1,
+  "weights": {"fight": 0.48, "event": 0.2, "elite": 0.15, "campfire": 0.1, "shop": 0.07},
+  "gold": {"fight": [10, 16], "elite": [25, 32], "boss": 60}, "start_gold": 15,
+  "campfire": {"lantern": 2, "heal": 0.3}, "shop": {"common": 22, "rare": 48, "remove": 35, "offer": 3}, "floors": 1}
+]
+```
+
 ## 与其他系统的关系
 
 参与 [[CORE-LOOP]] 的循环；与 [[SYS-TURN-ENERGY]]、[[SYS-INTENTS]]、[[SYS-CARD-REWARDS]] 互相影响。

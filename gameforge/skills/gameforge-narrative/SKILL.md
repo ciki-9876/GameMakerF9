@@ -16,6 +16,11 @@ Dialogue format and tools: skill gameforge-design (.dlg, `story_compile`).
   lines). An NPC who only gives tasks gets a want of their own.
 - STORY-QUESTS (or the loop doc): story beats placed on the interest curve; each beat names the gameplay moment it rides
   on. The protagonist's goal and the player's goal should point the same way (L-NAR-01).
+- Story told in fragments (card roguelikes, 《烬塔》 STORY-TOWER): no cutscenes; the story rides on the map. A `floors`
+  table gives each floor its title, an intro (≤ 80 字, shown when the floor opens), 3 campfire lines (≤ 40 字) and the
+  boss line; an `events` table holds the encounters (≤ 70 字, 2–3 choices whose costs are written on the choice, a
+  result line, `_en` fields). Each floor's events answer one question of the main mystery so a few runs piece it
+  together. At least one choice per event touches the game's own resource (the lantern), one has no HP cost.
 
 ## Dialogue rules of thumb
 

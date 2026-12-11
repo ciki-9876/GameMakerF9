@@ -27,6 +27,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from . import net
 from .core import ROOT, WORKSHOP
 
 THREE_VERSION = "0.187.0"
@@ -58,14 +59,14 @@ def ensure_three(log=None):
     for reg in REGISTRIES:
         try:
             req = urllib.request.Request(f"{reg}/three/{THREE_VERSION}", headers={"User-Agent": "gameforge", "Accept": "application/json"})
-            meta = json.load(urllib.request.urlopen(req, timeout=30))
+            meta = json.load(net.urlopen(req, timeout=30))
             url, integrity = meta["dist"]["tarball"], meta["dist"]["integrity"]
             algo, _, b64 = integrity.partition("-")
             (WORKSHOP / ".tools").mkdir(exist_ok=True)
             with tempfile.TemporaryDirectory(dir=WORKSHOP / ".tools") as tmp:
                 tgz = Path(tmp) / "three.tgz"
                 h = hashlib.new(algo)
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "gameforge"}), timeout=120) as r, open(tgz, "wb") as f:
+                with net.urlopen(urllib.request.Request(url, headers={"User-Agent": "gameforge"}), timeout=120) as r, open(tgz, "wb") as f:
                     while chunk := r.read(1 << 20):
                         h.update(chunk)
                         f.write(chunk)

@@ -1,1 +1,47 @@
-{"name": "music_boss", "bpm": 140, "key": "E", "mode": "minor", "seed": 3, "feel": "drive", "sections": {"A": {"chords": ["i", "i", "VI", "VII", "i", "i", "iv", "V"], "bass": "octave", "drums": "drive", "arp": false}, "B": {"chords": ["iv", "iv", "i", "i", "VI", "VII", "V", "V"], "bass": "octave", "drums": "boss", "arp": true}}, "form": ["A", "B", "A'"]}
+{
+ "name": "music_boss",
+ "bpm": 140,
+ "key": "E",
+ "mode": "minor",
+ "seed": 3,
+ "feel": "drive",
+ "sections": {
+  "A": {
+   "chords": [
+    "i",
+    "i",
+    "VI",
+    "VII",
+    "i",
+    "i",
+    "iv",
+    "V"
+   ],
+   "bass": "octave",
+   "drums": "drive",
+   "arp": false
+  },
+  "B": {
+   "chords": [
+    "iv",
+    "iv",
+    "i",
+    "i",
+    "VI",
+    "VII",
+    "V",
+    "V"
+   ],
+   "bass": "octave",
+   "drums": "boss",
+   "arp": true
+  }
+ },
+ "form": [
+  "A",
+  "B",
+  "A'"
+ ],
+ "layers": true,
+ "motif_from": "music_title"
+}

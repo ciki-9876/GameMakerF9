@@ -30,8 +30,14 @@ Example: `projects/ember_crypt/specs/voxel/chest.json` (lid opens with a hinge r
 ## Characters
 `char_render` recipe: `{name, rig: humanoid|skeleton|slime|bat, colors{skin,hair,shirt,pants,boots,eye,accent,metal},
 hair: short|long|hood|helmet|bald, weapon: sword|staff|gun|none, build: normal|stout|tall, anims[idle,walk,attack,hurt,
-death,roll,cast], dirs: 4|8}`. Output: one sheet row per `<anim>_<dir>`, Godot SpriteFrames `.tres`, origin (feet) in the json.
+death,roll,cast; side view also run,jump,fall,land], dirs: 4|8}`. Output: one sheet row per `<anim>_<dir>`, Godot SpriteFrames `.tres`, origin (feet) in the json.
 New rig types go in `forge/char.py` (parts + keyframe presets).
+
+Animation rules (forge/anim_check.py; humanoid and skeleton renders also write `<name>_anim_check.txt`, read by QA):
+jump and fall ≥ 4 frames, land ≥ 3; no two neighbouring frames in the same pose; attacks wind up against the strike
+(≥ 20°) and overshoot the end pose (≥ 10°) with ≥ 2 frames after the strike; jump starts with a crouch, land starts
+squashed and ends level; idle / walk / run have secondary motion (head, scarf or hair reaches its extreme ≥ 1 frame after
+the torso). Hand-written keys must keep these; the presets already do.
 
 ## VFX
 `{name, effect, size, frames, ramp?, fps?}`; effects slash, hit, explosion, smoke, dust, sparkle, flame, orb, ring, heal,

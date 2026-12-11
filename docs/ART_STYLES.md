@@ -25,6 +25,10 @@
 不算风格的东西：横版的场景主题（meadow、ruins、storm、snow、desert、cavern）、塔防地图主题、界面材质，都是同一像素风格下的题材换皮；
 镜头（追尾、环绕、MOBA、微缩）和玩法也是独立选项，与风格分开（沿用 3D 计划的判断）。
 
+## 风格样例
+
+每种风格在 `gameforge/styles/samples/<风格>/` 有一份纯美术演示：像素、体素、低多边形、卡通用工坊自己的工具渲染；彩绘 3D 和 TSL 是一个可拖动视角的 three.js 实时页面（面板里点「▶ 打开实时演示」），预览图由无头浏览器截取；写实和二次元依赖云端，暂为标明「占位预览」的说明卡，接入服务商后换成真样例。自由创作里选中风格即显示。重做样例：`style_sample style=<风格|all> rebuild=true`。
+
 ## 选了风格之后发生什么
 
 1. `project.json` 写入 `art_style`；`design/content/art-style.md`（ART-STYLE，风格圣经的种子）写入风格说明、资产方案、工具与技能、验收项，

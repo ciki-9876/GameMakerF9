@@ -1,0 +1,31 @@
+== loudness:dune_beacon: 4/4 通过
+  [PASS] music_trail: 分轨叠满不削波：峰值 -1.0 dBFS
+  [PASS] 每个声音的响度在它那类的范围内：26 个
+  [PASS] 音乐之间响度差 ≤ 3 dB：1.5 dB
+  [PASS] 音效变体与原音响度差 ≤ 2 dB：12 个变体
+  checkpoint: -12.0 dB
+  coin: -12.0 dB
+  coin_v1: -12.0 dB
+  coin_v2: -12.0 dB
+  death: -10.0 dB
+  fanfare: -10.0 dB
+  hit: -12.0 dB
+  hit_v1: -12.0 dB
+  hit_v2: -12.0 dB
+  hurt: -12.0 dB
+  jump: -12.0 dB
+  jump_v1: -12.0 dB
+  jump_v2: -12.0 dB
+  jump_v3: -12.0 dB
+  land: -15.0 dB
+  land_v1: -15.0 dB
+  land_v2: -15.0 dB
+  land_v3: -15.0 dB
+  music_title: -16.0 dB
+  music_trail: -16.0 dB
+  music_trail（全部分轨）: -17.5 dB
+  stomp: -12.0 dB
+  stomp_v1: -12.0 dB
+  stomp_v2: -12.0 dB
+  ui_click: -16.0 dB
+  ui_confirm: -16.0 dB

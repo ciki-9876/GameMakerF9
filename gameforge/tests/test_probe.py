@@ -60,6 +60,8 @@ class Probe(unittest.TestCase):
         os.environ["GAMEFORGE_PROBE_DIR"] = str(self.tmp / "probe")
         os.environ["GAMEFORGE_CASES_DIR"] = str(self.tmp / "cases")
         os.environ["GAMEFORGE_PROBE_SLEEP"] = "0"
+        os.environ["GAMEFORGE_PROBE_BG"] = "0"
+        os.environ["GAMEFORGE_PROBE_SUMMARIZER"] = "off"
         (self.tmp / "plan.md").write_text(PLAN)
         self.gaps = P.gaps(self.tmp / "plan.md")
         self.old = (dict(P.FETCH), P._now, P.gaps)
@@ -70,7 +72,8 @@ class Probe(unittest.TestCase):
     def tearDown(self):
         P.FETCH.update(self.old[0])
         P._now, P.gaps = self.old[1], self.old[2]
-        for k in ("GAMEFORGE_PROBE_DIR", "GAMEFORGE_CASES_DIR", "GAMEFORGE_PROBE_SLEEP"):
+        for k in ("GAMEFORGE_PROBE_DIR", "GAMEFORGE_CASES_DIR", "GAMEFORGE_PROBE_SLEEP", "GAMEFORGE_PROBE_BG",
+                  "GAMEFORGE_PROBE_SUMMARIZER"):
             os.environ.pop(k, None)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -257,10 +260,96 @@ class Probe(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_play_links(self):
+        # the user's example: homepage on GitHub Pages, README with a "Live Studio" link, badges and images to skip
+        readme = ("[![stars](https://img.shields.io/x.svg)](https://github.com/a/b) · [**Live 60fps Studio ↗**]"
+                  "(https://kaomei.github.io/explainer-video/) · [Quick Start](#quick-start)\n"
+                  "<a href=\"https://kaomei.github.io/explainer-video/\"><img src=\"https://kaomei.github.io/x/hero.webp\"/></a>\n"
+                  "Try the [online demo](https://explainer.example.com/play) or on [itch](https://kaomei.itch.io/fjord). "
+                  "Video: [trailer](https://youtu.be/abc). Pen: https://codepen.io/kaomei/pen/xyz\n"
+                  "[Docs](https://docs.example.com) ![shot](https://kaomei.github.io/explainer-video/shot.png)")
+        raw = {"source": "github", "url": "https://github.com/kaomei/explainer-video", "title": "kaomei/explainer-video",
+               "homepage": "https://kaomei.github.io/explainer-video/", "has_pages": True}
+        got = P.play_links(raw, readme)
+        urls = [p["url"] for p in got]
+        self.assertEqual(urls[0], "https://kaomei.github.io/explainer-video/")
+        self.assertEqual(got[0]["label"], "GitHub Pages")
+        self.assertIn("https://explainer.example.com/play", urls)             # link text says demo
+        self.assertIn("https://kaomei.itch.io/fjord", urls)
+        self.assertNotIn("https://docs.example.com", urls)                    # plain docs link is not a play link
+        self.assertFalse(any("youtu" in u or "shields" in u or u.endswith(".png") for u in urls))
+        self.assertEqual(len(urls), len(set(urls)))                           # the Pages URL is listed once
+        # a repo with Pages switched on but no homepage still gets its Pages URL; a docs homepage is only 项目主页
+        got = P.play_links({"source": "github", "title": "Foo/bar", "has_pages": True, "homepage": "https://bar.dev"}, "")
+        self.assertEqual(got[0]["url"], "https://foo.github.io/bar/")
+        self.assertTrue(got[-1].get("home"))
+        self.assertEqual(P.play_links({"source": "github", "title": "foo/foo.github.io", "has_pages": True}, "")[0]["url"],
+                         "https://foo.github.io/")
+        self.assertEqual(P.play_kind("https://huggingface.co/spaces/a/b"), "Hugging Face Space")
+        self.assertEqual(P.play_kind("https://huggingface.co/a/b"), "")
+        self.assertEqual(P.play_kind("https://itch.io/games"), "")
+
+    def test_readme_intro_and_scores_use_play_links(self):
+        md = ("<div align=center>\n[![x](y)](z)\n# Explainer Video\n\n**Motion graphics and 3D worlds, written entirely in code.**\n\n"
+              "```bash\nnpm i\n```\n100 deterministic templates in `Three.js` for **Claude Code**.\n")
+        intro = P._readme_intro(md)
+        self.assertTrue(intro.startswith("Motion graphics and 3D worlds"))
+        self.assertNotIn("npm i", intro)
+        raw = P._gh_raw(GH["items"][0])
+        raw["homepage"], raw["readme"] = "", "See the [live demo](https://foo.vercel.app)."
+        c = P.card(raw, self.gaps, NOW)
+        self.assertEqual(c["play"][0]["url"], "https://foo.vercel.app")
+        self.assertIn("可直接试玩（Vercel）", c["why"]["repro"])
+        self.assertEqual(c["summary_src"], "rule")
+        self.assertIn("可以直接在浏览器里打开：Vercel", c["summary"])
+        raw2 = P._gh_raw(GH["items"][0])
+        raw2["homepage"], raw2["readme"] = "https://docs.example.org", ""
+        c2 = P.card(raw2, self.gaps, NOW)
+        self.assertNotIn("可直接试玩", c2["why"]["repro"])                     # a plain homepage is not a demo
+        self.assertIn("有项目主页", c2["why"]["quality"])
+
+    def test_enrich_summary_and_manual_fields_survive_rescan(self):
+        calls = []
+
+        def fake(items):
+            calls.append([i["id"] for i in items])
+            return "好的：" + json.dumps({i["id"]: f"这是 {i['title']} 的中文概要。" for i in items}, ensure_ascii=False)
+        P.SUMMARIZERS["fake"] = fake
+        os.environ["GAMEFORGE_PROBE_SUMMARIZER"] = "fake"
+        try:
+            P.scan(queries=["threejs"], sources=["github"], days=30, gap_list=self.gaps)
+            r = P.enrich()
+            self.assertEqual(r["summarizer"], "fake")
+            self.assertEqual(len(calls), (len(r["checked"]) + 7) // 8)          # batches of 8
+            card = self.by_title("fjord")
+            self.assertTrue(card["summary"].startswith("这是 "))
+            pid = card["id"]
+            P.update(pid, play_url="https://fjord.example.com/play")
+            P.scan(queries=["threejs"], sources=["github"], days=30, gap_list=self.gaps)   # rescan keeps both
+            card = P.load()["items"][pid]
+            self.assertEqual(card["summary_src"], "fake")
+            self.assertEqual(card["play"][0]["url"], "https://fjord.example.com/play")
+            self.assertEqual(P.enrich()["checked"], [])                          # nothing left to do
+            P.update(pid, summary="手写概要")
+            self.assertEqual(P.load()["items"][pid]["summary_src"], "manual")
+            with self.assertRaises(ValueError):
+                P.update(pid, play_url="javascript:alert(1)")
+            self.assertIn("▶ 试玩", P.brief(30)["markdown"])
+        finally:
+            P.SUMMARIZERS.pop("fake", None)
+
+    def test_enrich_without_summarizer_says_what_to_do(self):
+        P.scan(queries=["threejs"], sources=["github"], days=30, gap_list=self.gaps)
+        r = P.enrich()
+        self.assertEqual(r["summarized"], [])
+        self.assertIn("probe_update summary", r["next"])
+        os.environ["GAMEFORGE_PROBE_SUMMARIZER"] = "nope"
+        self.assertIn("nope：没有这个概要服务", P.enrich(force=True)["errors"])
+
     def test_tools_registered(self):
         tools.load_all()
         for name in ("probe_add", "probe_scan", "probe_list", "probe_update", "probe_brief", "probe_weekly",
-                     "probe_pick", "probe_convert", "probe_gaps"):
+                     "probe_pick", "probe_convert", "probe_gaps", "probe_enrich"):
             self.assertIn(name, tools.TOOLS)
         res = tools.call("probe_list", {"code_native": True})
         self.assertEqual(res["count"], 0)

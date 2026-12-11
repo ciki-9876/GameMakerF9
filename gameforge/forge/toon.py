@@ -491,6 +491,8 @@ def toon_render(args):
     res = []
     for r in recipes:
         out = _out(args, f"projects/{project}/assets/toon/{r['name']}")
+        if args.get("out") and len(recipes) > 1:      # the whole set into one out folder: one subfolder per model
+            out = out / r["name"]
         o = render_one(r, out)
         res.append({"name": o["name"], "tris": o["tris"], "anims": o["anims"], "out": str(out), "check": o["report"].dict()})
     if len(recipes) > 1:
@@ -498,7 +500,7 @@ def toon_render(args):
         board = Image.new("RGBA", (len(tiles) * 164 + 4, 168), (238, 232, 220, 255))
         for k, t in enumerate(tiles):
             board.alpha_composite(t, (4 + k * 164, 4))
-        bp = WORKSHOP_REVIEW(project) / "p9_toon_set.png"
+        bp = _out(args, "") / "p9_toon_set.png" if args.get("out") else WORKSHOP_REVIEW(project) / "p9_toon_set.png"
         board.save(bp)
     passed = all(x["check"]["passed"] for x in res)
     text = "\n".join(f"== {x['name']}: {sum(i['ok'] for i in x['check']['items'])}/{len(x['check']['items'])}" +

@@ -1,5 +1,5 @@
 == music:music_title: 11/11 通过
-  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-6.4 dBFS
   [PASS] music_title: 无直流偏移：0.0000
   [PASS] music_title: 时长 20–120 秒：68.6s
   [PASS] music_title: 循环接缝无断层（首尾响度比 0.4–2.5）：1.46
