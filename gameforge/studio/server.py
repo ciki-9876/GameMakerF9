@@ -968,7 +968,7 @@ def job_agent(job, req):
     system = prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules)
     look = ART.for_prompt(p)
     if look:
-        system += "\n\n## 美术风格（资产方案的主要依据，风格圣经 design/content/art-style.md）\n" + look
+        system += "\n\n## 美术风格（资产方案的主要依据：design/content/art-style.md，有风格圣经时还有 style-bible.md）\n" + look
     mem = MEM.for_prompt(p)
     system += ("\n\n## 项目记忆（所有会话共用，来自 projects/" + p + "/memory.md）\n" + mem) if mem else \
         ("\n\n## 项目记忆\n还没有。用户说出长期有效的偏好、决定或约定时，用 memory_note 记下来。")

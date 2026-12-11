@@ -41,7 +41,7 @@
 - [ ] B6 bench `long` 第 3–5 轮，两个后端验收 · 进行中 · 阶段 B 线程
 
 **阶段 C　美术与音频上限**
-- [ ] C1 风格圣经 style_bible / style_check（先写《烬塔》；预留 3D 字段，见 H）
+- [x] C1 风格圣经 style_bible / style_check（先写《烬塔》；预留 3D 字段，见 H）· PR #6 待合并（双后端验收 Claude Code 12/12、OpenCode 12/12，见 review/bench/bible_*）
 - [ ] C2 动画升级（jump/fall ≥4 帧、预备与跟随、次级动作）
 - [ ] C3 场景辨识度与天气层
 - [ ] C4 分层音乐、音效变体与响度检查

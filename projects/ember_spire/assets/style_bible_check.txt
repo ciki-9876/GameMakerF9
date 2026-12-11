@@ -1,0 +1,15 @@
+== style_bible:ember_spire: 14/14 通过
+  [PASS] 风格圣经有规则表：6 类
+  [PASS] bat［enemy］符合风格圣经：h=12 outline=1.0 detail=0.4 colors=5
+  [PASS] brute［boss］符合风格圣经：h=30 outline=1.0 detail=0.44 colors=12
+  [PASS] ember_ui［ui］符合风格圣经：h=32 outline=0.81 detail=0.25 colors=22
+  [PASS] fx_explosion［fx］符合风格圣经：h=40 outline=0.0 detail=0.14 colors=7
+  [PASS] fx_flame［fx］符合风格圣经：h=18 outline=0.0 detail=0.44 colors=5
+  [PASS] fx_heal［fx］符合风格圣经：h=18 outline=0.0 detail=0.0 colors=3
+  [PASS] fx_hit［fx］符合风格圣经：h=18 outline=0.0 detail=0.32 colors=5
+  [PASS] fx_portal［fx］符合风格圣经：h=30 outline=0.0 detail=0.62 colors=4
+  [PASS] fx_slash［fx］符合风格圣经：h=20 outline=0.0 detail=0.59 colors=6
+  [PASS] fx_sparkle［fx］符合风格圣经：h=12 outline=0.0 detail=0.3 colors=4
+  [PASS] hero［hero］符合风格圣经：h=23 outline=1.0 detail=0.32 colors=12
+  [PASS] skeleton［enemy］符合风格圣经：h=23 outline=1.0 detail=0.32 colors=9
+  [PASS] slime［enemy］符合风格圣经：h=14 outline=1.0 detail=0.4 colors=5

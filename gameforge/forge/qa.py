@@ -38,7 +38,7 @@ def _emit(ev, data):
 
 # What each gate demands (criteria) and how it is checked (process): shown when a gate is expanded in the studio.
 GATE_INFO = {
-    "资产": (["每个资产都有自检报告（*_check.txt）", "自检里没有 [FAIL] 项：尺寸、调色板、透明边、动画帧数、对比度等"],
+    "资产": (["每个资产都有自检报告（*_check.txt）", "自检里没有 [FAIL] 项：尺寸、调色板、透明边、动画帧数、对比度等", "有风格圣经时，每份资产都符合它（style_check）"],
            ["扫描 assets/ 下所有 *_check.txt", "汇总每份报告里的失败项"]),
     "数据引用": (["数据表里引用的精灵、敌人、对白都存在", "代码里用到的界面字符串键都在字符串表里，每种语言都有译文",
               "代码里没有写死的中文界面文字", "网页游戏的文字都走 ui.text（不自己 fillText、不改字体）"],
@@ -106,6 +106,8 @@ def qa_report(args):
             pack_checks = {}
 
     def assets():
+        from . import style_bible
+        style_bible.refresh(project)       # the bible report is recomputed, so a stale pass never counts
         bad, n = [], 0
         for f in sorted((root / "assets").glob("**/*_check.txt")):
             n += 1
