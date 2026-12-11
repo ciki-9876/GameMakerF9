@@ -25,6 +25,7 @@ Cards: P-TEACH4 (教-练-变-考), P-BEATS (beat chart), T-INTEREST, T-FLOW, T-L
 | top-down rooms | `level_generate` (difficulty budget + pacing curve) | QA 关卡 gate: connectivity, exit, spawn distance, rising budget |
 | platformer | `platformer_levels` (pacing; every jump simulated) | reachable goal, no softlock, no pixel-perfect jumps, lantern spacing, rising difficulty |
 | any | beat table + `numbers_sim` level_pacing | trend / spikes / rest / climax targets |
+| card roguelike with a branching map (SYS-MAP, `map` table) | the web game draws each floor from the seed (`web/game/map.js`: rows of 2–4 nodes, fights first, campfires before the boss, elites ramp up the floor) | `map_beats`: 200 seeds — no broken map, two routes with different elite counts, a campfire+shop route, bots' route types; writes the beat chart LVL-FLOOR<N> (`beats` table + pacing sim, kept by QA) and review/map_floor<N>.png |
 | puzzle-box (G-PUZZLEBOX) | hand-made | keep a dependency table (lock → key/ability/knowledge) and check every lock is reachable before its key is consumed |
 
 ## Review questions
@@ -33,3 +34,13 @@ Cards: P-TEACH4 (教-练-变-考), P-BEATS (beat chart), T-INTEREST, T-FLOW, T-L
 - Does the hardest beat sit near the end, after a rest beat?
 - What is new every 2–3 beats?
 - Could a checkpoint move closer without removing the challenge?
+
+## Card maps (SYS-MAP)
+
+Turn the map on by adding a ```data table=map key=id block with one row `rules` (rows, min_width, max_width,
+no_elite_rows, weights, ramp, gold, start_gold, campfire, shop) to SYS-MAP; fights get `kind` (elite / boss) and `tier`
+(1 = first half of the floor, 2 = second half); story rows go in `floors` (title, intro, campfire lines, boss_line) and
+`events` (title, text, choices with hp / max_hp / gold / lantern / card / remove and a result line). Change the floor's
+rhythm through `weights` and `ramp`, never by hand-placing nodes, then run `map_beats` and read the beat chart: the boss
+must be the peak, the row before it a rest, and the middle should rise. PROTO-02's human criterion (no route type over
+70%) waits for the playtest; the bots only show that the best route depends on the hero's state.

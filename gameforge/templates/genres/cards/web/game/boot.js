@@ -10,6 +10,10 @@ import { text, panel, icon, COL, measure, wrap } from "../core/ui.js";
 import { TitleScene, pauseMenu } from "../core/scenes.js";
 import { Run, fights, effects, needsTarget } from "./cards.js";
 import { smartTurn, randomTurn, pickReward } from "./bot.js";
+import { MapScene, toMap } from "./mapview.js";
+
+/** A new run starts on the map when the project has one (SYS-MAP), else at the first fight. */
+export const startScene = (run, opts = {}) => (run.M ? new MapScene(run, opts) : new DuelScene(run, opts));
 
 const CW = 44, CH = 58, HAND_Y = 122, FEET = 92, HERO_X = 62;
 
@@ -108,7 +112,7 @@ export class DuelScene {
   tick() {
     // layered music (if the track has stems): every layer in a boss fight or when the hero is low, else explore
     const low = this.f.hero.hp > 0 && this.f.hero.hp <= this.f.hero.maxHp * 0.4;
-    Audio.intensity(this.f.enemies.some((e) => e.E.boss) || low ? "combat" : "explore");
+    Audio.intensity(this.f.enemies.some((e) => e.E.boss || e.E.elite) || low ? "combat" : "explore");
     if (this.paused) { this.paused.tick(); return; }
     if (Input.pressed("pause") && !this.targeting) { this.paused = pauseMenu(() => (this.paused = null), () => Engine.go(title())); return; }
     this.t += 1 / 60;
@@ -307,7 +311,7 @@ export class DuelScene {
 export class RewardScene {
   constructor(run, opts = {}) { this.run = run; this.opts = opts; this.name = "reward"; }
   enter() { this.ch = this.run.rewards(); this.sel = 0; this.t = 0; Audio.play("chest"); }
-  take(id) { Engine.log("pick", { stage: this.run.floor, card: id || "", offered: this.ch }); this.run.take(id); Audio.play(id ? "coin" : "ui_click"); Engine.go(new DuelScene(this.run, this.opts)); }
+  take(id) { Engine.log("pick", { stage: this.run.floor, card: id || "", offered: this.ch }); this.run.take(id); Audio.play(id ? "coin" : "ui_click"); if (this.run.M) toMap(this.run, this.opts); else Engine.go(new DuelScene(this.run, this.opts)); }
   tick() {
     this.t += 1 / 60;
     if (this.t < 0.4) return;
@@ -345,7 +349,7 @@ export class ResultScene {
   tick() {
     this.t += 1 / 60;
     if (this.t < 0.8) return;
-    if (Input.pressed("ui_accept") || Input.clicked(0)) Engine.go(new DuelScene(new Run(Data, Date.now() % 100000), this.opts));
+    if (Input.pressed("ui_accept") || Input.clicked(0)) Engine.go(startScene(new Run(Data, Date.now() % 100000), this.opts));
     if (Input.pressed("ui_cancel")) Engine.go(title());
   }
   draw(c) {
@@ -353,7 +357,8 @@ export class ResultScene {
     panel(c, "dialog", 60, 36, 200, 108);
     const r = this.run;
     text(c, tr(r.won ? "duel.win" : "duel.lose"), W / 2, 50, { align: "center", color: r.won ? COL.fly : COL.rose });
-    text(c, tr("duel.result", Math.min(r.floor + (r.won ? 0 : 1), fights(Data).length), r.deck.length), W / 2, 80, { align: "center" });
+    if (r.M) text(c, tr("map.result", r.path.length, r.deck.length, r.gold), W / 2, 80, { align: "center" });
+    else text(c, tr("duel.result", Math.min(r.floor + (r.won ? 0 : 1), fights(Data).length), r.deck.length), W / 2, 80, { align: "center" });
     text(c, tr("duel.again"), W / 2, 116, { align: "center", color: COL.dim });
   }
 }
@@ -376,7 +381,7 @@ function backdrop(c, t, floor) {
   if (floor) { c.fillStyle = "rgba(24,20,37,.65)"; c.fillRect(0, HAND_Y - 6, W, H - HAND_Y + 6); }
 }
 
-export const title = () => new TitleScene({ backdrop: (c, t) => backdrop(c, t, false), start: () => Engine.go(new DuelScene(new Run(Data, Date.now() % 100000))) });
+export const title = () => new TitleScene({ backdrop: (c, t) => backdrop(c, t, false), start: () => Engine.go(startScene(new Run(Data, Date.now() % 100000))) });
 
 export async function boot(engine) {
   const q = engine.query;
@@ -384,7 +389,13 @@ export async function boot(engine) {
   if (q.level != null || q.bot) {
     const run = new Run(Data, seed);
     // ?level=N jumps to fight N with the bot's deck from the fights before it (for screenshots and testing)
+    const opts = { bot: q.bot ? (q.bot === "random" ? "random" : "smart") : false };
+    if (run.M) {   // ?level=N walks N nodes down the smart bot's route first (fights count as won) — screenshots and tests
+      for (let i = 0; i < +(q.level || 0) && !run.done; i++) { const n = run.go(run.choices()[0]); if (n.kind === "boss") break; if (["fight", "elite"].includes(n.kind)) { run.floor++; run.take(run.rewards()[0]); } }
+      engine.go(q.level != null && run.node() && ["fight", "elite", "boss"].includes(run.node().kind) ? new DuelScene(run, opts) : new MapScene(run, opts));
+      return;
+    }
     for (let i = 0; i < +(q.level || 0); i++) { run.floor = i + 1; run.take(run.rewards()[0]); }
-    engine.go(new DuelScene(run, { bot: q.bot ? (q.bot === "random" ? "random" : "smart") : false }));
+    engine.go(new DuelScene(run, opts));
   } else engine.go(title());
 }

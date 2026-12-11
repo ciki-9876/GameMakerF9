@@ -39,7 +39,7 @@ links: [SYS-DUEL]
 ## 参数
 
 ```sim name=EXP-01 kind=game
-{"title": "灯火开关", "entry": "sim_duel.mjs", "seeds": 60,
+{"title": "灯火开关", "entry": "sim_duel.mjs", "seeds": 200,
  "arms": [{"name": "off", "patch": {"duel.rules.lantern": null}}, {"name": "on"}],
  "control": "off", "metrics": ["won", "burn_share"],
  "targets": [{"metric": "won", "diff": ["on", "off"], "min": 0.05}, {"metric": "burn_share", "arm": "on", "min": 0.15, "max": 0.45}]}
@@ -121,7 +121,7 @@ class CardsExperiment(unittest.TestCase):
         d1, d4 = Path(r1["dir"]), Path(r4["dir"])
         self.assertEqual((d1 / "results.jsonl").read_bytes(), (d4 / "results.jsonl").read_bytes())
         self.assertEqual((d1 / "summary.json").read_bytes(), (d4 / "summary.json").read_bytes())
-        self.assertEqual(len((d1 / "results.jsonl").read_text().splitlines()), 120)
+        self.assertEqual(len((d1 / "results.jsonl").read_text().splitlines()), 400)   # 2 arms × 200 seeds
         S = r1["summary"]
         self.assertTrue(S["passed"], S["targets"])
         self.assertGreater(S["stats"]["on"]["won"]["mean"], S["stats"]["off"]["won"]["mean"])

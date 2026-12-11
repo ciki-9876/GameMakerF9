@@ -20,7 +20,7 @@ status：active（生效）、paused（暂停，比如设计改了还没重新�
 
 ```data table=invariants key=id
 [
-{"id": "INV-1", "statement": "打开灯火时聪明机器人胜率比关掉高至少 5 个百分点，且打开时不超过 97%（灯火有用但不是必赢）", "check": "exp:EXP-01", "tier": "commit", "source": "EXP-01 报告，PROTO-01 成功标准", "status": "active", "last_ok": "2026-12-10", "last": "通过"},
-{"id": "INV-2", "statement": "聪明机器人烧牌的回合占 20%–40%（烧牌常用但不是每回合都烧）", "check": "exp:EXP-02", "tier": "commit", "source": "EXP-02 报告，PROTO-01 成功标准", "status": "active", "last_ok": "2026-12-10", "last": "通过"}
+{"id": "INV-1", "statement": "打开灯火时聪明机器人胜率比关掉高至少 5 个百分点，且打开时不超过 97%（灯火有用但不是必赢）", "check": "exp:EXP-01", "tier": "commit", "source": "EXP-01 报告，PROTO-01 成功标准", "status": "active", "last_ok": "2026-12-11", "last": "通过"},
+{"id": "INV-2", "statement": "聪明机器人烧牌的回合占 20%–40%（烧牌常用但不是每回合都烧）", "check": "exp:EXP-02", "tier": "commit", "source": "EXP-02 报告，PROTO-01 成功标准", "status": "active", "last_ok": "2026-12-11", "last": "通过"}
 ]
 ```

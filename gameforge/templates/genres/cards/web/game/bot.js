@@ -78,12 +78,54 @@ export function randomTurn(f) {
   if (!f.done) f.endTurn();
 }
 
-/** A whole run with a bot. Returns {won, floor, hp, turns, deck}. */
+/** Map mode decisions (SYS-MAP). The smart bot reads its own state: hurt → campfire / avoid elites, healthy → elites
+ *  for the better rewards, gold for a rare → shop. The random bot walks anywhere. Returns a node id. */
+export function pickNode(run, mode = "smart") {
+  const ch = run.choices();
+  if (mode !== "smart") return ch[Math.floor(run.rand() * ch.length)];
+  const hp = run.hp / run.maxHp, N = run.map.nodes;
+  const score = (n) => ({
+    elite: hp > 0.7 ? 3 : hp > 0.5 ? 0 : -4,
+    fight: 1,
+    campfire: hp < 0.5 ? 4 : run.L && run.lantern <= 2 ? 2 : 0,
+    shop: run.gold >= (run.M.shop.rare || 48) ? 3 : run.gold >= (run.M.shop.common || 22) ? 1.5 : -1,
+    event: 1.2,
+    boss: 0,
+  }[n.kind] ?? 0);
+  // one step of look-ahead: the best follow-up counts half
+  const total = (id) => score(N[id]) + 0.5 * Math.max(0, ...N[id].next.map((t) => score(N[t])));
+  return [...ch].sort((a, b) => total(b) - total(a) || a - b)[0];
+}
+export function pickCampfire(run, mode = "smart") {
+  const o = run.campfireOptions();
+  if (mode !== "smart") return o[Math.floor(run.rand() * o.length)];
+  if (!o.includes("lantern") || run.hp / run.maxHp < 0.6) return "heal";
+  return run.lantern <= 2 ? "lantern" : "heal";
+}
+export function shopVisit(run, mode = "smart") {
+  const offer = run.shopOffer();
+  if (mode !== "smart") { const it = offer[Math.floor(run.rand() * offer.length)]; run.buy(it); return; }
+  const v = (id) => { const C = run.Data.row("cards", id); return value(C) / Math.max(0.5, C.cost ?? 1); };
+  for (const it of [...offer].sort((a, b) => v(b.id) - v(a.id))) if (run.buy(it)) break;
+  const starters = run.deck.filter((id) => run.Data.row("cards", id).rarity === "starter").sort((a, b) => v(a) - v(b));
+  if (starters.length) run.removeCard(starters[0]);
+}
+export function pickChoice(run, e, mode = "smart") {
+  const ok = (e.choices || []).filter((c) => run.canChoose(c));
+  if (!ok.length) return null;
+  if (mode !== "smart") return ok[Math.floor(run.rand() * ok.length)];
+  const hp = run.hp / run.maxHp;
+  const s = (c) => (c.hp || 0) * (hp < 0.5 ? 1.5 : 0.6) + (c.max_hp || 0) * 1.2 + (c.gold || 0) * 0.15 + (c.lantern || 0) * 3 +
+    (c.card === "rare" ? 9 : c.card ? 5 : 0) + (c.remove ? 6 : 0);
+  return [...ok].sort((a, b) => s(b) - s(a))[0];
+}
+
+/** A whole run with a bot. Returns {won, floor, hp, turns, deck, route}. */
 export function playRun(Data, seed, mode = "smart") {
   const run = new Run(Data, seed);
   let turns = 0;
-  const perFight = [];
-  while (!run.done) {
+  const perFight = [], route = [];
+  const fightOnce = () => {
     const f = run.fight();
     while (!f.done && f.turn < 40) (mode === "smart" ? smartTurn : randomTurn)(f);
     if (!f.done) { f.done = true; f.won = false; }
@@ -94,8 +136,19 @@ export function playRun(Data, seed, mode = "smart") {
       if (mode === "smart") run.take(pickReward(Data, ch));
       else run.take(ch[Math.floor(run.rand() * ch.length)]);
     }
-  }
-  return { won: run.won, floor: run.floor, hp: run.hp, turns, perFight, deck: run.deck.length, burns: run.burns };
+  };
+  if (run.M) {
+    while (!run.done) {
+      const n = run.go(pickNode(run, mode));
+      route.push(n.kind);
+      if (["fight", "elite", "boss"].includes(n.kind)) fightOnce();
+      else if (n.kind === "campfire") run.campfire(pickCampfire(run, mode));
+      else if (n.kind === "shop") shopVisit(run, mode);
+      else if (n.kind === "event") { const e = run.event(); const c = e && pickChoice(run, e, mode); if (c) run.choose(c); }
+    }
+  } else while (!run.done) fightOnce();
+  return { won: run.won, floor: run.floor, hp: run.hp, turns, perFight, deck: run.deck.length, burns: run.burns, route,
+           gold: run.gold ?? 0, elites: route.filter((k) => k === "elite").length };
 }
 
 /** The reward a careful player takes: the most value per energy. */
