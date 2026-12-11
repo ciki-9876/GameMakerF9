@@ -148,14 +148,25 @@ function spriteCanvas(sp, size = 112, prefer) {
 const ICONS = { spark: "🔥", hero: "🗡️", note: "🎵", flag: "🚩", seal: "🏵️", worlds: "🌗", chat: "💬", shelf: "📚" };
 const W = { state: null, level: 1, jobs: {}, mine: new Set(), feed: {}, busy: null };
 async function loadState() {
-  const s = await api.get("/api/state"); W.state = s; W.level = s.level; renderLevel(s); setBusy(s.busy, s.queued); return s;
+  const s = await api.get("/api/state"); W.state = s; W.level = s.level; renderLevel(s); setBusy(s.busy, s.queued, s.busy_since); if (s.step) W.step = s.step; return s;
 }
 function renderLevel(s) {
   $("#lvlNum").textContent = s.level; $("#xpBar").style.width = (100 * s.into / s.need).toFixed(1) + "%"; $("#xpText").textContent = `Lv.${s.level} · ${s.into} / ${s.need} XP`;
 }
-function setBusy(job, queued) {
-  W.busy = job; $("#busy").classList.toggle("on", !!job);
-  $("#busyText").textContent = job ? (job.startsWith("agent") ? "工匠在干活" : job.startsWith("forge") ? "炉火正旺" : "重新锻造中") + (queued ? ` · 排队 ${queued}` : "") : "";
+/* 正在跑: the header bar says what is running, for how long, the last step and how many wait behind it */
+function setBusy(job, queued, since) {
+  if (job !== W.busy) { W.busySince = since ? since * 1000 : Date.now(); W.step = null; }
+  else if (since) W.busySince = since * 1000;
+  W.busy = job; W.queued = queued || 0; $("#busy").classList.toggle("on", !!job);
+  clearInterval(W.busyTick); if (job) W.busyTick = setInterval(drawBusy, 1000);
+  drawBusy();
+}
+function drawBusy() {
+  const job = W.busy;
+  if (!job) { $("#busyText").textContent = ""; return clearInterval(W.busyTick); }
+  const s = Math.max(0, Math.round((Date.now() - W.busySince) / 1000)), t = s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+  $("#busyText").textContent = [(job.startsWith("agent") ? "工匠在干活" : job.startsWith("forge") ? "炉火正旺" : "重新锻造中") + " · " + t,
+    W.step ? "最近：" + W.step : "", W.queued ? `排队 ${W.queued}` : ""].filter(Boolean).join(" · ");
 }
 $("#lvl").onclick = () => {
   const old = $(".drawer"); if (old) return old.remove();
@@ -209,7 +220,8 @@ function onEvent(ev) {
   const p = jobProject(ev);
   switch (ev.type) {
     case "queued": if (old) break; setBusy(W.busy || ev.job, ev.position); break;
-    case "job_start": setBusy(ev.job, 0); Embers.heat(0.6); break;
+    case "job_start": setBusy(ev.job, 0, ev.t); Embers.heat(0.6); break;
+    case "agent_tool": if (!old) { W.step = ev.name + (ev.file ? " " + ev.file.split("/").pop() : ""); drawBusy(); } break;
     case "status": if (W.mine.has(ev.job) && ev.project) { W.pendingForge = ev.project; } break;
     case "plan": (W.planned ||= {})[ev.job] = ev.project; if (W.mine.has(ev.job) && route().view !== "p") { location.hash = "#/p/" + ev.project; } break;
     case "xp": {
@@ -233,6 +245,7 @@ function onEvent(ev) {
 
 /* ================================================================ router */
 function route() {
+  if (/^#\/probe/.test(location.hash)) return { view: "probe" };
   const l = location.hash.match(/^#\/library(?:\/(\w+))?/);
   if (l) return { view: "library", tab: l[1] };
   const m = location.hash.match(/^#\/p\/([\w]+)(?:\/(\w+))?(?:\/(\w+))?/);
@@ -243,11 +256,16 @@ async function render() {
   const r = route(), app = $("#app");
   $$(".modal, .convmenu").forEach((m) => m.remove());     // a sheet or menu belongs to the page it was opened on
   if (r.view === "p") { if (P && P.id === r.id) { if (r.tab) P.tab(r.tab, false, r.sub); return; } P = new ProjectView(r.id, r.tab, r.sub); app.replaceChildren(P.el); await P.load(); }
+  else if (r.view === "probe") { P = null; app.replaceChildren(Probe.el()); }
   else if (r.view === "library") { P = null; if (r.tab) { Library.tab = r.tab; Library.cat = ""; } app.replaceChildren(Library.el()); }
   else { P = null; app.replaceChildren(Home.el()); Home.refreshShelf(); }
   scrollTo({ top: 0 });
 }
 addEventListener("hashchange", render);
+// A panel process started before a pull keeps serving the old API while the page is new: say so once.
+fetch("/api/health", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { stale: true }))
+  .then((o) => { if (o.stale) toast("⚠️", "面板后台需要重启", "代码已更新，但后台还是旧进程，新功能会读取失败。请重启 server.py 后刷新页面。"); })
+  .catch(() => {});
 
 /* ================================================================ home: the forge mouth */
 const GENRES = [
@@ -292,6 +310,38 @@ function platformPick(getGenre) {
   el.sync = sync; sync();
   return el;
 }
+/* free creation: the art style every later asset plan follows (forge/art_style.py); "不选" keeps today's behaviour */
+function stylePick(getPlatform) {
+  const el = h("div", { class: "stylepick" }, h("span", {}, "美术风格"));
+  const row = h("div", { class: "styles" });
+  const info = h("p", { class: "styleinfo" });
+  el.append(row, info);
+  let list = [], cur = localStorage.getItem("studio.artStyle") || "";
+  const show = () => {
+    const s = list.find((x) => x.id === cur);
+    $$("button", row).forEach((b) => b.classList.toggle("on", b.dataset.s === cur));
+    info.textContent = s ? `${s.summary}　对标：${s.benchmark}${s.note ? "　·　" + s.note : ""}` : "不选：工匠按需求挑工具，默认像素调色板。选了以后，资产方案、工具、技能和自检都按这个风格走，之后也能在对话里换。";
+    el.value = s && !s.disabled ? cur : "";
+  };
+  const draw = () => {
+    row.replaceChildren(h("button", { "data-s": "", onclick: () => { cur = ""; localStorage.setItem("studio.artStyle", ""); show(); Sound.click(); } }, h("b", {}, "不选")),
+      ...list.map((s) => {
+        s.disabled = !s.available && /只支持/.test(s.note || "");
+        const b = h("button", { "data-s": s.id, class: "fam-" + s.family + (s.available ? "" : " pending"), title: s.note || s.summary, disabled: s.disabled,
+          onclick: () => { cur = s.id; localStorage.setItem("studio.artStyle", s.id); show(); Sound.click(); } },
+          h("i", {}, s.icon), h("b", {}, s.label), s.cloud ? h("small", {}, "云端") : !s.available ? h("small", {}, "待接入") : null);
+        return b;
+      }));
+    if (list.find((x) => x.id === cur)?.disabled) cur = "";
+    show();
+  };
+  el.sync = async () => {
+    try { list = (await api.get("/api/styles?platform=" + encodeURIComponent(getPlatform() || ""))).styles || []; } catch { list = []; }
+    draw();
+  };
+  el.sync();
+  return el;
+}
 const Home = {
   genre: "platformer",
   mode: localStorage.getItem("studio.mode") || "forge",
@@ -333,13 +383,15 @@ const Home = {
       Sound.init(); Sound.whoosh(); setTimeout(() => Sound.chord(64), 200); burstAt(fGo, 90, [PAL.sky, PAL.blue, PAL.fly]); Embers.heat(1);
       fGo.disabled = true; fGo.textContent = "备料中…";
       const t = fTitle.value.trim() || fPitch.value.trim().slice(0, 6);
-      const r = await api.post("/api/create", { title: t, title_en: fEn.value.trim(), brief: fPitch.value.trim(), platform: fPlat.value });
+      const r = await api.post("/api/create", { title: t, title_en: fEn.value.trim(), brief: fPitch.value.trim(), platform: fPlat.value, art_style: fStyle.value || "" });
       W.mine.add(r.job);
       if (fSeed.checked && fPitch.value.trim()) (W.seed ||= {})[r.job] = `这是我的玩法构想：${fPitch.value.trim()}\n先和我把玩法框架定下来：写进愿景和核心循环文稿，把第一批任务排上看板，再告诉我需要我拍板的点。`;
       if (W.planned?.[r.job]) location.hash = "#/p/" + W.planned[r.job];
     };
     const fPlat = platformPick(() => "custom");
-    const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo), fPlat,
+    const fStyle = stylePick(() => fPlat.value);
+    fPlat.addEventListener("click", () => fStyle.sync());
+    const freeMouth = h("div", { class: "mouth free" }, fPitch, h("div", { class: "row" }, fTitle, fEn, fGo), fPlat, fStyle,
       h("label", { class: "custom" }, fSeed, h("span", {}, "开工后让工匠先把构想整理成愿景、核心循环和任务看板"), h("small", {}, "之后美术、文稿、代码、测试都在对话里推进")));
     const freeIdeas = h("div", { class: "ideas" }, h("span", { class: "chip ghost" }, "原创玩法种子 →"),
       FREE_IDEAS.map((i) => h("button", { class: "chip", onclick: () => { fPitch.value = i.brief; fTitle.value = i.title; fEn.value = i.en; Sound.note(); fPitch.focus(); } }, i.title)));
@@ -423,7 +475,7 @@ const TABS = [["live", "现场"], ["modules", "模块"], ["assets", "资产"], [
 const THEMES = { meadow: "黄昏草地", ruins: "青色遗迹", storm: "雨夜海崖", snow: "雪山清晨", desert: "正午沙漠", cavern: "紫色洞窟" };
 const KIND = { character: "角色", prop: "道具", vfx: "特效", ui: "界面", tiles: "场景", audio: "声音", sprite: "精灵" };
 const STUDIO_TABS = [["gallery", "画廊"], ["modules", "模块"], ["play", "试玩"], ["docs", "文稿"], ["assets", "资产"], ["qa", "验收"], ["live", "现场"]];
-const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码", test: "测试", qa: "验收", level: "关卡", ui: "界面" };
+const AREA = { design: "设计", art: "美术", audio: "声音", code: "代码", test: "测试", qa: "验收", level: "关卡", ui: "界面", playtest: "试玩" };
 const SUGGEST = {
   custom: ["把玩法写成核心循环文稿", "给主角画一套动作", "实现第一个系统并写测试", "截一张图看看现在的样子", "做一组音效", "下一步该做什么？"],
   platformer: ["主角换成蓝色头发", "第二关再难一点", "加一个会跳的新敌人", "把守林人的对白改得更俏皮", "跳得更高一点", "多放些萤火"],
@@ -493,7 +545,10 @@ class ProjectView {
     const pct = rows.length ? Math.round((col.done.length / rows.length) * 100) : 0;
     const fresh = [];
     const card = (t) => {
-      const was = prev[t.id], el = h("div", { class: "task " + t.status + (was && was !== t.status ? " moved" : "") }, h("span", { class: "tid" }, t.id), h("span", { class: "tt" }, t.title), h("span", { class: "ta" }, AREA[t.area] || t.area || ""));
+      const was = prev[t.id], el = h("div", { class: "task " + t.status + (was && was !== t.status ? " moved" : "") }, h("span", { class: "tid" }, t.id), h("span", { class: "tt" }, t.title), h("span", { class: "ta" }, AREA[t.area] || t.area || ""),
+        ...[t.evidence ? ["ev", "✓ " + t.evidence] : null, t.untested && t.untested !== "无" ? ["un", "未测：" + t.untested] : null, t.decision ? ["dc", "依赖 " + t.decision] : null]
+          .filter(Boolean).map(([k, x]) => h("span", { class: "tx " + k, title: x }, x)));
+      if (t.accept) el.title = "验收标准：" + t.accept;
       if (was && was !== t.status && t.status === "done") fresh.push(el);
       return el;
     };
@@ -534,9 +589,11 @@ class ProjectView {
       h("div", {}, h("h1", {}, v.title, h("small", {}, v.title_en || "")), h("p", {}, v.brief || "")),
       h("div", { class: "acts" },
         this.studio ? h("span", { class: "tag free" }, "自由创作") : null,
+        v.art_style ? h("span", { class: "tag artstyle", title: "美术风格：资产方案、工具和自检都按它走。想换就在对话里说，比如“换成低多边形风格”。风格细则在文稿 ART-STYLE。" }, v.art_style.icon + " " + v.art_style.label) : null,
         v.platform === "web" ? h("span", { class: "tag web" }, "网页") : null,
         this.v ? h("button", { class: "btn", title: v.platform === "web" ? "在默认浏览器里打开" : "用 Godot 在本机窗口里运行", onclick: () => this.runLocal() }, "▶ 在本机运行") : null,
         h("button", { class: "btn", onclick: () => this.rebuild(["qa"]) }, "重新验收"),
+        v.invariants ? h("button", { class: "btn", title: "跑全部项目不变量（包括平时不在验收里跑的慢项），结果逐条显示", onclick: () => this.rebuild(["invariants"]) }, `🛡 守住不变量 ${v.invariants}`) : null,
         this.studio ? h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(["assets", "design", "godot", "qa"]); } }, "⚙ 构建并验收")
           : h("button", { class: "btn hot", onclick: (e) => { burstAt(e.currentTarget, 50); this.rebuild(); } }, "🔥 重新锻造")));
   }
@@ -644,6 +701,7 @@ class ProjectView {
         this.setLive(`完成，用时 ${ev.seconds} 秒`); this.refresh().then(() => { if (!quiet && ev.kind === "forge") this.reveal(ev.seconds); }); if (!quiet && ev.kind !== "agent") { Embers.heat(1); Sound.fanfare(); } break;
       case "job_error": this.setLive("出错了：" + ev.text); for (const s of Object.keys(STAGE_NAMES)) { const el = $(`.stage[data-s="${s}"]`, this.pipeEl); if (el?.classList.contains("run")) this.setStage(s, "fail", true); } break;
       case "log": this.setLive(ev.text); break;
+      case "decisions": if (!quiet) this.chat?.loadDecisions(); break;
       case "library_used": if (!quiet) ev.ok ? toast("📚", `「${ev.name}」已放进项目`, (ev.copied || []).join("、")) : toast("⚠️", "没能取用", ev.error || ""); break;
       case "doc_saved":
         if (!quiet && ev.ok && ev.changed) toast("📄", `${ev.path} 已保存`, `+${ev.added} / -${ev.removed} 行` + (ev.lint_ok ? "，文稿检查通过" : "，文稿检查有问题，工匠会一起看"));
@@ -1015,9 +1073,9 @@ class Chat {
     this.el = h("div", { class: "panel chat" },
       h("div", { class: "hd" }, avatar, h("div", { class: "grow" }, h("b", {}, pro ? "工匠 · 开发搭档" : "工匠"), h("span", {}, pro ? "你定玩法，我出美术、写文稿和代码，每步都验证" : "说出你想改的地方，我来动手，改完再验收一遍")),
         h("button", { class: "iconbtn small", title: "改动历史：每轮对话一个快照，可看差异、一键回滚", onclick: () => History.open(this.pv) }, "🕘"),
-        h("button", { class: "iconbtn small", title: "项目记忆：所有会话共用的偏好、决定和约定，工匠每轮都会读", onclick: () => Memory.open(this.pv) }, "🧠"),
+        this.memBtn = h("button", { class: "iconbtn small mem", title: "项目记忆：所有会话共用的偏好、教训、决定和约定，工匠每轮都会读", onclick: () => Memory.open(this.pv) }, "🧠"),
         this.engine = h("button", { class: "engine mini" + (Engine.s?.backend === "opencode" ? " oc" : ""), title: "换模型", onclick: () => Settings.open() }, h("i", { class: "dot" }), h("span", {}, engineLabel(true)))),
-      this.convBar = h("div", { class: "convbar" }),
+      this.convBar = h("div", { class: "convbar" }), this.decEl = h("div", { class: "decstrip" }),
       this.msgs, this.sugg, this.bindRow = h("div", { class: "bindrow" }), h("div", { class: "compose" }, this.input,
         this.stopBtn = h("button", { class: "stop", title: "让工匠停下", onclick: () => this.stop() }, "■"),
         h("button", { onclick: () => this.send(), title: "发送" }, "➤")));
@@ -1033,7 +1091,15 @@ class Chat {
     this.greet = [...this.msgs.childNodes];
     this.drawBind();
     this.initConvs();
+    this.decisions = []; this.loadDecisions();
   }
+  /* ---- 待你决定: open decisions from the ledger, above the chat; hidden while there are none */
+  async loadDecisions() {
+    const [r, m] = await Promise.all([api.get(`/api/decisions/${this.pv.id}`), api.get(`/api/memory/${this.pv.id}`)]);
+    if (!r.error) { this.decisions = r.pending || []; this.drawDecisions(); }
+    if (!m.error && this.memBtn) { const over = m.stats?.over; this.memBtn.classList.toggle("warn", !!over); this.memBtn.title = over ? "项目记忆该整理了：较早的几条这轮没带上。点开整理" : "项目记忆：所有会话共用的偏好、教训、决定和约定，工匠每轮都会读"; }
+  }
+  drawDecisions() { this.decEl.replaceChildren(...Decisions.strip(this, this.decisions)); this.decEl.classList.toggle("on", this.decisions.length > 0); }
   /* ---- conversations: several per project, each with its own context; the project memory is shared */
   async initConvs() {
     const r = await api.get(`/api/chats/${this.pv.id}`);
@@ -1141,7 +1207,8 @@ class Chat {
     this.typing = h("div", { class: "typing" }, h("i"), h("i"), h("i")); this.msgs.append(this.typing); this.msgs.scrollTop = 1e9;
     const r = await api.post("/api/agent", { project: this.pv.id, message: t, conv: this.conv, module: this.module || "" });
     W.jobs[r.job] = this.pv.id; W.mine.add(r.job);
-    if (W.busy && W.busy !== r.job) this.say("sys", "前面还有活儿，排队中…");
+    if (r.closed?.length) { this.decisions = this.decisions.filter((d) => !r.closed.includes(d.id)); this.drawDecisions(); toast("✅", `${r.closed.join("、")} 已答复`, "工匠会按你的答复去做"); }
+    if (r.receipt) this.say("sys", r.receipt); else if (W.busy && W.busy !== r.job) this.say("sys", "前面还有活儿，排队中…");
   }
   async newSession(module) {
     Sound.click();
@@ -1208,7 +1275,7 @@ class Chat {
       }
       case "library_offer": stopTyping(); this.msgs.append(Library.offerCard(this.pv, ev.offer)); this.msgs.scrollTop = 1e9; if (!quiet) Sound.chime?.(); break;
       case "rolled_back": this.msgs.append(h("div", { class: "sessionline" }, h("span", {}, `↶ 已回到快照 ${ev.id.slice(0, 7)}，正在重新构建`))); this.msgs.scrollTop = 1e9; break;
-      case "agent_done": stopTyping(); this.setRunning(false); if (ev.stopped) this.say("sys", "工匠停下了"); else if (ev.error) this.say("sys", "工匠这次没做完"); else { this.say("sys", `完成 · ${ev.turns || "?"} 步${usageLine(ev)}`); if (!quiet) { Sound.chord(67); burstAt(this.el, 40); } } this.pv.refresh(); break;
+      case "agent_done": stopTyping(); this.setRunning(false); if (ev.stopped) this.say("sys", "工匠停下了"); else if (ev.error) this.say("sys", "工匠这次没做完"); else { this.say("sys", `完成 · ${ev.turns || "?"} 步${usageLine(ev)}`); if (!quiet) { Sound.chord(67); burstAt(this.el, 40); } } this.pv.refresh(); if (!quiet) this.loadDecisions(); break;
     }
   }
 }

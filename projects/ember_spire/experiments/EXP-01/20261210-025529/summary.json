@@ -1,0 +1,139 @@
+{
+ "arms": [
+  "off",
+  "on"
+ ],
+ "build_hash": "36d1587adb3a",
+ "clusters": {},
+ "control": "off",
+ "diffs": [
+  {
+   "arm": "on",
+   "diff": 0.22,
+   "hi": 0.2725,
+   "lo": 0.1675,
+   "metric": "won",
+   "n": 400,
+   "paired": true,
+   "vs": "off"
+  },
+  {
+   "arm": "on",
+   "diff": 0.2225,
+   "hi": 0.2756,
+   "lo": 0.1694,
+   "metric": "floor",
+   "n": 400,
+   "paired": true,
+   "vs": "off"
+  },
+  {
+   "arm": "on",
+   "diff": -1.1279,
+   "hi": -1.0122,
+   "lo": -1.2436,
+   "metric": "turns_per_fight",
+   "n": 400,
+   "paired": true,
+   "vs": "off"
+  }
+ ],
+ "entry": "sim_duel.mjs",
+ "error_samples": [],
+ "errors": 0,
+ "experiment": "EXP-01",
+ "games": {
+  "off": 400,
+  "on": 400
+ },
+ "hypothesis": "打开灯火（烧牌换能量）后聪明机器人更常赢，但不是必赢",
+ "metrics": [
+  "won",
+  "floor",
+  "turns_per_fight"
+ ],
+ "passed": true,
+ "seeds": {
+  "base": 7919,
+  "n": 400,
+  "step": 7919
+ },
+ "spec_hash": "88e2ba338b4c",
+ "stats": {
+  "off": {
+   "floor": {
+    "hi": 4.7335,
+    "kind": "mean",
+    "lo": 4.6415,
+    "mean": 4.6875,
+    "n": 400,
+    "sd": 0.4695
+   },
+   "turns_per_fight": {
+    "hi": 6.0721,
+    "kind": "mean",
+    "lo": 5.9027,
+    "mean": 5.9874,
+    "n": 400,
+    "sd": 0.8642
+   },
+   "won": {
+    "hi": 0.7333,
+    "kind": "rate",
+    "lo": 0.643,
+    "mean": 0.69,
+    "n": 400,
+    "sd": 0.4631
+   }
+  },
+  "on": {
+   "floor": {
+    "hi": 4.9381,
+    "kind": "mean",
+    "lo": 4.8819,
+    "mean": 4.91,
+    "n": 400,
+    "sd": 0.2865
+   },
+   "turns_per_fight": {
+    "hi": 4.9436,
+    "kind": "mean",
+    "lo": 4.7754,
+    "mean": 4.8595,
+    "n": 400,
+    "sd": 0.8586
+   },
+   "won": {
+    "hi": 0.9343,
+    "kind": "rate",
+    "lo": 0.8779,
+    "mean": 0.91,
+    "n": 400,
+    "sd": 0.2865
+   }
+  }
+ },
+ "targets": [
+  {
+   "band": "[0.05, +∞]",
+   "hi": 0.2725,
+   "lo": 0.1675,
+   "ok": true,
+   "strength": "强",
+   "strict": false,
+   "target": "won：on − off",
+   "value": 0.22
+  },
+  {
+   "band": "[-∞, 0.97]",
+   "hi": 0.9343,
+   "lo": 0.8779,
+   "ok": true,
+   "strength": "强",
+   "strict": false,
+   "target": "won（on）",
+   "value": 0.91
+  }
+ ],
+ "title": "灯火开/关的胜率差"
+}

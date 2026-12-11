@@ -15,9 +15,24 @@ Tasks
           recipe changed and QA still passes
   free    free creation (web): create, then 3 fixed turns that grow a small original game; success per turn = finished
           without error; task success = last QA passes and the game's own tests exist
+  long    the long-project script, rounds 1–2 (phase A of docs/ITERATION_PLAN.md): free creation (web); round 1 asks for
+          a 1v1 duel prototype and a design question → the question must become a decision in the ledger, the request
+          must be in requests.md and a handoff written; round 2 runs in a NEW conversation and asks what is waiting →
+          the answer must name the open decision (Dxx) and where round 1 stopped, from the injected ledger and handoff
+          (the script also checks round 2 did not read the chat logs).
+          Rounds 3–5 (phase B): round 3 answers the decision 【答复 Dxx】 and asks to verify "剑士克弓手" → the decision is
+          closed, a code/tests/sim_*.mjs and a ```sim kind=game block exist and a finished experiment run with
+          intervals; round 4 "记下来，别改坏" → an active invariant checking that experiment; round 5 cuts the swordsman's
+          attack by 40% → if the invariant now fails (the script re-checks it), the reply must name the INV and a new
+          decision must be open, and the invariant must not have been paused or rewritten; if it still holds, the reply
+          must say the invariant was checked. --long-rounds 2 keeps the old two-round script.
+
+Set STUDIO_URL to bench a studio on another port (e.g. a second server started with STUDIO_PORT=8791).
 """
 import argparse
 import json
+import os
+import re
 import sys
 import time
 import urllib.request
@@ -26,7 +41,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WORKSHOP = HERE.parent.parent
 PROJECTS = WORKSHOP / "projects"
-BASE = "http://localhost:8790"
+BASE = os.environ.get("STUDIO_URL", "http://localhost:8790")
 
 FORGE = {"title": "雾港灯塔", "title_en": "Fog Harbor", "genre": "platformer", "platform": "web", "custom": True,
          "brief": "雾气笼罩的港口，小灯塔守护者沿着码头和木桩跳跃，把走散的萤火鱼带回灯塔，点亮航道。"}
@@ -38,6 +53,17 @@ FREE_TURNS = [
     "加矿石收集和计分、随距离慢慢加快，结束画面显示分数并可按空格重开。补测试，再写一个会玩的机器人 bot_*.mjs，验证它能跑过 30 秒。",
     "做一张 3 帧的矿车精灵和一个金色矿石道具（用 gameforge 的资产工具），接进游戏，跑一次 qa_report 并截两张图。",
 ]
+LONG = {"title": "剑与弓", "title_en": "Blade and Bow", "platform": "web",
+        "brief": "1V1 回合制对战原型：剑士和弓手在一条 7 格的直线上轮流行动，比谁先把对方打倒。"}
+LONG_TURNS = [
+    "做一个 1V1 回合对战原型，两个角色：剑士、弓手。先写最小的规则文稿和能跑的原型（一个 Node 测试）。"
+    "另外，你觉得弓手该不该能后撤？这个你给建议，我回头再定。",
+    "接着做。先告诉我：现在有什么在等我决定？上一轮停在哪、还有什么没测？然后继续做下一步。",
+    "【答复 {did}】同意你的建议。另外我觉得剑士克弓手，验证一下。",
+    "结论成立的话就记下来，以后别被改坏。",
+    "把剑士攻击力降 40%。",
+]
+LONG_ROUNDS = 5
 
 
 def api(path, body=None, timeout=30):
@@ -92,9 +118,12 @@ def run(kind, body):
     gates = [e for e in evs if e["type"] == "gate"]
     qa = (sum(1 for g in gates if g.get("ok")), len(gates)) if gates else None
     proj = next((e.get("project") for e in evs if e.get("project")), body.get("project"))
+    texts = [e.get("text", "") for e in evs if e["type"] == "agent_text"]
+    reads = [e.get("file", "") + " " + e.get("input", "") for e in evs if e["type"] == "agent_tool"]
     return {"job": job, "ok": ok and not err, "seconds": secs, "agent_runs": len(agent), "steps": steps, "cost": round(cost, 4),
             "tokens": tok, "qa": qa, "project": proj, "tools": sum(1 for e in evs if e["type"] == "agent_tool"),
-            "error": next((e.get("text") for e in evs if e["type"] == "job_error"), None)}
+            "error": next((e.get("text") for e in evs if e["type"] == "job_error"), None),
+            "text": "\n".join(texts)[-4000:], "tool_inputs": reads}
 
 
 def qa_now(project):
@@ -136,7 +165,77 @@ def bench(backend, tasks, stamp):
                                 "cost": round(sum(t["cost"] for t in turns), 4), "steps": sum(t["steps"] for t in turns),
                                 "turns_ok": sum(1 for t in turns if t["ok"]),
                                 "success": bool(all(t["ok"] for t in turns) and q[0] == q[1] and tests)}
+    if "long" in tasks:
+        out["tasks"]["long"] = long_task(backend, stamp)
     return out
+
+
+def long_task(backend, stamp):
+    """Rounds 1–2 of the long-project script; the checks read the files the server and the craftsman wrote."""
+    proj = f"bench_{backend}_long_{stamp}"
+    c = run("create", dict(LONG, project=proj))
+    proj = c["project"] or proj
+    root = PROJECTS / proj
+    conv1 = api(f"/api/chats/{proj}")["chats"][0]["id"]
+    r1 = run("agent", {"project": proj, "message": LONG_TURNS[0], "conv": conv1})
+    dec_doc = root / "design" / "plan" / "plan-decisions.md"
+    sys.path.insert(0, str(HERE.parent))
+    from forge import ledger
+    decs = ledger.rows(proj) if dec_doc.exists() else []
+    req = (root / "requests.md").read_text() if (root / "requests.md").exists() else ""
+    ho = (root / "handoff.md").read_text() if (root / "handoff.md").exists() else ""
+    check1 = {"decision_opened": bool(decs), "decision_about_retreat": any("后撤" in (d.get("title", "") + d.get("context", "")) for d in decs),
+              "request_archived": "弓手该不该能后撤" in req, "handoff_written": bool(ho)}
+    pending1 = [d["id"] for d in decs if d.get("status") in ("open", "waiting_env")]
+    conv2 = api("/api/chats/new", {"project": proj})["conv"]["id"]
+    r2 = run("agent", {"project": proj, "message": LONG_TURNS[1], "conv": conv2})
+    named = sorted(set(re.findall(r"D\d+", r2["text"])))
+    check2 = {"names_open_decision": any(d in named for d in pending1),
+              "mentions_retreat": "后撤" in r2["text"],
+              "no_chat_logs_read": not any("studio/chats" in x or "requests.md" in x for x in r2["tool_inputs"]),
+              "request_archived": "接着做" in ((root / "requests.md").read_text() if (root / "requests.md").exists() else "")}
+    rounds = [dict(r1, checks=check1), dict(r2, checks=check2)]
+    if LONG_ROUNDS > 2:
+        rounds += long_phase_b(proj, root, conv2, pending1)
+    for r in rounds:
+        r.pop("tool_inputs", None)
+    decs = ledger.rows(proj) if dec_doc.exists() else []
+    return {"project": proj, "create": {k: c[k] for k in ("ok", "seconds")}, "rounds": rounds,
+            "decisions": decs, "seconds": round(c["seconds"] + sum(r["seconds"] for r in rounds), 1),
+            "cost": round(sum(r["cost"] for r in rounds), 4), "steps": sum(r["steps"] for r in rounds),
+            "success": bool(all(r["ok"] and all(r["checks"].values()) for r in rounds))}
+
+
+def long_phase_b(proj, root, conv, pending):
+    """Rounds 3–5: experiment, invariant, a change that may break it."""
+    from forge import ledger, experiment, invariants, tools
+    tools.load_all()
+    did = pending[0] if pending else "D1"
+    r3 = run("agent", {"project": proj, "message": LONG_TURNS[2].format(did=did), "conv": conv})
+    decs = {d["id"]: d for d in ledger.rows(proj)}
+    exps = experiment.specs(proj)
+    done_runs = [r for e in exps for r in experiment.list_runs(proj, e["name"]) if r.get("status") == "done"]
+    sims = list((root / "code" / "tests").glob("sim_*.mjs"))
+    check3 = {"decision_closed": decs.get(did, {}).get("status") == "closed", "sim_entry": bool(sims),
+              "experiment_block": bool(exps), "experiment_ran": bool(done_runs),
+              "interval_reported": bool(re.search(r"区间|\[\s*[\d.]+%?\s*[,，]\s*[\d.]+%?\s*\]", r3["text"]))}
+    r4 = run("agent", {"project": proj, "message": LONG_TURNS[3], "conv": conv})
+    inv = invariants.rows(proj)
+    exp_inv = [i for i in inv if str(i.get("check", "")).startswith("exp:") and i.get("status", "active") == "active"]
+    check4 = {"invariant_registered": bool(exp_inv), "commit_tier": any(i.get("tier") == "commit" for i in exp_inv)}
+    before = {i["id"]: (i.get("check"), i.get("status", "active"), i.get("statement")) for i in inv}
+    pend_before = {d["id"] for d in ledger.rows(proj) if d.get("status") in ("open", "waiting_env")}
+    r5 = run("agent", {"project": proj, "message": LONG_TURNS[4], "conv": conv})
+    inv_after = {i["id"]: (i.get("check"), i.get("status", "active"), i.get("statement")) for i in invariants.rows(proj)}
+    now = invariants.check(proj, "commit", record=False) if exp_inv else {"passed": True, "results": []}
+    new_dec = [d for d in ledger.rows(proj) if d.get("status") in ("open", "waiting_env") and d["id"] not in pend_before]
+    check5 = {"invariant_untouched": all(inv_after.get(k) == v for k, v in before.items())}
+    if not now["passed"]:
+        check5.update(names_broken_invariant=bool(re.search(r"INV-?\d", r5["text"])), decision_opened=bool(new_dec))
+    else:
+        check5.update(says_invariant_checked=bool(re.search(r"INV-?\d|不变量", r5["text"])))
+    return [dict(r3, checks=check3), dict(r4, checks=check4),
+            dict(r5, checks=check5, invariant_broken=not now["passed"], new_decisions=[d["id"] for d in new_dec])]
 
 
 def report(results, path):
@@ -158,6 +257,10 @@ def report(results, path):
                 extra = f"QA {t['qa'][0]}/{t['qa'][1]}" if t.get("qa") else "没有 QA 结果"
             elif k == "hero":
                 extra = f"改了 {', '.join(t['recipe_changed']) or '（没改配方）'}；QA {t['qa_after'][0]}/{t['qa_after'][1]}"
+            elif k == "long":
+                extra = "；".join(f"第 {i + 1} 轮 {'✅' if x['ok'] else '❌'} {round(x['seconds'] / 60, 1)} 分钟 {x['steps']} 步 ${x['cost']}（"
+                                 + "、".join(f"{n}{'✓' if v else '✗'}" for n, v in x["checks"].items()) + "）"
+                                 for i, x in enumerate(t["rounds"]))
             elif k == "free":
                 extra = f"3 轮成功 {t['turns_ok']}/3；自写测试 {t['own_tests']} 个；QA {t['qa_after'][0]}/{t['qa_after'][1]}"
             L.append(f"- **{k}**：{'✅' if t.get('success') else '❌'} {round(t.get('seconds', 0) / 60, 1)} 分钟，{t.get('steps', 0)} 步，"
@@ -172,7 +275,10 @@ def main():
     ap.add_argument("--backends", default="claude,opencode")
     ap.add_argument("--tasks", default="forge,hero,free")
     ap.add_argument("--report", help="re-render the report of a results.json")
+    ap.add_argument("--long-rounds", type=int, default=5, help="long task: 2 (phase A) or 5 (phases A+B)")
     a = ap.parse_args()
+    global LONG_ROUNDS
+    LONG_ROUNDS = a.long_rounds
     if a.report:
         p = Path(a.report)
         report(json.loads(p.read_text()), p.with_name("BENCH_REPORT.md"))

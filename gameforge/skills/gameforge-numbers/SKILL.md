@@ -82,3 +82,5 @@ Every spec takes `targets` (bands `[lo, hi]`); `profiles` default to three playe
 Benchmarks the presets follow: power/exp XP curves (Diablo, RuneScape style), Machinations sources/pools/converters/drains,
 soft + hard pity with 50/50 guarantee (the common mobile gacha pattern, ~1.6 % effective top rate), coupon-collector loot
 with bad-luck protection, sawtooth difficulty pacing with relief beats and a final peak.
+
+A ```sim block with `kind=game` is not a numbers simulation: it is an experiment that plays the real web game logic with bots (experiment_run, skill gameforge-experiment). numbers_sim ignores it.

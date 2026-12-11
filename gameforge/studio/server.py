@@ -24,6 +24,9 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   POST /api/library/{suggest|add|dismiss|update|remove}   library edits (add copies files and recipe in)
   POST /api/library/use {id, project, overwrite?}   job: snapshot, copy the item and its recipe in, re-import
   GET  /api/library/docs                  every project's design docs, grouped by project (read live)
+  GET  /api/probe                         AIGC 探针: every card, status counts, weekly briefs, current gaps
+  POST /api/probe/{add|scan|update|brief|pick|convert}   探针 actions (add a link/keyword, scan GitHub+HN, edit a card,
+                                          write the weekly brief, mark ticked cards 待深挖, open a case study)
   GET  /api/design/raw?project=&path=     a design doc's full text, for the whole-doc editor
   POST /api/design/doc {project, path, text}   job: snapshot, save the doc, lint, then the craftsman gets the diff and builds it
   POST /api/design/table {project, path, index, table, rows}   job: snapshot, rewrite one ```data block, lint, export, rebuild
@@ -31,8 +34,10 @@ Serves the landing page at / (web/landing.html), the workshop single-page app at
   POST /api/agent {project, message, conv, module}   a turn in one conversation, optionally bound to a module
   GET  /api/chats/<p>[/<id>]              the project's conversations / one conversation's logged chat events
   POST /api/chats/{new, rename, bind, delete} {project, id, title, module}
+  GET  /api/decisions/<p>                 the decisions waiting for the user (待你决定); answers go in as 【答复 Dxx】 messages
   GET  /api/memory/<p>; POST /api/memory {project, text}; /api/memory/note {project, text, kind}; /api/memory/forget
   GET  /api/modules/<p>                   modules with their docs, tables, assets, code; POST /api/modules/enable
+  GET  /api/styles?platform=             art styles the workshop can make (forge/art_style.py); POST /api/style {project, style}
   GET  /api/code?project=&path=           a code/ file, read-only, for the module page
   GET  /api/blueprints[/<id>]             设计图纸 library; POST /api/blueprint/save {project, module} (job),
        /api/blueprint/apply {project, id} (job), /api/blueprint/remove {id}
@@ -76,10 +81,22 @@ import workbench as WB  # noqa: E402
 from forge import library as LIBR  # noqa: E402
 from forge import modules as MODS  # noqa: E402
 from forge import memory as MEM  # noqa: E402
+from forge import ledger as LEDGER, collab as COLLAB  # noqa: E402
 from forge import blueprints as BP  # noqa: E402
+from forge import art_style as ART  # noqa: E402
+from forge import probe as PROBE  # noqa: E402
 import chats as CH  # noqa: E402
 
 forge_tools.load_all()
+
+
+def code_mtime():
+    """Newest change time of the panel's Python code: a server started before a pull keeps serving the old routes."""
+    return max((f.stat().st_mtime for d in (HERE, GF / "forge") for f in d.glob("*.py")), default=0.0)
+
+
+STARTED_AT = time.time()
+CODE_AT_START = code_mtime()
 
 # ---------------------------------------------------------------- events + state
 
@@ -126,6 +143,7 @@ def level_of(xp):
 
 
 JOB_CONV = {}      # job → (project, conversation id) for craftsman turns: their chat events are kept per conversation
+DONE = {}          # job → its agent_done event data (did the turn fail or get stopped), for the handoff
 
 
 def emit(job, typ, **data):
@@ -139,6 +157,10 @@ def emit(job, typ, **data):
         EV_COND.notify_all()
     if conv and typ in CH.CHAT_TYPES:
         CH.log(conv[0], conv[1], ev)
+    if typ == "agent_tool":                      # the busy receipt and status bar say what the craftsman is doing now
+        CURRENT["step"] = (data.get("name", ""), data.get("file", ""), time.time())
+    elif typ == "agent_done":
+        DONE[job] = data
     return ev
 
 
@@ -307,6 +329,13 @@ def project_view(p):
     v["design"] = docs
     v["column_options"] = column_options(p)
     v["platform"] = v["manifest"].get("platform", "godot")
+    sid = ART.get(p)
+    v["art_style"] = {"id": sid, "label": ART.STYLES[sid]["label"], "icon": ART.STYLES[sid]["icon"]} if sid else None
+    try:                                         # project invariants (phase B): the head shows「守住不变量」when any
+        from forge import invariants as INVS
+        v["invariants"] = sum(1 for r in INVS.rows(p) if r.get("status", "active") == "active")
+    except Exception:
+        v["invariants"] = 0
     if v["platform"] == "web" and (root / "web" / "index.html").exists():
         v["play_url"] = f"/play/{p}/"
     v["exports"] = exports_of(p)
@@ -376,7 +405,7 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
     m = manifest(project)
     plat = m.get("genre") == "platformer"
     if not planned:
-        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps])
+        emit(job, "plan", project=project, stages=[{"id": a, "name": b, "desc": c} for a, b, c in STAGES if a in steps or (a == "qa" and "invariants" in steps)])
     if "concept" in steps:
         emit(job, "stage", stage="concept", state="run")
         for c in created or [x["path"] for x in project_view(project)["design"]]:
@@ -462,6 +491,17 @@ def run_build(job, project, steps=("concept", "art", "audio", "levels", "design"
         imp = call("godot_import", project=project)
         emit(job, "item", stage="engine", kind="import", name="导入资源", ok=imp["check"]["passed"], files=imp["copied"])
         emit(job, "stage", stage="engine", state="done")
+    if "invariants" in steps:                      # every invariant, slow ones included (the head's button)
+        emit(job, "stage", stage="qa", state="run")
+        from forge import invariants as INVS
+        res = INVS.check(project, "all")
+        for x in res["results"]:
+            emit(job, "gate", stage="qa", gate=f"不变量 {x['id']}", ok=x["ok"] is not False, skipped=x["ok"] is None,
+                 detail=f"{x['statement']}：{x['detail']}" + (f"（证据 {x['evidence']}）" if x["evidence"] else ""), seconds=0,
+                 criteria=[x["statement"]], process=[f"{x['tier']} 级，invariant_check"], items=[])
+        if not res["results"]:
+            emit(job, "log", text="还没有登记项目不变量：结论被接受后让工匠用 invariant_add 登记")
+        emit(job, "stage", stage="qa", state="done", passed=res["passed"])
     if "qa" in steps:
         emit(job, "stage", stage="qa", state="run")
 
@@ -827,14 +867,35 @@ def job_agent(job, req):
     CURRENT["conv"], CURRENT["module"] = (p, cid), mid
     CURRENT["display"] = req.get("display") or req["message"]
     CH.touch(p, cid, req.get("display") or req["message"])
+    shown = (req.get("display") or req["message"]).strip()
+    try:                                         # the user's own words, kept in git and out of rollbacks
+        COLLAB.request_log(p, shown, conv.get("title", ""), mid or "",
+                           "面板生成（只存显示文本）" if req.get("display") and req["display"] != req["message"] else "")
+    except Exception as e:
+        emit(job, "log", text=f"需求原文没存上：{e}")
     before = snapshot(job, p, "对话前的状态", "base")
+    t_start = COLLAB._now()
+    pend_before = {r["id"]: r.get("status") for r in LEDGER.rows(p)}
     since = LIBR._now()
     prompt = load_prompt("pro" if m.get("genre") == "custom" else "agent")
     code_rules = load_prompt("code_web" if m.get("platform") == "web" else "code_godot").format(p=p)
     system = prompt.format(p=p, title=m.get("title"), genre=m.get("genre"), code_rules=code_rules)
+    look = ART.for_prompt(p)
+    if look:
+        system += "\n\n## 美术风格（资产方案的主要依据，风格圣经 design/content/art-style.md）\n" + look
     mem = MEM.for_prompt(p)
     system += ("\n\n## 项目记忆（所有会话共用，来自 projects/" + p + "/memory.md）\n" + mem) if mem else \
         ("\n\n## 项目记忆\n还没有。用户说出长期有效的偏好、决定或约定时，用 memory_note 记下来。")
+    pend = LEDGER.for_prompt(p)
+    if pend:
+        system += ("\n\n## 未决事项（决策台账 design/plan/plan-decisions.md，等用户拍板）\n" + pend +
+                   "\n用户的消息以【答复 Dxx】开头时，服务端已按答复关闭了那条决策：照答复去做，答复是长期规则时再 memory_note。")
+    backend = "opencode" if AB.load()["backend"] == "opencode" else "claude"
+    if not sess_get(p, backend):                 # a new chat, or its backend session was reset: start from the handoff
+        ho = COLLAB.handoff_for_prompt(p)
+        if ho:
+            system += ("\n\n## 上次交接（projects/" + p + "/handoff.md，新会话第一轮才给）\n" + ho +
+                       "\n用户说「接着做」时从这里接上；不用翻聊天记录。")
     msg = (module_prefix(p, mid) + req["message"]) if mid else req["message"]
     try:
         run_agent(job, p, msg, system, resume=True)
@@ -848,8 +909,43 @@ def job_agent(job, req):
     after = snapshot(job, p, disp.splitlines()[0][:60] if disp else "工匠的改动", "turn")
     if after:
         emit(job, "snapshot", project=p, id=after, before=before, changed=after != before)
+    try:
+        write_handoff(job, p, conv.get("title", ""), disp, before, after, pend_before, t_start)
+    except Exception as e:                       # the handoff is a convenience: never fail a turn because of it
+        emit(job, "log", text=f"交接没写上：{e}")
+    if LEDGER.list_(p) or pend_before:
+        emit(job, "decisions", project=p, pending=len(LEDGER.list_(p)))
     JOB_CONV.pop(job, None)
     gain(job, "agent")
+
+
+def write_handoff(job, p, conv_title, ask, before, after, pend_before, t_start):
+    """Server-side handoff skeleton after a turn that changed files or decisions, or failed / was stopped.
+    Pure question-and-answer turns leave the last handoff as it is."""
+    files = []
+    if after and before and after != before:
+        files = [f["file"] for f in HIST.diff(PROJECTS / p, after)["files"]]
+    pend_after = {r["id"]: r.get("status") for r in LEDGER.rows(p)}
+    done = DONE.pop(job, {}) or {}
+    result = "被用户停下" if done.get("stopped") else "出错，没做完" if done.get("error") else "完成"
+    if not files and pend_after == pend_before and result == "完成":
+        return None
+    return COLLAB.handoff_write(p, conv=conv_title, ask=ask, files=files, result=result,
+                                decisions=LEDGER.for_prompt(p), since=t_start)
+
+
+def receipt():
+    """What a message sent while the craftsman is busy gets back at once, without asking a model."""
+    job = CURRENT.get("job")
+    if not job:
+        return None
+    secs = int(time.time() - CURRENT.get("t0", time.time()))
+    step = CURRENT.get("step")
+    what = {"agent": "工匠在做上一条", "forge": "炉子在开新项目", "rebuild": "在重新构建"}.get(job.split("-")[0], "在处理上一件事")
+    txt = f"收到，已排队：前面还有 {JOBS.qsize() + 1} 件（含正在做的）。{what}，已经跑了 {secs // 60} 分 {secs % 60} 秒"
+    if step and step[2] >= CURRENT.get("t0", 0):
+        txt += f"；最近一步：{step[0]}{(' ' + step[1].split('/')[-1]) if step[1] else ''}（{int(time.time() - step[2])} 秒前）"
+    return txt + "。做完会接着处理你这条；要改方向可以先按 ■ 停下。"
 
 
 def job_rollback(job, req):
@@ -1008,6 +1104,12 @@ def job_create(job, req):
     r = call("project_new", project=project, title=title, title_en=req.get("title_en") or title, genre="custom",
              platform=req.get("platform") or "godot", brief=req.get("brief", ""), tagline=req.get("brief", "")[:14], tagline_en=req.get("title_en") or title)
     badge(job, "first_spark")
+    if req.get("art_style") and str(req["art_style"]) not in ART.NONE:
+        try:
+            st = ART.set_style(project, str(req["art_style"]))
+            emit(job, "log", text=f"美术风格：{st['label']}" + (f"（{st['note']}）" if st.get("note") else ""))
+        except ValueError as e:
+            emit(job, "log", text=f"风格没设上：{e}")
     run_build(job, project, created=r["created"])
     gain(job, "project", why="新的创作项目")
     return project
@@ -1096,7 +1198,7 @@ def job_bpapply(job, req):
 def worker():
     while True:
         kind, job, req = JOBS.get()
-        CURRENT["job"] = job
+        CURRENT["job"], CURRENT["t0"], CURRENT["step"] = job, time.time(), None
         emit(job, "job_start", kind=kind, req=req)
         t0 = time.time()
         try:
@@ -1172,6 +1274,9 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self._safe(PROJECTS / parts[0] / "playtest" / "kit", parts[1] or "index.html")
+        if path == "/api/styles":
+            qs = parse_qs(u.query)
+            return self._json({"styles": ART.catalog(qs.get("platform", [None])[0] or None)})
         if path == "/api/projects":
             ps = sorted((d.name for d in PROJECTS.iterdir() if d.is_dir() and not d.name.startswith(".")),
                         key=lambda p: -project_card(p)["updated"])
@@ -1197,6 +1302,14 @@ class H(BaseHTTPRequestHandler):
                                "projects": [{"id": x, "title": manifest(x).get("title", x)} for x in ps if (PROJECTS / x / "project.json").exists()]})
         if path == "/api/library/docs":
             return self._json({"projects": LIBR.docs()})
+        if path == "/api/health":                      # the page warns when this process predates the code on disk
+            return self._json(health())
+        if path == "/api/probe":
+            try:
+                return self._json(PROBE.overview())
+            except Exception as e:                   # say why, so the 探针 page can show it instead of a bare failure
+                traceback.print_exc()
+                return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
         if path == "/api/blueprints":
             return self._json({"blueprints": [bp_view(b) for b in BP.items()], "modules": MODS.INFO})
         if path.startswith("/api/blueprints/"):
@@ -1205,7 +1318,7 @@ class H(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._json({"error": str(e)}, 404)
             return self._json({**bp_view(b), "readme": b["readme"]})
-        if path.startswith(("/api/chats/", "/api/memory/", "/api/modules/")):
+        if path.startswith(("/api/chats/", "/api/memory/", "/api/modules/", "/api/decisions/")):
             parts = path.split("/")[3:]
             p = parts[0] if parts else ""
             if not re.fullmatch(r"[a-z0-9_]+", p) or not (PROJECTS / p).is_dir():
@@ -1217,7 +1330,10 @@ class H(BaseHTTPRequestHandler):
                     running = next((c for j, (pp, c) in JOB_CONV.items() if pp == p), None)
                     return self._json({"chats": conversations(p), "running": running})
                 if path.startswith("/api/memory/"):
-                    return self._json({"text": MEM.read(p), "entries": MEM.entries(p), "path": f"projects/{p}/memory.md"})
+                    return self._json({"text": MEM.read(p), "entries": MEM.entries(p), "path": f"projects/{p}/memory.md",
+                                       "stats": MEM.stats(p)})
+                if path.startswith("/api/decisions/"):
+                    return self._json({"pending": LEDGER.list_(p), "all": len(LEDGER.rows(p)), "doc": LEDGER.REL})
                 return self._json(MODS.overview(p))
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
@@ -1259,7 +1375,9 @@ class H(BaseHTTPRequestHandler):
             return self._json({**level_of(S["xp"]), "xp": S["xp"], "badges": [{"key": k, "title": BADGES[k][0], "desc": BADGES[k][1],
                                                                                  "icon": BADGES[k][2]} for k in S["badges"] if k in BADGES],
                                "all_badges": [{"key": k, "title": v[0], "desc": v[1], "icon": v[2]} for k, v in BADGES.items()],
-                               "busy": CURRENT["job"], "queued": JOBS.qsize(), "last_seq": len(EVENTS)})
+                               "busy": CURRENT["job"], "queued": JOBS.qsize(), "last_seq": len(EVENTS),
+                               "busy_since": CURRENT.get("t0") if CURRENT["job"] else None,
+                               "step": (CURRENT.get("step") or [None])[0] if CURRENT["job"] else None})
         if path == "/api/settings":
             return self._json(AB.public())
         if path == "/api/opencode/status":
@@ -1334,7 +1452,14 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, KeyError) as e:
                 return self._json({"error": str(e)}, 400)
             return self.send_error(404)
-        if path.startswith(("/api/chats/", "/api/memory", "/api/modules/", "/api/blueprint/remove")):
+        if path.startswith("/api/probe/"):
+            try:
+                return self._json(probe_action(path[len("/api/probe/"):], req))
+            except (ValueError, KeyError) as e:
+                return self._json({"error": str(e)}, 400)
+            except Exception as e:                   # network trouble while fetching a link or scanning
+                return self._json({"error": f"{type(e).__name__}: {e}"}, 502)
+        if path.startswith(("/api/chats/", "/api/memory", "/api/modules/", "/api/blueprint/remove", "/api/style")):
             p = str(req.get("project", ""))
             try:
                 if path == "/api/blueprint/remove":
@@ -1359,6 +1484,8 @@ class H(BaseHTTPRequestHandler):
                     return self._json(MEM.note(p, str(req.get("text", "")), str(req.get("kind", "fact"))))
                 if path == "/api/memory/forget":
                     return self._json(MEM.forget(p, str(req.get("match", ""))))
+                if path == "/api/style":
+                    return self._json(ART.set_style(p, str(req.get("style", ""))))
                 if path == "/api/modules/enable":
                     return self._json({"enabled": MODS.enable(p, str(req.get("module", "")), req.get("on", True) is not False)})
             except ValueError as e:
@@ -1426,9 +1553,45 @@ class H(BaseHTTPRequestHandler):
         if kind in ("agent", "rebuild", "export", "rollback", "workbench", "table", "libuse", "docedit", "bpsave", "bpapply") and not (PROJECTS / str(req.get("project", ""))).is_dir():
             return self._json({"error": "no such project"}, 404)
         job = f"{kind}-{int(time.time() * 1000) % 10 ** 8}"
+        closed = []
+        if kind == "agent":                      # answers from the 待你决定 cards close their decisions right away
+            try:
+                closed = LEDGER.apply_replies(req["project"], str(req.get("message", "")))
+            except Exception:
+                closed = []
+        busy = receipt() if kind == "agent" else None
         JOBS.put((kind, job, req))
         emit(job, "queued", kind=kind, position=JOBS.qsize())
-        return self._json({"job": job})
+        if closed:
+            emit(job, "decisions", project=req["project"], pending=len(LEDGER.list_(req["project"])), closed=closed)
+        return self._json({"job": job, "receipt": busy, "closed": closed})
+
+
+def health():
+    now = code_mtime()
+    return {"ok": True, "started": STARTED_AT, "stale": now > CODE_AT_START + 1, "pid": os.getpid()}
+
+
+def probe_action(act, req):
+    """The 探针 page's actions; each returns what the page redraws from."""
+    if act == "add":
+        ref = str(req.get("ref", "")).strip()
+        if not ref:
+            raise ValueError("贴一个链接或输入关键词")
+        r = PROBE.add(ref, str(req.get("note", "")))
+        return {"card": r} if "key" in r else {"scan": r}
+    if act == "scan":
+        return {"scan": PROBE.scan(days=int(req.get("days", 7)), limit=int(req.get("limit", 8)))}
+    if act == "update":
+        return {"card": PROBE.update(str(req.get("id", "")), req.get("status"), req.get("scores"), req.get("highlight"),
+                                     req.get("kind"), req.get("note"), req.get("code_native"))}
+    if act == "brief":
+        return {"brief": PROBE.brief(int(req.get("days", 7)), int(req.get("top", 15)))}
+    if act == "pick":
+        return PROBE.pick([str(i) for i in req.get("ids") or []])
+    if act == "convert":
+        return PROBE.convert(str(req.get("id", "")), str(req.get("hook", "")))
+    raise ValueError(f"unknown probe action {act}")
 
 
 def main():

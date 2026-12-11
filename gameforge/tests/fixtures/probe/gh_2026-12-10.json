@@ -1,0 +1,95 @@
+{
+ "_note": "Real GitHub search results (api.github.com/search/repositories), fetched 2026-12-10 for the probe's scoring check. Public metadata only; topics folded into description.",
+ "items": [
+  {
+   "full_name": "StarKnightt/fjord-flight",
+   "html_url": "https://github.com/StarKnightt/fjord-flight",
+   "description": "An endless cinematic seaplane flight through Norwegian fjords in the browser, built by Claude Sonnet Next. All code: no images, no 3D models, no audio files. claude procedural threejs webgpu",
+   "topics": [],
+   "stargazers_count": 31,
+   "forks_count": 1,
+   "created_at": "2026-12-02T08:00:41Z",
+   "pushed_at": "2026-12-06T18:27:56Z",
+   "license": {
+    "spdx_id": "MIT"
+   },
+   "homepage": "https://starknightt.github.io/fjord-flight/",
+   "language": "HTML"
+  },
+  {
+   "full_name": "hxtnv/citygen",
+   "html_url": "https://github.com/hxtnv/citygen",
+   "description": "Procedural town and city generator for three.js: street networks, junctions, sidewalks, lane markings, blocks and buildings from one seed. No assets. city-generation city-generator gamedev generative procedural-cities procedural-city procedural-generation road-network road-networks three-js threejs typescript webgl webgl-game",
+   "topics": [],
+   "stargazers_count": 18,
+   "forks_count": 1,
+   "created_at": "2026-11-25T20:11:27Z",
+   "pushed_at": "2026-11-29T19:23:03Z",
+   "license": {
+    "spdx_id": "MIT"
+   },
+   "homepage": "https://hxtnv.github.io/citygen/",
+   "language": "TypeScript"
+  },
+  {
+   "full_name": "Noniv/atlantis",
+   "html_url": "https://github.com/Noniv/atlantis",
+   "description": "A procedural Atlantis you can fly through in the browser: a marble garden city with crystal towers, canals and mountains at golden hour. One 95 KB HTML file with no images, models or libraries, rendered with WebGPU. Built with Claude Code. ",
+   "topics": [],
+   "stargazers_count": 166,
+   "forks_count": 34,
+   "created_at": "2026-11-21T13:41:19Z",
+   "pushed_at": "2026-11-21T14:44:54Z",
+   "license": {
+    "spdx_id": "MIT"
+   },
+   "homepage": "https://noniv.github.io/atlantis/",
+   "language": "JavaScript"
+  },
+  {
+   "full_name": "op7418/guizang-game-skill",
+   "html_url": "https://github.com/op7418/guizang-game-skill",
+   "description": "歸藏 Game Skill：让 AI 从零做出能在浏览器里玩的 3D 动作游戏，附可玩演示《雾锁山门》。Agent skill for Claude Code / Codex that builds a playable browser 3D action game with AI-generated assets (three.js, single-HTML). Playable demo included. 3d-game action-game agent-skills ai-agents ai-generated browser-game claude-code claude-skills codex game-development gamedev html5-game threejs tripo vibe-coding webgl wuxia",
+   "topics": [],
+   "stargazers_count": 575,
+   "forks_count": 89,
+   "created_at": "2026-11-11T16:28:54Z",
+   "pushed_at": "2026-11-11T18:22:31Z",
+   "license": {
+    "spdx_id": "AGPL-3.0"
+   },
+   "homepage": "https://op7418.github.io/guizang-game-skill/",
+   "language": "JavaScript"
+  },
+  {
+   "full_name": "govizlora/oyn",
+   "html_url": "https://github.com/govizlora/oyn",
+   "description": "WebGPU UI library for React and native HTML. Add tactile Ceramic Button and Tabs components with the shadcn CLI, or apply shader materials to your own controls. Includes CSS fallbacks. component-library dom graphics-programming react react-components shadcn-registry shadcn-ui shaders typescript ui-components webgpu wgsl",
+   "topics": [],
+   "stargazers_count": 11,
+   "forks_count": 0,
+   "created_at": "2026-11-24T03:09:08Z",
+   "pushed_at": "2026-12-09T03:52:29Z",
+   "license": {
+    "spdx_id": "MIT"
+   },
+   "homepage": "https://oyn.dev",
+   "language": "TypeScript"
+  },
+  {
+   "full_name": "ChetasLua/pelican-ride",
+   "html_url": "https://github.com/ChetasLua/pelican-ride",
+   "description": "pelican.ride -- a 100% pure-code, zero-asset, pure-ASCII 3D SDF raymarched pelican on a bicycle rendered in a single <pre> ascii creative-coding javascript raymarching sdf single-file",
+   "topics": [],
+   "stargazers_count": 114,
+   "forks_count": 8,
+   "created_at": "2026-11-20T17:28:24Z",
+   "pushed_at": "2026-11-20T17:28:32Z",
+   "license": {
+    "spdx_id": "MIT"
+   },
+   "homepage": "https://chetaslua.github.io/pelican-ride/",
+   "language": "HTML"
+  }
+ ]
+}

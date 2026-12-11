@@ -5,6 +5,9 @@ description: Make low-poly 3D props (trees, rocks, houses, crystals, mushrooms o
 
 # Low-poly and other styles (gameforge)
 
+If the project has an art style (`art_style` in project.json), only use the tools it lists — skill gameforge-art-style;
+run `art_style_check` after each batch.
+
 ## lowpoly_render (local)
 `forge.sh lowpoly_render project=<p>` renders the built-in outdoor kit; `recipe=<file.json>` renders one model.
 Recipe: `{"name", "seed", "parts": [{"shape": cyl|cone|sphere|box|prism, "r","r2","h","sides","subdiv","size",

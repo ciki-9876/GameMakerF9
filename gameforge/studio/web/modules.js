@@ -97,7 +97,7 @@ ProjectView.prototype.modViz = function (m) {
       const nums = Object.entries(r).filter(([k, x]) => typeof x === "number" && k !== t.key).slice(0, 6);
       const tag = r.type || r.kind || r.rarity || r.ai || "";
       return h("div", { class: "rowcard" + (tag ? " t-" + String(tag).replace(/\W/g, "") : "") },
-        a?.preview ? h("img", { class: "px", src: a.preview, loading: "lazy" }) : h("div", { class: "rc-ico" }, m.icon),
+        a?.sprite?.anims?.length ? spriteCanvas(a.sprite, 80) : a?.preview ? h("img", { class: "px", src: a.preview, loading: "lazy" }) : h("div", { class: "rc-ico" }, m.icon),
         h("b", {}, label(r)), h("span", { class: "rc-id" }, r[t.key] + (tag ? " · " + tag : "")),
         nums.length ? h("div", { class: "rc-stats" }, nums.map(([k, x]) => h("span", {}, h("i", {}, k), x))) : null);
     }));
@@ -119,7 +119,7 @@ ProjectView.prototype.modViz = function (m) {
     const langs = Object.keys(t.rows[0] || {}).filter((k) => k !== t.key);
     return h("div", { class: "langbars" }, h("div", { class: "note s" }, `界面文字 ${t.rows.length} 条`), langs.map((l) => {
       const n = t.rows.filter((r) => String(r[l] ?? "").trim()).length, pc = Math.round((n / Math.max(1, t.rows.length)) * 100);
-      return h("div", { class: "langbar" }, h("b", {}, l), h("div", { class: "bar" }, h("i", { style: { width: pc + "%" } })), h("span", {}, `${n}/${t.rows.length}`));
+      return h("div", { class: "langbar" }, h("b", {}, l), h("div", { class: "lbar" }, h("i", { style: { width: pc + "%" } })), h("span", {}, `${n}/${t.rows.length}`));
     }));
   }
   if (m.id === "tech") return h("div", { class: "note" }, `平台：${v.platform === "web" ? "网页（Canvas + ES 模块，不用打包）" : "Godot 4"} · 题材包：${v.genre || "—"} · 项目代码 ${m.code.length} 个文件（只有放在 code/ 里的是本项目自己的，其余来自共用核心和玩法包）`);
@@ -229,7 +229,7 @@ const CodeView = {
 
 /* ---- 项目记忆: shared by every conversation of the project, read by the craftsman every turn */
 const Memory = {
-  KINDS: { preference: "偏好", decision: "决定", convention: "约定", fact: "事实", todo: "待办" },
+  KINDS: { preference: "偏好", lesson: "教训", decision: "决定", convention: "约定", fact: "事实", todo: "待办" },
   async open(pv) {
     Sound.click();
     const { close, body } = Sheet.open("项目记忆", "所有会话共用：工匠每轮都会读。长期有效的偏好、决定、约定放这里；工匠也会自己记下你说过的这类事");
@@ -250,10 +250,39 @@ const Memory = {
       const raw = h("textarea", { class: "field rawedit mem", spellcheck: "false" }); raw.value = r.text;
       const rawBox = h("div", { class: "hidden" }, raw, h("div", { class: "row mt" }, h("span", { class: "note s grow" }, r.path),
         h("button", { class: "btn small hot", onclick: async () => { const x = await api.post("/api/memory", { project: pv.id, text: raw.value }); if (x.error) return toast("⚠️", "没保存", x.error); toast("🧠", "项目记忆已保存", `${x.entries} 条`); draw(); } }, "保存全文")));
-      body.replaceChildren(h("div", { class: "row memadd" }, kind, text, h("button", { class: "btn hot", onclick: add }, "记下")), ...list,
+      const st = r.stats || {};
+      const warn = st.over ? h("div", { class: "memwarn" }, h("b", {}, "🧹 该整理了"),
+        h("span", {}, `记忆有 ${st.chars} 字，超过了每轮能带上的 ${st.limit} 字：偏好、教训、决定始终完整带上，较早的 ${st.dropped} 条约定、事实或待办这轮没带上。把过时的删掉，或把几条合成一条。`)) : null;
+      body.replaceChildren(...[warn, h("div", { class: "row memadd" }, kind, text, h("button", { class: "btn hot", onclick: add }, "记下"))].filter(Boolean), ...list,
         h("button", { class: "btn small ghost mt", onclick: () => rawBox.classList.toggle("hidden") }, "编辑全文（Markdown）"), rawBox);
     };
-    draw();
+    draw().then(() => pv.chat?.loadDecisions?.());
+  },
+};
+
+/* ---- 待你决定: the project's decision ledger (design/plan/plan-decisions.md), shown above the chat while anything waits.
+   Answering sends a 【答复 Dxx】 message; the server closes the decision at once and the craftsman acts on the answer. */
+const Decisions = {
+  strip(chat, list) {
+    const n = list.length;
+    if (!n) return [];
+    const open = chat.decOpen ?? n <= 2;
+    const card = (d) => {
+      const reply = (text) => { chat.input.value = `【答复 ${d.id}】${text}`; chat.send(); };
+      const wait = d.status === "waiting_env";
+      return h("div", { class: "deccard" + (wait ? " wait" : "") },
+        h("div", { class: "dechd" }, h("span", { class: "decid" }, d.id), h("b", {}, d.title), wait ? h("i", { class: "tag" }, "等外部条件") : null),
+        d.context ? h("p", {}, d.context) : null,
+        d.recommend ? h("p", { class: "decrec" }, h("span", {}, "工匠建议"), d.recommend) : null,
+        wait && d.answer ? h("p", { class: "note s" }, `已答：${d.answer}`) : null,
+        h("div", { class: "decbtns" }, ...[
+          d.recommend && !wait ? h("button", { class: "btn small hot", title: `发送「【答复 ${d.id}】同意你的建议」`, onclick: () => reply(`同意你的建议：${d.recommend}`) }, "同意建议") : null,
+          ...(d.options || []).filter((o) => o !== d.recommend).map((o) => h("button", { class: "btn small", title: "选这个", onclick: () => reply(`选：${o}`) }, o.length > 18 ? o.slice(0, 17) + "…" : o)),
+          h("button", { class: "btn small ghost", title: "在输入框里写你的答复", onclick: () => { chat.input.value = `【答复 ${d.id}】`; chat.input.focus(); } }, "写回复")].filter(Boolean)));
+    };
+    return [h("button", { class: "dectoggle", onclick: () => { chat.decOpen = !open; chat.drawDecisions(); Sound.click(); } },
+      h("span", { class: "decdot" }), h("b", {}, `待你决定 ${n}`), h("span", {}, open ? "收起" : list.slice(0, 2).map((d) => d.id + " " + d.title).join(" · ")), h("i", {}, open ? "▴" : "▾")),
+    open ? h("div", { class: "declist" }, list.map(card)) : null].filter(Boolean);
   },
 };
 
@@ -263,7 +292,7 @@ const Blueprints = {
   saveFrom(pv, m) {
     const { close, body } = Sheet.open(`把「${m.name}」保存为设计图纸`, "工匠会读这个模块的文稿和代码，整理成能在别的项目复用的技术方案（代码 + 文稿 + 接入步骤 + 验证方法），存进图纸库");
     const what = [m.docs.length && `${m.docs.length} 篇文稿`, m.tables.length && `${m.tables.length} 张数据表`, m.code.length && `${m.code.length} 个代码文件`].filter(Boolean).join("、");
-    body.append(h("p", {}, `模块里现在有：${what || "—"}。`),
+    body.append(...[h("p", {}, `模块里现在有：${what || "—"}。`),
       m.code.length ? null : h("p", { class: "note" }, "这个项目的模块代码在共用玩法包里，工匠会把需要的文件原样复制进项目 code/ 再打包（行为不变）。"),
       h("p", { class: "note s" }, "这是一轮工匠任务，会出现在右边的对话里，可以随时停下；做完的图纸在“素材库 → 设计图纸”里。"),
       h("div", { class: "row mt" }, h("span", { class: "grow" }), h("button", { class: "btn", onclick: close }, "取消"),
@@ -272,7 +301,7 @@ const Blueprints = {
           if (r.error) return toast("⚠️", "没能开始", r.error);
           W.jobs[r.job] = pv.id; W.mine.add(r.job); close();
           toast("📐", "工匠开始画图纸", `「${m.name}」做完后会出现在图纸库`);
-        } }, "开始封装")));
+        } }, "开始封装"))].filter(Boolean));
   },
   render(wrap, o, bp) {
     const items = bp.blueprints || [], MODS = bp.modules || {};

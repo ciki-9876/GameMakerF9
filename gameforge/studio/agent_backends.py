@@ -24,7 +24,7 @@ except ImportError:
 
 HERE = Path(__file__).resolve().parent
 WORKSHOP = HERE.parent.parent
-CONF_DIR = Path.home() / ".config" / "gameforge"
+CONF_DIR = Path(os.environ.get("GAMEFORGE_CONF_DIR") or Path.home() / ".config" / "gameforge")   # a test server can have its own
 CONF = CONF_DIR / "studio.json"
 USAGE = HERE / "usage.jsonl"
 RUNTIME = HERE / ".runtime"

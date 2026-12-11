@@ -12,6 +12,9 @@ so the whole set stays consistent. Tools are available three ways (same code):
 - Python: `from forge import voxel, char, vfx, ui, env` (run with `~/PixelWorkbench/.venv/bin/python`)
 
 ## Style first
+If the project has an art style (`art_style` in project.json, a 美术风格 section in the instructions), follow it first —
+skill gameforge-art-style; run `art_style_check` after each batch.
+
 `style_show` → palette, named **ramps** (dark→light), light and projection. Colours in recipes are `"ramp:level"`,
 e.g. `"brown:2"`; shading moves along the ramp, so everything stays on-palette. One style per game
 (`gameforge/styles/<name>.json`); copy `ember.json` to start a new look (swap palette + ramps).
