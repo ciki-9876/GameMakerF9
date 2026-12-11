@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="gf-assets" content="rv.glb">
+<title>迁移测试 1 · 末路房车（彩绘 3D 工具包）</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#b89a6a;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+  canvas{display:block}
+  .panel{position:fixed;background:rgba(24,18,14,.84);color:#efe2c8;border:2px solid #efe2c8;box-shadow:4px 4px 0 rgba(0,0,0,.35);transform:skewX(-8deg);padding:8px 14px;font-weight:800;letter-spacing:.04em}
+  .panel > *{transform:skewX(8deg)}
+  #info{left:22px;top:18px;font-size:12px;line-height:1.7;font-weight:600} #info b{color:#f0a23c}
+  #fx{right:22px;top:18px;font-size:12px;line-height:1.7;font-weight:600} #fx .off{opacity:.4;text-decoration:line-through}
+  #hud{left:22px;bottom:20px;min-width:260px}
+  #hud .row{display:flex;align-items:center;gap:10px;font-size:12px;margin:3px 0}
+  #hud .bar{flex:1;height:10px;background:rgba(255,255,255,.15);border:1px solid #efe2c8} #hud .bar i{display:block;height:100%;background:#f0a23c}
+  #hud .big{font-size:38px;font-style:italic;line-height:1}
+  #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);color:#fff3d6;font-weight:900;font-size:22px;letter-spacing:.12em;text-shadow:2px 2px 0 #3a2414;opacity:0;transition:opacity .4s}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "gfkit/painted": "../../../gameforge/kits/three/painted.js"
+} }
+</script>
+</head>
+<body>
+<div id="info" class="panel"><div><b>W/S</b> 油门/刹车 · <b>A/D</b> 转向 · <b>空格</b> 手刹 · <b>E</b> 停稳后搜刮<br><b>V</b> 视角 · <b>P</b> 自动驾驶 · <b>R</b> 回到路上 · 天黑前开到加油站营地</div></div>
+<div id="fx" class="panel"><div id="fxl"></div></div>
+<div id="hud" class="panel"><div>
+  <div class="row"><span class="big" id="kmh">0</span><span>KM/H</span></div>
+  <div class="row">燃油 <div class="bar"><i id="fuel"></i></div></div>
+  <div class="row">物资 <b id="loot">0</b> · 第 <b id="day">17</b> 天 · 距营地 <b id="dist">—</b> m</div>
+</div></div>
+<div id="toast"></div>
+<script type="module">
+/*
+ * 迁移测试：只用 gameforge/kits/three/painted.js（从《Hill Pass Trail》复现里抽出的工具包），做一个和原作完全不同的题材：
+ * 末日荒原上开房车求生。本文件只写“内容”：地形与路的形状、房车模型、废车/加油站/电线杆等道具、搜刮与燃油玩法。
+ * 渲染器、后期（描边/油画笔触/泛光）、天空、树、草、PBR 贴图生成、载具操控、相机全部来自工具包。
+ */
+import { THREE, rng, fbm, sstep, canvasTex, createPainted, ridges, toon, pbrTexture, makePath, ribbon, heightField,
+  plantTrees, grassTufts, scatter, profileBody, slopePanel, wheel, mats, createDriver, chaseCam, fxKeys, loadGLB, vehicleFromGLB } from 'gfkit/painted';
+
+const Q = new URLSearchParams(location.search), frozen = Q.has('t') ? parseFloat(Q.get('t')) : null;
+const P = createPainted({ time: 'toxic', fov: 56, bloom: [0.3, 0.5, 1.35], ink: { near: 6, far: 110, amount: 0.8, lo: 0.06, hi: 0.16 }, envIntensity: 0.14 });
+const { scene, camera } = P;
+ridges(P, [[640, 110, 0xb59a78, 4], [480, 60, 0x9a8466, 9]]);           // 远处荒山：沙黄色
+
+// ================= 公路：一条穿过荒原的环形旧国道 =================
+const R = rng(1977), ctrl = [];
+for (let i = 0; i < 12; i++){ const a = i/12*Math.PI*2, r = 200 + (R()-0.5)*110; ctrl.push(new THREE.Vector3(Math.cos(a)*r*1.1, 0, Math.sin(a)*r*0.7)); }
+const road = makePath(ctrl, { heightAt: (u) => 6*Math.sin(u*Math.PI*2*2+0.4) + 3*Math.sin(u*Math.PI*2*5) });
+const ROAD_W = 9;
+function terrainH(x, z){ const n = road.nearest(x, z);
+  const dunes = (fbm(x*0.008, z*0.008, 4)-0.45)*34 + (fbm(x*0.06+3, z*0.06, 2)-0.5)*2.5;
+  const away = sstep(n.d, ROAD_W*0.5+2, 40), sink = 0.5*(1-sstep(n.d, ROAD_W*0.5+0.4, ROAD_W*0.5+2.5));
+  return { h: n.y - 0.08 - sink + (dunes + Math.min(25, Math.max(0, n.d-8)*0.06))*away, n }; }
+const groundAt = (x, z) => { const { h, n } = terrainH(x, z); return n.d < ROAD_W*0.5 ? n.y : h; };
+
+// 沥青：裂缝、褪色的黄线、补丁、沙土覆盖、油污水洼（工具包的 pbrTexture 只要求我写逐像素规则）
+const asphalt = pbrTexture({ w: 256, h: 1024, normal: 1.0, sample: (u, v, x, y) => {
+  const vv = v*4, grain = fbm(x*0.6, y*0.6, 2), big = fbm(u*5, vv*5, 4);
+  const crack = Math.pow(1 - Math.abs(fbm(u*14+1, vv*14, 3)*2 - 1), 48) * sstep(big, 0.38, 0.55);   // 树枝状裂缝
+  const lane = Math.abs(u-0.5) < 0.012 && (vv*8 % 1) < 0.55 ? 1 : 0;
+  const edgeLine = Math.abs(Math.abs(u-0.5)-0.43) < 0.01 ? 1 : 0;
+  const sand = sstep(Math.abs(u-0.5), 0.28, 0.5)*0.8 + sstep(fbm(u*3+5, vv*3, 3), 0.55, 0.7)*0.7;
+  const puddle = sstep(big + (1-Math.abs(u-0.5)*2)*0.05, 0.63, 0.66) * (1 - sand);
+  const patch = sstep(fbm(u*2+9, vv*2, 2), 0.62, 0.64);
+  let c = [0.20, 0.20, 0.21].map(k => k*(0.8 + grain*0.45));
+  if (patch) c = c.map(k => k*0.7);
+  const paint = Math.max(lane*0.75, edgeLine*0.6) * (0.4 + 0.6*sstep(fbm(x*0.3, y*0.3, 2), 0.35, 0.6));
+  c = c.map((k, i) => k*(1-paint) + [0.78, 0.62, 0.22][i]*paint);
+  c = c.map((k, i) => k*(1-Math.min(1, sand)) + [0.62, 0.50, 0.34][i]*Math.min(1, sand)*(0.85+grain*0.3));
+  c = c.map(k => k*(1-crack*0.75)*(1-puddle*0.5));
+  return { c, h: grain*0.18 - crack*0.7 + big*0.04 - puddle*0.08, r: 0.85 - puddle*0.8 - patch*0.05 }; } });
+P.scene.add(ribbon(road, ROAD_W, new THREE.MeshStandardMaterial({ ...asphalt, normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 6, polygonOffset: true, polygonOffsetFactor: -2 }), { uvPerMeter: 0.25 }));
+
+// 荒原：枯黄草地 → 沙土 → 风化岩
+scene.add(heightField({ size: 820, segs: 260, height: (x, z) => terrainH(x, z).h, color: (x, z, h) => {
+  const n = road.nearest(x, z), g = fbm(x*0.04, z*0.04, 3), sand = sstep(fbm(x*0.012+7, z*0.012, 3), 0.45, 0.62), rock = sstep(h - n.y, 12, 22);
+  let c = [0.50+g*0.12, 0.45+g*0.10, 0.25+g*0.05];
+  c = c.map((k, i) => k*(1-sand) + [0.70, 0.58, 0.40][i]*sand);
+  c = c.map((k, i) => k*(1-rock*0.8) + [0.55, 0.47, 0.40][i]*rock*0.8);
+  if (n.d < ROAD_W*0.5+1.4) c = [0.48, 0.40, 0.30];
+  return c; } }));
+
+// ================= 植被：工具包的树（枯树为主）+ 草丛 =================
+const kinds = [ { kind: 'dead', seed: 3, color: 0x4a3c32 }, { kind: 'dead', seed: 8, color: 0x5a4a3c }, { kind: 'pine', seed: 13, color: 0x5d6a3a }, { kind: 'bush', seed: 21, color: 0x8a8a4a }, { kind: 'broad', seed: 15, color: 0x9a8a3e } ];
+const lists = kinds.map(() => []); { const r = rng(77);
+  for (let k = 0; k < 900; k++){ const x = (r()-0.5)*760, z = (r()-0.5)*760, { h, n } = terrainH(x, z);
+    if (n.d < ROAD_W*0.5+3 || n.d > 180) continue; if (r() > 1.1 - n.d/120) continue;
+    const ki = r() < 0.45 ? (r()<0.5?0:1) : r() < 0.5 ? 3 : r() < 0.6 ? 2 : 4;
+    lists[ki].push([x, h, z, (ki===3 ? 1.2 : 0.75) + r()*0.6, r()*6.28]); } }
+const trees = plantTrees(P, kinds, lists);
+{ const r = rng(5), pts = [];
+  for (let k = 0; k < 9000; k++){ const i = r()*road.NS|0, p = road.at(i), s = road.side(i), sd = r()<0.5?-1:1, off = ROAD_W/2+0.6+Math.pow(r(),1.5)*12;
+    const x = p.x+s.x*sd*off+(r()-0.5)*2, z = p.z+s.z*sd*off+(r()-0.5)*2; pts.push([x, terrainH(x,z).h, z, 0.5+r()*0.7, r()*6.28]); }
+  grassTufts(P, pts, { color: 0xa89a52, flower: 0xd8b04a, flowerGlow: 0x3a2410, flowerRatio: 0.05, height: 0.8 }); }
+// 岩石
+{ const r = rng(9), L = []; for (let k = 0; k < 260; k++){ const x = (r()-0.5)*700, z = (r()-0.5)*700, { h, n } = terrainH(x, z); if (n.d < ROAD_W) continue; L.push([x, h, z, 0.6+r()*2.2, r()*6.28, 1, 0.55+r()*0.3, 1]); }
+  scatter(P, new THREE.DodecahedronGeometry(1, 0), toon({ color: 0x8a7a68 }), L); }
+
+// ================= 道具：电线杆、废车、路障、加油站营地 =================
+const props = new THREE.Group(); scene.add(props);
+{ // 倾斜的电线杆 + 下垂电线
+  const r = rng(12), poles = []; for (let i = 0; i < road.NS; i += 26){ const p = road.at(i), s = road.side(i), x = p.x+s.x*(ROAD_W/2+4), z = p.z+s.z*(ROAD_W/2+4); poles.push([x, groundAt(x,z), z, (r()-0.5)*0.18, (r()-0.5)*0.18]); }
+  const poleM = toon({ color: 0x4a3a2e }), wire = [];
+  for (const [x, y, z, tx, tz] of poles){ const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(tx, 0, tz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 9, 6).translate(0, 4.5, 0), poleM); const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.14), poleM); bar.position.y = 8.3;
+    g.add(pole, bar); g.traverse(o => o.castShadow = true); props.add(g); g.updateMatrixWorld(); wire.push(new THREE.Vector3(-1, 8.3, 0).applyMatrix4(g.matrixWorld), new THREE.Vector3(1, 8.3, 0).applyMatrix4(g.matrixWorld)); }
+  const wp = []; for (let i = 0; i < poles.length-1; i++) for (const s of [0, 1]){ const a = wire[i*2+s], b = wire[(i+1)*2+s]; if (a.distanceTo(b) > 40) continue;
+    for (let k = 0; k < 10; k++){ const t0 = k/10, t1 = (k+1)/10, f = t => a.clone().lerp(b, t).add(new THREE.Vector3(0, -Math.sin(t*Math.PI)*1.4, 0)); wp.push(...f(t0).toArray(), ...f(t1).toArray()); } }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); props.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x1c1612 })));
+}
+// 废弃轿车（同一套“轮廓挤出”建模法，生锈材质，无轮/歪斜）
+function wreck(seed){ const r = rng(seed), g = new THREE.Group(), rust = mats.rust(seed), glass = mats.glass();
+  const prof = [[-2.1,0.35],[-2.15,0.7],[-1.9,0.85],[-1.2,0.9],[-0.85,1.35],[0.6,1.38],[1.1,0.92],[2.05,0.8],[2.15,0.5],[2.1,0.35]];
+  g.add(profileBody(prof, 1.7, rust, { bevel: 0.06 }));
+  g.add(slopePanel(0.6, 1.38, 1.1, 0.92, 1.4, r() < 0.5 ? glass : rust)); g.add(slopePanel(-1.2, 0.9, -0.85, 1.35, 1.4, glass));
+  const w = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.32, 1.5), glass); w.position.set(0, 1.12, -0.12); g.add(w);
+  for (const [x, z] of [[0.8, 1.35], [-0.8, 1.35], [0.8, -1.3], [-0.8, -1.3]]) if (r() < 0.6){ const t = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.25, 14).rotateZ(Math.PI/2), mats.dark()); t.position.set(x, 0.3, z); g.add(t); }
+  g.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); return g; }
+const loot = [];  // 可搜刮的点：发光的油桶
+const canM = new THREE.MeshStandardMaterial({ color: 0xc8402a, roughness: 0.5, metalness: 0.3, emissive: 0x501008, emissiveIntensity: 0.4 });
+function jerrycan(){ const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.16), canM); b.position.y = 0.23; g.add(b);
+  const h = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 4, 8), mats.dark()); h.position.set(0.05, 0.5, 0); g.add(h);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.05, 32).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, opacity: 0.6, depthWrite: false })); ring.position.y = 0.05; g.add(ring); g.userData.ring = ring;
+  g.traverse(o => o.isMesh && (o.castShadow = true)); return g; }
+{ const r = rng(44); for (let i = 40; i < road.NS-20; i += 55 + (r()*40|0)){
+    const p = road.at(i), s = road.side(i), t = road.tan(i), sd = r()<0.5?-1:1, off = ROAD_W/2 + 1 + r()*5;
+    const w = wreck(100+i); const x = p.x+s.x*sd*off, z = p.z+s.z*sd*off; w.position.set(x, groundAt(x,z)+(r()<0.3?0.1:-0.05), z);
+    w.rotation.set((r()-0.5)*0.15, Math.atan2(t.x,t.z)+(r()-0.5)*1.2, r()<0.15 ? Math.PI*0.5 : (r()-0.5)*0.2); props.add(w);
+    if (r() < 0.75){ const c = jerrycan(), cx = x - s.x*sd*2.2, cz = z - s.z*sd*2.2; c.position.set(cx, groundAt(cx,cz), cz); c.rotation.y = r()*6; props.add(c); loot.push({ obj: c, taken: false, i }); } } }
+// 路障：混凝土块 + 横倒的油桶
+{ const r = rng(8), blocks = [], drums = []; for (let i = 15; i < road.NS; i += 90){ const p = road.at(i), s = road.side(i), t = road.tan(i);
+    for (let k = 0; k < 3; k++){ const sd = (k-1)*2.6 + (r()-0.5); const x = p.x+s.x*sd, z = p.z+s.z*sd; if (Math.abs(sd) < 1.5 && k===1) continue; blocks.push([x, groundAt(x,z), z, 1, Math.atan2(t.x,t.z)+(r()-0.5)*0.5]); }
+    for (let k = 0; k < 2; k++){ const off = ROAD_W/2+0.5+r()*2, sd = r()<0.5?-1:1; const x = p.x+s.x*sd*off, z = p.z+s.z*sd*off; drums.push([x, groundAt(x,z), z, 1, r()*6]); } }
+  scatter(P, new THREE.BoxGeometry(0.6, 0.8, 2.4).translate(0, 0.4, 0), toon({ color: 0xa8a090 }), blocks);
+  scatter(P, new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: 0x3a5a6a, roughness: 0.6, metalness: 0.4 }), drums); }
+// 营地：废弃加油站（雨棚 + 油泵 + 褪色招牌）+ 篝火
+const CAMP_I = Math.round(road.NS*0.62), camp = new THREE.Group(); scene.add(camp);
+let fire;
+{ const p = road.at(CAMP_I), s = road.side(CAMP_I), t = road.tan(CAMP_I), yaw = Math.atan2(t.x, t.z), base = p.clone().addScaledVector(s, ROAD_W/2+9);
+  camp.position.set(base.x, groundAt(base.x, base.z), base.z); camp.rotation.y = yaw;
+  const concrete = toon({ color: 0xb0a898 }), rustM = mats.rust(7), red = toon({ color: 0xa8382a }), white = toon({ color: 0xe8e0d0 });
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 12), concrete); slab.position.y = 0.05; camp.add(slab);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(12, 0.5, 7), white); roof.position.set(0, 4.6, 0); roof.rotation.z = 0.05; camp.add(roof);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(12.05, 0.22, 7.05), red); stripe.position.set(0, 4.45, 0); stripe.rotation.z = 0.05; camp.add(stripe);
+  for (const [x, z] of [[-4, -2], [4, -2], [-4, 2]]){ const c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.4, 0.4).translate(0, 2.2, 0), concrete); c.position.set(x, 0, z); camp.add(c); }
+  const fallen = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.4, 0.4), concrete); fallen.position.set(4.6, 0.4, 2.8); fallen.rotation.set(0, 0.3, Math.PI/2.2); camp.add(fallen);
+  for (const x of [-1.5, 1.5]){ const pump = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.5).translate(0, 0.8, 0), red); const top = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.3, 0.55), white); top.position.y = 1.7; pump.add(b, top); pump.position.set(x, 0.15, 0); pump.rotation.y = x*0.1; camp.add(pump); }
+  const shop = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 4).translate(0, 1.6, 0), rustM); shop.position.set(-1, 0, -6.5); camp.add(shop);
+  const sign = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7).translate(0, 3.5, 0), rustM); sign.add(pole);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 0.2), new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#d8cfb8'; g.fillRect(0, 0, w, h); g.fillStyle = '#a8382a'; g.fillRect(0, 0, w, 26);
+      g.fillStyle = '#3a2a1e'; g.font = '900 64px system-ui'; g.textAlign = 'center'; g.fillText('FUEL', w/2, 98); g.globalAlpha = 0.5; for (let i = 0; i < 200; i++){ g.fillStyle = ['#8a5a32','#5a4030'][i%2]; g.fillRect(Math.random()*w, Math.random()*h, 3+Math.random()*10, 2+Math.random()*6); } }), roughness: 0.8 }));
+  board.position.set(0, 6.6, 0); board.rotation.z = -0.12; sign.add(board); sign.position.set(7, 0, -3); camp.add(sign);
+  // 篝火：石圈 + 木柴 + 发光火焰（HDR 发光 → 泛光）+ 点光源
+  fire = new THREE.Group(); fire.position.set(3, 0.15, 4.2); camp.add(fire);
+  for (let k = 0; k < 9; k++){ const a = k/9*6.28, st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), toon({ color: 0x6a6258 })); st.position.set(Math.cos(a)*0.7, 0.1, Math.sin(a)*0.7); fire.add(st); }
+  for (let k = 0; k < 4; k++){ const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 6), toon({ color: 0x3a2818 })); l.rotation.set(Math.PI/2.4, k*1.57, 0); l.position.y = 0.2; fire.add(l); }
+  const flameM = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a20, emissiveIntensity: 3.2, transparent: true, opacity: 0.9 });
+  fire.userData.flames = [0, 1, 2, 3, 4].map(k => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22 - k*0.02, 0.9 + k*0.1, 7).translate(0, 0.45, 0), flameM); f.position.set((k%2-0.5)*0.2, 0.15, ((k>>1)%2-0.5)*0.2); fire.add(f); return f; });
+  const fl = new THREE.PointLight(0xff8a3a, 30, 16, 1.6); fl.position.y = 1.2; fire.add(fl); fire.userData.light = fl;
+  // 帐篷
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.8, 4).translate(0, 0.9, 0), toon({ color: 0x5a6a48 })); tent.position.set(5.5, 0.15, 1.5); tent.rotation.y = 0.5; camp.add(tent);
+  camp.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); }
+
+// ================= 房车（自建模型：拖挂式 Class C，车头 + 床铺凸顶 + 长车厢）=================
+function buildRV(){
+  const rv = new THREE.Group(), body = new THREE.Group(); rv.add(body);
+  const cream = mats.paint(0xcfc2a4, { clearcoat: 0.1, roughness: 0.75, envMapIntensity: 0.35 }), brown = mats.paint(0x7a4a2a, { clearcoat: 0.3 }), dark = mats.dark(), glass = mats.glass(), chrome = mats.chrome();
+  // 侧面轮廓：+z 朝前；车头低、驾驶室上方是凸出的床铺（cab-over），后面是方正车厢
+  const prof = [[-3.6,0.45],[-3.65,2.9],[-3.45,3.05],[1.6,3.05],[2.75,2.85],[2.95,2.35],[2.9,2.15],[1.9,2.1],[2.6,1.4],[3.35,1.2],[3.45,0.45]];
+  const shell = profileBody(prof, 2.3, cream, { bevel: 0.1 }); body.add(shell);
+  // 涂装：两道棕色腰线 + 生锈斑和泥点（Canvas 贴花，带透明）
+  const livery = canvasTex(1024, 256, (g, w, h) => { g.clearRect(0, 0, w, h); const r = rng(4);
+    g.fillStyle = '#7a4a2a'; g.fillRect(0, 120, w, 26); g.fillStyle = '#c8742e'; g.fillRect(0, 152, w, 10);
+    g.beginPath(); g.moveTo(0, 120); g.quadraticCurveTo(w*0.8, 118, w, 92); g.lineTo(w, 110); g.quadraticCurveTo(w*0.8, 134, 0, 146); g.fillStyle = '#7a4a2a'; g.fill();
+    for (let i = 0; i < 700; i++){ g.globalAlpha = 0.08 + r()*0.25; g.fillStyle = r() < 0.6 ? '#6a4a2e' : '#8a6a44'; const y = h*(1 - Math.pow(r(), 2.2)*0.45); g.beginPath(); g.ellipse(r()*w, y, 1+r()*4, 1+r()*2.5, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 40; i++){ g.globalAlpha = 0.25; g.fillStyle = '#5a3a22'; const x = r()*w; g.fillRect(x, 150, 1.5, 20 + r()*60); }
+    g.globalAlpha = 0.85; g.fillStyle = '#2a2420'; g.font = 'italic 900 34px system-ui'; g.fillText('NOMAD 77', 60, 110); });
+  for (const s of [-1, 1]){ const d = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 2.6), new THREE.MeshStandardMaterial({ map: livery, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 }));
+    d.position.set(s*1.162, 1.75, -0.1); d.rotation.y = s*Math.PI/2; if (s < 0) d.scale.x = -1; body.add(d); }
+  // 车窗：侧窗条、驾驶室侧窗、前挡风（斜面）、床铺前窗
+  for (const s of [-1, 1]){
+    for (const [z, w] of [[-2.4, 1.1], [-0.6, 1.4], [0.9, 0.7]]){ const win = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, w), glass); win.position.set(s*1.17, 2.25, z); body.add(win);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.7, w+0.1), dark); fr.position.set(s*1.16, 2.25, z); body.add(fr); }
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.55, 0.8), glass); cab.position.set(s*1.17, 1.72, 2.2); body.add(cab);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.7, 0.7), brown); door.position.set(s*1.165, 1.35, 0.0); if (s > 0) body.add(door);
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35, 0.2), dark); mirror.position.set(s*1.38, 1.85, 2.5); body.add(mirror);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.04), chrome); arm.position.set(s*1.25, 1.85, 2.5); body.add(arm); }
+  body.add(slopePanel(1.9, 2.1, 2.6, 1.4, 2.0, glass, { lift: 0.06 }));
+  const bunkWin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.04), glass); bunkWin.position.set(0, 2.6, 2.86); bunkWin.rotation.x = -0.35; body.add(bunkWin);
+  // 遮阳篷（卷起）、车顶：太阳能板、行李架 + 油桶、梯子、射灯排
+  const awning = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 10).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({ color: 0x4a6a5a, roughness: 0.8 })); awning.position.set(1.28, 2.75, -1.0); body.add(awning);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 1.0), new THREE.MeshStandardMaterial({ color: 0x1a2a4a, roughness: 0.2, metalness: 0.6, envMapIntensity: 2 })); panel.position.set(0.3, 3.16, -2.4); panel.rotation.x = 0.12; body.add(panel);
+  const rack = new THREE.Group(); for (const s of [-1, 1]){ const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.4), chrome); rail.position.set(s*0.85, 3.35, 0.2); rack.add(rail); }
+  for (const z of [-0.9, 0.2, 1.3]){ const cross = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.05, 0.05), chrome); cross.position.set(0, 3.35, z); rack.add(cross); }
+  for (let k = 0; k < 4; k++){ const c = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.16), k%2 ? canM : new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 0.6 })); c.position.set(-0.6+k*0.4, 3.32, 1.0); rack.add(c); }
+  const tarp = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.4, 0.9), new THREE.MeshStandardMaterial({ color: 0x6a5a3a, roughness: 1 })); tarp.position.set(0, 3.3, -0.4); rack.add(tarp); body.add(rack);
+  for (let k = 0; k < 8; k++){ const rung = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.04), chrome); rung.position.set(-0.6, 0.7+k*0.32, -3.72); body.add(rung); }
+  for (const s of [-1, 1]){ const side = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.6, 0.04), chrome); side.position.set(-0.6+s*0.25, 1.9, -3.72); body.add(side); }
+  const lampM = mats.lamp(0xfff0c8, 1.6);
+  for (const x of [-0.75, -0.25, 0.25, 0.75]){ const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 12).rotateX(Math.PI/2), lampM); l.position.set(x, 3.22, 2.78); body.add(l); }
+  const lbar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.12), dark); lbar.position.set(0, 3.12, 2.72); body.add(lbar);
+  // 车头：防撞杠（牛栏）、格栅、大灯、尾灯、备胎、排气、挡泥板
+  const bull = new THREE.Group(); for (const x of [-0.9, 0.9]){ const v = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), dark); v.position.set(x, 0.85, 3.62); bull.add(v); }
+  for (const y of [0.6, 1.2]){ const h = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.08), dark); h.position.set(0, y, 3.62); bull.add(h); } body.add(bull);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.4, 0.05), dark); grille.position.set(0, 0.95, 3.48); body.add(grille);
+  for (const s of [-1, 1]){ const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.05), mats.lamp(0xfff0c8, 1.4)); hl.position.set(s*0.85, 0.98, 3.47); body.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0xff3b1c, emissive: 0xff2a10, emissiveIntensity: 1.4 })); tl.position.set(s*1.0, 1.0, -3.72); body.add(tl);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.03), dark); flap.position.set(s*0.95, 0.3, -2.6); body.add(flap); }
+  const spare = wheel({ r: 0.42, w: 0.28, side: -1, hubcap: true, rim: 0xb8b4a8, caliper: null }); spare.pivot.position.set(0.45, 1.3, -3.82); spare.pivot.rotation.y = Math.PI/2; body.add(spare.pivot);
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.29, 20).rotateX(Math.PI/2), brown); cover.position.set(0.45, 1.3, -3.82); body.add(cover);
+  const bumperR = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 0.25), dark); bumperR.position.set(0, 0.5, -3.7); body.add(bumperR);
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 10).rotateX(Math.PI/2), chrome); ex.position.set(0.7, 0.35, -3.75); body.add(ex);
+  const under = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.35, 6.4), dark); under.position.set(0, 0.42, -0.1); body.add(under);
+  // 车轮：前单后双（后轴并排两只）
+  const wheels = [];
+  for (const [x, z, front] of [[1.05, 2.3, 1], [-1.05, 2.3, 1], [1.0, -2.0, 0], [-1.0, -2.0, 0], [0.72, -2.0, 0], [-0.72, -2.0, 0]]){
+    const w = wheel({ r: 0.46, w: 0.28, side: Math.sign(x), hubcap: true, rim: 0xcfc8b8, caliper: null }); w.pivot.position.set(x, 0.46, z); rv.add(w.pivot); wheels.push({ ...w, front }); }
+  rv.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  return { rv, body, wheels };
+}
+// 默认用 Blender 脚本建的模型（blender/build_rv.py → rv.glb）；?model=code 换回代码拼的旧版做对比
+const RV = Q.get('model') === 'code' ? buildRV() : (() => { return null; })();
+let RVM = RV;
+if (!RVM){ const g = await loadGLB('rv.glb'); const v = vehicleFromGLB(g, { frontNames: ['wheel_FL', 'wheel_FR'], envIntensity: 0.6 }); RVM = { rv: v.car, body: v.body, wheels: v.wheels }; }
+scene.add(RVM.rv);
+
+// ================= 玩法：开车、耗油、搜刮、到营地 =================
+const drv = createDriver({ accel: 5.2, boost: 5.2, brake: 10, drag: 0.05, wheelbase: 4.4, steerMax: 0.5, hand: 1.25, pitchK: 0.004, rollK: 0.003 });
+const st = drv.st, game = { fuel: 0.55, loot: 0, auto: frozen !== null || Q.get('auto') === '1', arrived: false };
+function resetTo(i){ const p = road.at(i), t = road.tan(i); st.x = p.x; st.z = p.z; st.yaw = Math.atan2(t.x, t.z); st.v = 0; st.vlat = 0; st.yawRate = 0; }
+resetTo(Q.has('start') ? +Q.get('start') : Math.round(road.NS*0.5));
+const cam = chaseCam(P, { back: 11, up: 4.2, ahead: 4, lookUp: 1.8, groundAt }); cam.mode = Q.get('cam') || 'chase';
+const keys = {}; addEventListener('keydown', e => { keys[e.code] = true;
+  if (e.code === 'KeyR'){ resetTo(road.nearest(st.x, st.z).i); } if (e.code === 'KeyP') game.auto = !game.auto;
+  if (e.code === 'KeyV') cam.mode = cam.mode === 'chase' ? 'hood' : cam.mode === 'hood' ? 'orbit' : 'chase'; });
+addEventListener('keyup', e => keys[e.code] = false);
+fxKeys(P, document.getElementById('fxl'));
+const toastEl = document.getElementById('toast'); let toastT = 0; const toast = s => { toastEl.textContent = s; toastEl.style.opacity = 1; toastT = 2; };
+function step(dt){
+  let inp = { throttle: (keys.KeyW||keys.ArrowUp)?1:0, brake: (keys.KeyS||keys.ArrowDown)?1:0, steer: ((keys.KeyA||keys.ArrowLeft)?1:0)-((keys.KeyD||keys.ArrowRight)?1:0), hand: keys.Space };
+  if (game.auto){ inp = drv.autopilot(road, 15); const near = loot.find(l => !l.taken && Math.hypot(l.obj.position.x-st.x, l.obj.position.z-st.z) < 9); if (near){ inp.throttle = 0; inp.brake = st.v > 0.5 ? 1 : 0; if (st.v < 0.6) keys.KeyE = true; } }
+  if (game.fuel <= 0) inp.throttle = 0;
+  const grip = road.nearest(st.x, st.z).d < ROAD_W*0.5 ? 1 : 0.6;
+  drv.step(dt, inp, grip);
+  game.fuel = Math.max(0, game.fuel - dt*0.0035*(0.2 + inp.throttle));
+  if (keys.KeyE && Math.abs(st.v) < 1){ const l = loot.find(l => !l.taken && Math.hypot(l.obj.position.x-st.x, l.obj.position.z-st.z) < 10);
+    if (l){ l.taken = true; l.obj.visible = false; game.fuel = Math.min(1, game.fuel + 0.22); game.loot++; toast('+ 燃油 22%'); } if (game.auto) keys.KeyE = false; }
+  if (!game.arrived && Math.hypot(camp.position.x-st.x, camp.position.z-st.z) < 22){ game.arrived = true; toast('到达营地 · 今晚安全了'); }
+}
+function place(t){ drv.place(RVM.rv, groundAt, { halfLen: 2.6, halfWid: 1.0, body: RVM.body, wheels: RVM.wheels }); RVM.body.position.y = 0.05 + Math.sin(t*17)*0.006*Math.min(1, st.v/8); }
+if (frozen !== null){ for (let t = 0; t < frozen; t += 1/30){ step(1/30); place(t); } }
+place(0); cam.update(0, RVM.rv.position, st.yaw, st.v, true, { yaw: +(Q.get('yaw')||2.3), dist: +(Q.get('dist')||13), h: +(Q.get('h')||3.2), lookH: 1.6, hoodH: 3.0 });
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now; const t = frozen ?? now/1000;
+  if (frozen === null){ step(dt); place(t); }
+  P.tick(t);
+  for (const l of loot) if (!l.taken){ l.obj.userData.ring.material.opacity = 0.35 + 0.3*Math.sin(t*3 + l.i); }
+  fire.userData.flames.forEach((f, k) => { f.scale.set(1, 0.8 + 0.35*Math.sin(t*9 + k*1.7) + 0.15*Math.sin(t*23 + k), 1); f.rotation.y = t*(0.5 + k*0.2); });
+  fire.userData.light.intensity = 26 + Math.sin(t*13)*5 + Math.sin(t*7.3)*4;
+  cam.update(frozen === null ? dt : 0, RVM.rv.position, st.yaw, st.v, frozen !== null, { yaw: +(Q.get('yaw')||2.3), dist: +(Q.get('dist')||13), h: +(Q.get('h')||3.2), lookH: 1.6, hoodH: 3.0 });
+  P.followShadow(RVM.rv.position);
+  document.getElementById('kmh').textContent = Math.round(Math.abs(st.v)*3.6);
+  document.getElementById('fuel').style.width = (game.fuel*100) + '%';
+  document.getElementById('loot').textContent = game.loot;
+  document.getElementById('dist').textContent = Math.round(Math.hypot(camp.position.x-st.x, camp.position.z-st.z));
+  if (toastT > 0){ toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
+  P.render(); window.__S = { P, st, game, RV, road, camp };
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

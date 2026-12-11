@@ -107,7 +107,7 @@ def _recipe(root, name):
     S = root / "specs"
     for k, f in (("char", S / "char" / f"{name}.json"), ("voxel", S / "voxel" / f"{name}.json"),
                  ("music", S / "music" / f"{name}.json"), ("lowpoly", S / "lowpoly" / f"{name}.json"),
-                 ("toon", S / "toon" / f"{name}.json")):
+                 ("toon", S / "toon" / f"{name}.json"), ("blender", S / "blender" / f"{name}.json")):
         if f.exists():
             return {"kind": k, "data": _load(f, {})}
     for k in ("char", "music", "voxel"):
@@ -139,7 +139,7 @@ def _type_of(loc):
     names = [x.name for x in f.iterdir()] if f.is_dir() else []
     if loc["name"].endswith(("_ui", "_kit")):
         return "image"
-    if any(n.endswith((".glb", ".gltf")) for n in names) and (loc["recipe"] or {}).get("kind") in ("lowpoly", "toon"):
+    if any(n.endswith((".glb", ".gltf")) for n in names) and (loc["recipe"] or {}).get("kind") in ("lowpoly", "toon", "blender"):
         return "model"
     if (loc["recipe"] or {}).get("kind") == "voxel":
         return "image"
@@ -285,8 +285,30 @@ def add(project, asset, name=None, typ=None, scene=None, tags=None):
             "source": {"project": project, "kind": loc["kind"], "files": copied}, "recipe": rec["kind"] if rec else None,
             "recipe_file": rec.get("file") if rec else None,
             "preview": str(Path(pv).relative_to(d)) if pv else "", "created": _now(), "used_in": []}
+    if typ == "model":
+        meta["model"] = _model_meta(project, d / "files")
     write_json(d / "meta.json", meta)
     return meta
+
+
+def _model_meta(project, files_dir):
+    """3D facts for the library card and for picking: size, triangles, parts, materials, subtype, look it was made for."""
+    glb = next(iter(sorted(Path(files_dir).rglob("*.glb"))), None)
+    if not glb:
+        return None
+    from .blender import glb_stats
+    try:
+        st = glb_stats(glb)
+    except Exception:  # noqa: BLE001 - an unreadable file still goes in, just without 3D facts
+        return {"format": "glb", "file": glb.name}
+    pj = next(iter(sorted(glb.parent.glob("*_params.json"))), None)
+    params = _load(pj, {}) if pj else {}
+    m = _load(_root(project) / "project.json", {})
+    return {"format": "glb", "file": str(glb.relative_to(files_dir)), "tris": st["tris"], "size": st["size"],
+            "materials": st["materials"], "parts": st["parts"][:24], "vertex_colors": st["vertex_colors"],
+            "anims": st["anims"], "subtype": params.get("subtype") or ("vehicle" if any(x.startswith("wheel_") for x in st["parts"]) else "static"),
+            "blender_recipe": params.get("recipe"), "style3d": [m["style3d"]] if m.get("style3d") else [],
+            "up": "y", "forward": "+z", "unit": "m"}
 
 
 def update(item_id, name=None, typ=None, scene=None, tags=None, star=None):
@@ -338,7 +360,7 @@ def use(item_id, project, overwrite=False):
     if rec:
         data = _load(d / "recipe" / f"{rec}.json", None)
         S = root / "specs"
-        if rec in ("char", "voxel", "music", "lowpoly", "toon"):
+        if rec in ("char", "voxel", "music", "lowpoly", "toon", "blender"):
             f = S / rec / (meta.get("recipe_file") or f"{name}.json")
             f.parent.mkdir(parents=True, exist_ok=True)
             write_json(f, data)
@@ -352,8 +374,13 @@ def use(item_id, project, overwrite=False):
             wrote = f
     meta["used_in"] = sorted(set(meta.get("used_in", [])) | {project})
     write_json(d / "meta.json", meta)
-    return {"id": item_id, "project": project, "copied": [str(t.relative_to(root)) for t in targets],
-            "recipe": str(wrote.relative_to(root)) if wrote else None}
+    out = {"id": item_id, "project": project, "copied": [str(t.relative_to(root)) for t in targets],
+           "recipe": str(wrote.relative_to(root)) if wrote else None}
+    looks = (meta.get("model") or {}).get("style3d") or []
+    want = _load(root / "project.json", {}).get("style3d")
+    if meta.get("type") == "model" and want and looks and want not in looks:   # a hint, never a block
+        out["note"] = f"这个模型是在 {'/'.join(looks)} 风格下做的、没在 {want} 风格下检查过，放进场景后看一眼光照和描边"
+    return out
 
 
 # ---------------------------------------------------------------- design docs, filed by project

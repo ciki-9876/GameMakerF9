@@ -1,0 +1,15 @@
+{
+  "id": "drive",
+  "title": "驾驶求生（3D）",
+  "title_en": "Driving survival (3D)",
+  "summary": "Third-person driving across a long road in the browser (three.js): fuel that runs down, loot to scavenge by stopping next to it, a camp to reach. Default look painted (hand-painted, ink lines, bloom), default camera chase; both can be switched. The vehicle is a Blender-script model from specs/blender/.",
+  "benchmark": "Road-trip survival games; Hill Pass Trail for the look",
+  "platforms": ["web"],
+  "render": "web3d",
+  "style3d": "painted",
+  "camera": "chase",
+  "exclude": [],
+  "level_tool": null,
+  "balance_tool": null,
+  "bots": ["bot_drive.mjs"]
+}

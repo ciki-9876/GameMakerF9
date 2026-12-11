@@ -1,0 +1,15 @@
+{
+  "id": "arena",
+  "title": "俯视策略 / MOBA（3D）",
+  "title_en": "Top-down arena / MOBA (3D)",
+  "summary": "A three-lane map in the browser (three.js WebGPU/TSL, WebGL2 fallback): two bases on the diagonal, minion waves, towers, a river, jungle camps, fog of war, a minimap, and a hero you move by clicking. Default look tsl (layered PBR ground, reflective river, cluster trees), default camera moba (high, fixed north, pan and zoom).",
+  "benchmark": "Dota 2 and League of Legends for the camera and the map grammar (layout is original)",
+  "platforms": ["web"],
+  "render": "web3d",
+  "style3d": "tsl",
+  "camera": "moba",
+  "exclude": [],
+  "level_tool": null,
+  "balance_tool": null,
+  "bots": ["bot_arena.mjs"]
+}

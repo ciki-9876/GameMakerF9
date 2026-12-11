@@ -126,7 +126,8 @@ def _copy_data(project, dst, m):
             t.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(meta, t)
             files.append(f"kit/{k}.json")
-    keys = ("name", "title", "title_en", "genre", "style", "ui_kit", "side_kit", "env_kit", "music", "brief", "platform")
+    keys = ("name", "title", "title_en", "genre", "style", "ui_kit", "side_kit", "env_kit", "music", "brief", "platform",
+            "render", "style3d", "camera")
     (out / "project.json").write_text(json.dumps({k: m[k] for k in keys if k in m}, ensure_ascii=False, indent=2))
     files.append("project.json")
     (out / "index.json").write_text(json.dumps({"files": sorted(set(files))}, ensure_ascii=False))
@@ -145,7 +146,10 @@ def web_new(args):
     project = args["project"]
     m = manifest(project)
     genre = m.get("genre", "platformer")
-    if genre not in WEB_GENRES:
+    from . import web3d
+    if m.get("render") == "web3d" and genre not in web3d.WEB3D_GENRES:
+        raise ValueError(f"genre {genre} has no 3D pack (web3d genres: {', '.join(web3d.WEB3D_GENRES)})")
+    if m.get("render") != "web3d" and genre not in WEB_GENRES:
         raise ValueError(f"genre {genre} has no web pack yet (web genres: {', '.join(WEB_GENRES)})")
     dst = web_dir(project)
     dst.mkdir(parents=True, exist_ok=True)
@@ -160,15 +164,25 @@ def web_new(args):
                 t.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(f, t)
                 n[key] += 1
-    lay(WEB_TEMPLATE, "core")
-    lay(GENRES / genre / "web", "genre")
-    lay(proj_dir(project) / "code", "own")
+    if m.get("render") == "web3d":
+        info3d = web3d.assemble(project, m, lay, dst)
+    else:
+        info3d = None
+        lay(WEB_TEMPLATE, "core")
+        lay(GENRES / genre / "web", "genre")
+        lay(proj_dir(project) / "code", "own")
     idx, n_assets = _copy_assets(project, dst)
     files = _copy_data(project, dst, m)
     html = dst / "index.html"
     title = m.get("title") or project
     html.write_text(re.sub(r"<title>[^<]*</title>", f"<title>{title}</title>", html.read_text()))
     has_boot = (dst / "game" / "boot.js").exists()
+    if info3d:
+        ok3d = has_boot and (dst / "core" / "engine3d.js").exists()
+        return {"web": str(dst), "genre": genre, "render": "web3d", **info3d, "files": n, "data_files": len(files),
+                "url": f"/play/{project}/", "check": {"passed": ok3d, "items": [
+                    {"check": "game/boot.js present", "ok": has_boot},
+                    {"check": "three.js vendored (plays offline)", "ok": info3d["offline"], "detail": info3d.get("offline_note", "")}]}}
     return {"web": str(dst), "genre": genre, "files": n, "sprites": len(idx["sprites"]), "images": len(idx["images"]),
             "assets_copied": n_assets, "data_files": len(files), "url": f"/play/{project}/",
             "check": {"passed": has_boot, "items": [{"check": "game/boot.js present", "ok": has_boot}]}}
@@ -186,12 +200,36 @@ class _Quiet(SimpleHTTPRequestHandler):
 
 
 _Quiet.extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
-                         ".woff2": "font/woff2", ".json": "application/json", ".wav": "audio/wav"}
+                         ".woff2": "font/woff2", ".json": "application/json", ".wav": "audio/wav",
+                         ".glb": "model/gltf-binary"}
+
+
+class _Hold(_Quiet):
+    """3D pages hold their load event open with an <img src="__hold"> until they GET __done: headless Chrome dumps the
+    DOM / takes the screenshot after the load event, and GPU work (shader compiles, WebGPU init) is async, so virtual
+    time alone would fire too early."""
+    def do_GET(self):
+        if self.path.startswith("/__done"):
+            self.server.done.set()
+            return self._tiny()
+        if self.path.startswith("/__hold"):
+            self.server.done.wait(timeout=self.server.hold_s)
+            return self._tiny()
+        return super().do_GET()
+
+    def _tiny(self):
+        gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        self.send_response(200)
+        self.send_header("Content-Type", "image/gif")
+        self.send_header("Content-Length", str(len(gif)))
+        self.end_headers()
+        self.wfile.write(gif)
 
 
 @contextmanager
-def serve(directory):
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(directory)))
+def serve(directory, hold_s=240):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Hold, directory=str(directory)))
+    srv.done, srv.hold_s = threading.Event(), hold_s
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     try:
@@ -201,13 +239,20 @@ def serve(directory):
         srv.server_close()
 
 
-def headless(url, screenshot=None, size=(640, 360), budget_ms=8000, timeout=60):
-    """Load url in a headless Chromium-family browser; returns the final DOM (and writes a screenshot)."""
+def is3d(project):
+    from .godot_tools import manifest
+    return manifest(project).get("render") == "web3d"
+
+
+def headless(url, screenshot=None, size=(640, 360), budget_ms=8000, timeout=60, gl=False):
+    """Load url in a headless Chromium-family browser; returns the final DOM (and writes a screenshot).
+    gl=True renders WebGL with the software rasterizer (SwiftShader) instead of disabling the GPU (3D builds)."""
     b = browser_bin()
     if not b:
         raise RuntimeError("no Chromium-family browser found (set GAMEFORGE_BROWSER to its binary)")
     with tempfile.TemporaryDirectory(prefix="gf_browser_") as prof:
-        cmd = [b, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--mute-audio",
+        gpu = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if gl else ["--disable-gpu"]
+        cmd = [b, "--headless=new", *gpu, "--no-first-run", "--no-default-browser-check", "--mute-audio",
                "--hide-scrollbars", f"--user-data-dir={prof}", f"--window-size={size[0]},{size[1]}",
                f"--virtual-time-budget={budget_ms}", "--autoplay-policy=no-user-gesture-required"]
         cmd += [f"--screenshot={screenshot}"] if screenshot else ["--dump-dom"]
@@ -232,8 +277,11 @@ def web_run(args):
         raise ValueError("no web build: run web_new (or project_build) first")
     t0 = time.time()
     q = f"check={args.get('seconds', 8)}&" + (args.get("query") or "bot=1")
+    gl = is3d(project)
+    if gl:
+        q += "&gl=1"
     with serve(d) as base:
-        dom = headless(base + "index.html?" + q)
+        dom = headless(base + "index.html?" + q, gl=gl, budget_ms=2000 if gl else 8000, timeout=240 if gl else 60)
     title = _title(dom)
     if title.startswith("CHECK:"):
         res = json.loads(title[6:])
@@ -277,10 +325,13 @@ def web_screenshot(args):
     out = proj_dir(project) / "review" / "shots"
     out.mkdir(parents=True, exist_ok=True)
     paths = []
+    gl = is3d(project)
+    size = (1280, 720) if gl else (640, 360)
     with serve(d) as base:
         for t in args.get("at") or [0, 4, 9]:
             p = out / f"{args.get('name', 'web')}_{str(t).replace('.', '_')}.png"
-            headless(f"{base}index.html?shot={t}&{args.get('query', 'bot=1')}", screenshot=str(p))
+            headless(f"{base}index.html?shot={t}&{args.get('query', 'bot=1')}" + ("&gl=1" if gl else ""), screenshot=str(p),
+                     size=size, gl=gl, budget_ms=2000 if gl else 8000, timeout=240 if gl else 60)
             if p.exists():
                 paths.append(str(p))
     return {"shots": paths, "check": {"passed": bool(paths), "items": [{"check": "screenshots written", "ok": bool(paths)}]}}

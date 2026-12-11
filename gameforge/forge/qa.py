@@ -92,7 +92,9 @@ def qa_report(args):
     genre = manifest(project).get("genre", "topdown")
     plat = genre == "platformer"
     free = genre == "custom"       # free creation: no template gameplay, gates that have nothing to check are skipped
-    packed = genre in ("towerdef", "cards")   # web genres whose own tests/check_*.mjs judge levels and numbers
+    from .web3d import WEB3D_GENRES
+    packed = genre in ("towerdef", "cards", *WEB3D_GENRES)   # web genres whose own tests/check_*.mjs judge levels and numbers
+    is3d = manifest(project).get("render") == "web3d"      # three.js build: HUD is DOM text, kits/vendor are not game code
     web = manifest(project).get("platform") == "web"   # browser build in web/: Node tests + headless browser run
     gates = []
     pack_checks = {}
@@ -160,7 +162,7 @@ def qa_report(args):
             used = set()
             src_root = root / "web" if web else gd
             for f in sorted(src_root.glob("**/*.js" if web else "**/*.gd")):
-                if "/tests/" in str(f) or "/addons/" in str(f):
+                if "/tests/" in str(f) or "/addons/" in str(f) or (is3d and any(f"/{d}/" in str(f) for d in ("vendor", "kits", "viewer"))):
                     continue
                 for ln, line in enumerate(f.read_text().splitlines(), 1):
                     if web:
@@ -170,7 +172,7 @@ def qa_report(args):
                     used |= set(key_re.findall(code))
                     if re.search(CJK_STR if web else r'"[^"]*[\u4e00-\u9fff][^"]*"', code):
                         bad.append(f"{f.relative_to(src_root)}:{ln} 写死了中文界面文字")
-                    if web and "/core/" not in str(f) and re.search(r"\b(fillText|strokeText)\s*\(|\.font\s*=", code):
+                    if web and not is3d and "/core/" not in str(f) and re.search(r"\b(fillText|strokeText)\s*\(|\.font\s*=", code):
                         bad.append(f"{f.relative_to(src_root)}:{ln} 绕开 ui.text 直接画字（像素字会糊）")
             used |= {"lang." + l for l in langs}
             n_keys = len(used)

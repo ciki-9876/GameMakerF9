@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>game</title>
+<!-- importmap: web_new (web3d) rewrites the three.js paths to the vendored copy in vendor/three/ when it is present,
+     otherwise they point at the CDN. gf/painted and gf/tsl are the two style kits (gameforge/kits/three). -->
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/webgpu": "./vendor/three/build/three.webgpu.js",
+  "three/tsl": "./vendor/three/build/three.tsl.js",
+  "three/addons/": "./vendor/three/examples/jsm/",
+  "gf/painted": "./kits/painted.js",
+  "gf/tsl": "./kits/tsl-world.js",
+  "gf/engine": "./core/engine3d.js"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0f12; overflow: hidden; font: 13px system-ui, -apple-system, "PingFang SC", sans-serif; color: #e8e2d4; }
+  canvas { display: block; }
+  #boot { position: fixed; inset: 0; display: grid; place-items: center; color: #8b9bb4; letter-spacing: 1px; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud .panel { position: absolute; background: rgba(12, 14, 18, .62); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; padding: 8px 12px; }
+  #hud .bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 4px; }
+  #hud .bar > i { display: block; height: 100%; background: #f0b44a; }
+  #hud .toast { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); font-size: 18px; text-shadow: 0 2px 6px #000; transition: opacity .4s; }
+</style>
+</head>
+<body>
+<div id="boot">loading…</div>
+<div id="hud"></div>
+<script>
+// A module that fails to load or parse never reaches engine3d: report it to the headless check the same way.
+window.__early = [];
+addEventListener("error", (e) => window.__early.push(String(e.message) + " @ " + String(e.filename || "").split("/").pop() + ":" + e.lineno));
+addEventListener("load", () => setTimeout(() => {
+  if (!window.__engine && /[?&]check=/.test(location.search))
+    document.title = "CHECK:" + JSON.stringify({ ok: false, errors: window.__early.length ? window.__early : ["engine never started"], frames: 0 });
+}, 0));
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
