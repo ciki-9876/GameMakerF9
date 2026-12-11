@@ -1,45 +1,98 @@
-== sfx:dune_beacon: 44/44 通过
-  [PASS] jump: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] jump: 无直流偏移：-0.0039
+== sfx:dune_beacon: 97/97 通过
+  [PASS] jump: 不削波（峰值 ≤ -0.5 dBFS）：-6.0 dBFS
+  [PASS] jump: 无直流偏移：-0.0022
   [PASS] jump: 时长合理：0.16s
   [PASS] jump: 首尾无爆音
-  [PASS] land: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] land: 无直流偏移：-0.0034
+  [PASS] jump_v1: 不削波（峰值 ≤ -0.5 dBFS）：-6.0 dBFS
+  [PASS] jump_v1: 无直流偏移：-0.0023
+  [PASS] jump_v1: 时长合理：0.16s
+  [PASS] jump_v1: 首尾无爆音
+  [PASS] jump_v2: 不削波（峰值 ≤ -0.5 dBFS）：-6.0 dBFS
+  [PASS] jump_v2: 无直流偏移：-0.0020
+  [PASS] jump_v2: 时长合理：0.17s
+  [PASS] jump_v2: 首尾无爆音
+  [PASS] jump_v3: 不削波（峰值 ≤ -0.5 dBFS）：-6.0 dBFS
+  [PASS] jump_v3: 无直流偏移：-0.0023
+  [PASS] jump_v3: 时长合理：0.15s
+  [PASS] jump_v3: 首尾无爆音
+  [PASS] jump: 3 个变体互不相同
+  [PASS] land: 不削波（峰值 ≤ -0.5 dBFS）：-5.9 dBFS
+  [PASS] land: 无直流偏移：-0.0019
   [PASS] land: 时长合理：0.09s
   [PASS] land: 首尾无爆音
-  [PASS] stomp: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] stomp: 无直流偏移：-0.0082
+  [PASS] land_v1: 不削波（峰值 ≤ -0.5 dBFS）：-6.8 dBFS
+  [PASS] land_v1: 无直流偏移：0.0003
+  [PASS] land_v1: 时长合理：0.09s
+  [PASS] land_v1: 首尾无爆音
+  [PASS] land_v2: 不削波（峰值 ≤ -0.5 dBFS）：-7.5 dBFS
+  [PASS] land_v2: 无直流偏移：-0.0000
+  [PASS] land_v2: 时长合理：0.10s
+  [PASS] land_v2: 首尾无爆音
+  [PASS] land_v3: 不削波（峰值 ≤ -0.5 dBFS）：-6.4 dBFS
+  [PASS] land_v3: 无直流偏移：-0.0018
+  [PASS] land_v3: 时长合理：0.08s
+  [PASS] land_v3: 首尾无爆音
+  [PASS] land: 3 个变体互不相同
+  [PASS] stomp: 不削波（峰值 ≤ -0.5 dBFS）：-7.5 dBFS
+  [PASS] stomp: 无直流偏移：-0.0039
   [PASS] stomp: 时长合理：0.16s
   [PASS] stomp: 首尾无爆音
-  [PASS] coin: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] coin: 无直流偏移：-0.0008
+  [PASS] stomp_v1: 不削波（峰值 ≤ -0.5 dBFS）：-7.5 dBFS
+  [PASS] stomp_v1: 无直流偏移：-0.0043
+  [PASS] stomp_v1: 时长合理：0.16s
+  [PASS] stomp_v1: 首尾无爆音
+  [PASS] stomp_v2: 不削波（峰值 ≤ -0.5 dBFS）：-7.5 dBFS
+  [PASS] stomp_v2: 无直流偏移：-0.0032
+  [PASS] stomp_v2: 时长合理：0.17s
+  [PASS] stomp_v2: 首尾无爆音
+  [PASS] stomp: 2 个变体互不相同
+  [PASS] coin: 不削波（峰值 ≤ -0.5 dBFS）：-5.2 dBFS
+  [PASS] coin: 无直流偏移：-0.0005
   [PASS] coin: 时长合理：0.24s
   [PASS] coin: 首尾无爆音
-  [PASS] hurt: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] hurt: 无直流偏移：-0.0035
+  [PASS] coin_v1: 不削波（峰值 ≤ -0.5 dBFS）：-5.3 dBFS
+  [PASS] coin_v1: 无直流偏移：-0.0006
+  [PASS] coin_v1: 时长合理：0.24s
+  [PASS] coin_v1: 首尾无爆音
+  [PASS] coin_v2: 不削波（峰值 ≤ -0.5 dBFS）：-5.3 dBFS
+  [PASS] coin_v2: 无直流偏移：-0.0005
+  [PASS] coin_v2: 时长合理：0.26s
+  [PASS] coin_v2: 首尾无爆音
+  [PASS] coin: 2 个变体互不相同
+  [PASS] hurt: 不削波（峰值 ≤ -0.5 dBFS）：-6.2 dBFS
+  [PASS] hurt: 无直流偏移：-0.0019
   [PASS] hurt: 时长合理：0.19s
   [PASS] hurt: 首尾无爆音
-  [PASS] death: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] death: 无直流偏移：-0.0009
+  [PASS] death: 不削波（峰值 ≤ -0.5 dBFS）：-7.9 dBFS
+  [PASS] death: 无直流偏移：-0.0004
   [PASS] death: 时长合理：0.70s
   [PASS] death: 首尾无爆音
-  [PASS] checkpoint: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
+  [PASS] checkpoint: 不削波（峰值 ≤ -0.5 dBFS）：-4.7 dBFS
   [PASS] checkpoint: 无直流偏移：0.0000
   [PASS] checkpoint: 时长合理：0.51s
   [PASS] checkpoint: 首尾无爆音
-  [PASS] fanfare: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] fanfare: 无直流偏移：-0.0005
+  [PASS] fanfare: 不削波（峰值 ≤ -0.5 dBFS）：-5.0 dBFS
+  [PASS] fanfare: 无直流偏移：-0.0003
   [PASS] fanfare: 时长合理：1.05s
   [PASS] fanfare: 首尾无爆音
-  [PASS] hit: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] hit: 无直流偏移：-0.0018
+  [PASS] hit: 不削波（峰值 ≤ -0.5 dBFS）：-1.7 dBFS
+  [PASS] hit: 无直流偏移：-0.0017
   [PASS] hit: 时长合理：0.15s
   [PASS] hit: 首尾无爆音
-  [PASS] ui_click: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] ui_click: 无直流偏移：-0.0035
+  [PASS] hit_v1: 不削波（峰值 ≤ -0.5 dBFS）：-2.0 dBFS
+  [PASS] hit_v1: 无直流偏移：0.0005
+  [PASS] hit_v1: 时长合理：0.15s
+  [PASS] hit_v1: 首尾无爆音
+  [PASS] hit_v2: 不削波（峰值 ≤ -0.5 dBFS）：-2.2 dBFS
+  [PASS] hit_v2: 无直流偏移：-0.0007
+  [PASS] hit_v2: 时长合理：0.16s
+  [PASS] hit_v2: 首尾无爆音
+  [PASS] hit: 2 个变体互不相同
+  [PASS] ui_click: 不削波（峰值 ≤ -0.5 dBFS）：-12.3 dBFS
+  [PASS] ui_click: 无直流偏移：-0.0009
   [PASS] ui_click: 时长合理：0.04s
   [PASS] ui_click: 首尾无爆音
-  [PASS] ui_confirm: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] ui_confirm: 无直流偏移：-0.0026
+  [PASS] ui_confirm: 不削波（峰值 ≤ -0.5 dBFS）：-13.2 dBFS
+  [PASS] ui_confirm: 无直流偏移：-0.0006
   [PASS] ui_confirm: 时长合理：0.12s
   [PASS] ui_confirm: 首尾无爆音

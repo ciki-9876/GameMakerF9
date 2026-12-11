@@ -135,7 +135,7 @@ def build_assets(project, on_item=None):
     from . import char, vfx, voxel, ui, music
     from .core import contact_sheet
     from .godot_tools import manifest
-    from .sfx import PRESETS, synth, write_wav, check_audio
+    from .sfx import build_audio
     root = _root(project)
     A, specs = root / "assets", root / "specs"
     m = manifest(project)
@@ -189,28 +189,7 @@ def build_assets(project, on_item=None):
         from . import env
         reps.append(env.render_kit(A / m["env_kit"], style)[1])
         done("tiles", m["env_kit"], reps[-1], A / m["env_kit"])
-    sp = specs / "sfx.json"
-    names = json.loads(sp.read_text()) if sp.exists() else list(PRESETS)
-    srep = Report(f"sfx:{project}")
-    for n in names:
-        r = n if isinstance(n, dict) else {"name": n, "preset": n}
-        p = dict(PRESETS.get(r.get("preset", r["name"]), {}))
-        p.update({k: v for k, v in r.items() if k not in ("name", "preset", "seed")})
-        y = synth(p, r.get("seed", 1))
-        check_audio(r["name"], y, srep)
-        write_wav(y, A / "sfx" / f"{r['name']}.wav")
-        done("sound", r["name"], None, A / "sfx")
-    (A / "sfx").mkdir(parents=True, exist_ok=True)
-    (A / "sfx" / "sfx_check.txt").write_text(srep.text())
-    reps.append(srep)
-    mreps = []
-    for f in sorted((specs / "music").glob("*.json")):
-        sp_ = json.loads(f.read_text())
-        mreps.append(music.render_song(sp_, A / "sfx")["report"])
-        done("music", sp_["name"], mreps[-1], A / "sfx")
-    if mreps:
-        (A / "sfx" / "music_check.txt").write_text("\n".join(r.text() for r in mreps))
-    reps += mreps
+    reps += build_audio(root, done)                             # sound effects (+ variants), music (+ stems), loudness
     bp = root / "review" / "assets_board.png"
     bp.parent.mkdir(parents=True, exist_ok=True)
     if board:

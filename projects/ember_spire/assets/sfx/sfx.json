@@ -1,0 +1,33 @@
+{
+ "sounds": [
+  "block",
+  "card",
+  "card_v1",
+  "card_v2",
+  "chest",
+  "coin",
+  "coin_v1",
+  "coin_v2",
+  "death",
+  "enemy_attack",
+  "fanfare",
+  "heal",
+  "hit",
+  "hit_v1",
+  "hit_v2",
+  "hurt",
+  "powerup",
+  "slash",
+  "slash_v1",
+  "slash_v2",
+  "slash_v3",
+  "ui_click",
+  "ui_confirm"
+ ],
+ "variants": {
+  "slash": 3,
+  "hit": 2,
+  "coin": 2,
+  "card": 2
+ }
+}

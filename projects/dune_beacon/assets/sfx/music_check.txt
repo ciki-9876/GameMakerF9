@@ -1,6 +1,6 @@
 == music:music_title: 11/11 通过
-  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] music_title: 无直流偏移：0.0001
+  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-6.5 dBFS
+  [PASS] music_title: 无直流偏移：0.0000
   [PASS] music_title: 时长 20–120 秒：75.8s
   [PASS] music_title: 循环接缝无断层（首尾响度比 0.4–2.5）：1.48
   [PASS] music_title: 旋律音都在调内或和弦内：0 个越界
@@ -10,15 +10,25 @@
   [PASS] music_title: 段落结构 A-B-A'
   [PASS] music_title: 以主和弦开始（循环回到家）：I
   [PASS] music_title: 速度符合情绪（calm 60–100 bpm）：76 bpm
-== music:music_trail: 11/11 通过
-  [PASS] music_trail: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] music_trail: 无直流偏移：0.0002
+== music:music_trail: 21/21 通过
+  [PASS] music_trail: 不削波（峰值 ≤ -0.5 dBFS）：-6.0 dBFS
+  [PASS] music_trail: 无直流偏移：0.0001
   [PASS] music_trail: 时长 20–120 秒：51.4s
-  [PASS] music_trail: 循环接缝无断层（首尾响度比 0.4–2.5）：1.59
+  [PASS] music_trail: 循环接缝无断层（首尾响度比 0.4–2.5）：1.82
   [PASS] music_trail: 旋律音都在调内或和弦内：0 个越界
   [PASS] music_trail: 旋律音域 ≤ 1.5 个八度：16 个半音
   [PASS] music_trail: 主动机反复出现（占 30%–70% 小节）：33%
-  [PASS] music_trail: 不单调（完全相同的小节 ≤ 50%）：21%
+  [PASS] music_trail: 不单调（完全相同的小节 ≤ 50%）：25%
   [PASS] music_trail: 段落结构 A-B-A'
   [PASS] music_trail: 以主和弦开始（循环回到家）：I
   [PASS] music_trail: 速度符合情绪（explore 85–125 bpm）：112 bpm
+  [PASS] music_trail: 分轨等长、同起点（能一起循环）：3 轨
+  [PASS] music_trail_base: 分轨有声音：-21 dB
+  [PASS] music_trail_base: 循环接缝无爆音：首尾样本差 0.013
+  [PASS] music_trail_melody: 分轨有声音：-23 dB
+  [PASS] music_trail_melody: 循环接缝无爆音：首尾样本差 0.000
+  [PASS] music_trail_drive: 分轨有声音：-23 dB
+  [PASS] music_trail_drive: 循环接缝无爆音：首尾样本差 0.026
+  [PASS] music_trail: 分轨叠满不削波
+  [PASS] music_trail: 层越多越响（平静 < 探索 < 战斗，每级 ≥ 0.8 dB）：calm -21.1 dB、explore -19.1 dB、combat -17.5 dB
+  [PASS] music_trail: 主题动机取自 music_title

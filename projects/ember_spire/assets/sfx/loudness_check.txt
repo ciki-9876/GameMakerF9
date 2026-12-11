@@ -1,0 +1,32 @@
+== loudness:ember_spire: 4/4 通过
+  [PASS] music_boss: 分轨叠满不削波：峰值 -1.0 dBFS
+  [PASS] 每个声音的响度在它那类的范围内：27 个
+  [PASS] 音乐之间响度差 ≤ 3 dB：0.1 dB
+  [PASS] 音效变体与原音响度差 ≤ 2 dB：9 个变体
+  block: -15.0 dB
+  card: -14.0 dB
+  card_v1: -14.0 dB
+  card_v2: -14.0 dB
+  chest: -12.0 dB
+  coin: -12.0 dB
+  coin_v1: -12.0 dB
+  coin_v2: -12.0 dB
+  death: -10.0 dB
+  enemy_attack: -14.0 dB
+  fanfare: -10.0 dB
+  heal: -12.0 dB
+  hit: -12.0 dB
+  hit_v1: -12.0 dB
+  hit_v2: -12.0 dB
+  hurt: -12.0 dB
+  music_boss: -16.0 dB
+  music_boss（全部分轨）: -16.1 dB
+  music_duel: -16.0 dB
+  music_title: -16.0 dB
+  powerup: -12.0 dB
+  slash: -12.0 dB
+  slash_v1: -12.0 dB
+  slash_v2: -12.0 dB
+  slash_v3: -12.0 dB
+  ui_click: -16.0 dB
+  ui_confirm: -16.0 dB

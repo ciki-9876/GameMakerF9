@@ -106,6 +106,9 @@ export class DuelScene {
     return [W / 2 - w / 2 + step * i, HAND_Y];
   }
   tick() {
+    // layered music (if the track has stems): every layer in a boss fight or when the hero is low, else explore
+    const low = this.f.hero.hp > 0 && this.f.hero.hp <= this.f.hero.maxHp * 0.4;
+    Audio.intensity(this.f.enemies.some((e) => e.E.boss) || low ? "combat" : "explore");
     if (this.paused) { this.paused.tick(); return; }
     if (Input.pressed("pause") && !this.targeting) { this.paused = pauseMenu(() => (this.paused = null), () => Engine.go(title())); return; }
     this.t += 1 / 60;

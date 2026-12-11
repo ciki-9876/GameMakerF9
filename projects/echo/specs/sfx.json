@@ -9,5 +9,14 @@
  {"name": "exit_wind", "wave": "noise", "freq": 320, "attack": 0.85, "sustain": 0.25, "decay": 0.85, "lowpass": 0.05, "vib_depth": 0.3, "vib_rate": 1.5},
  {"name": "victory", "preset": "fanfare"},
  {"name": "ui_click", "preset": "ui_click"},
- {"name": "ui_confirm", "preset": "ui_confirm"}
+ {"name": "ui_confirm", "preset": "ui_confirm"},
+ "checkpoint",
+ "coin",
+ "death",
+ "fanfare",
+ "hit",
+ "hurt",
+ "jump",
+ "land",
+ "stomp"
 ]

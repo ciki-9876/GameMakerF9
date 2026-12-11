@@ -1,0 +1,88 @@
+{
+ "songs": [
+  {
+   "name": "music_title",
+   "file": "projects/dune_beacon/assets/sfx/music_title.wav",
+   "seconds": 75.8,
+   "bars": 24
+  },
+  {
+   "name": "music_trail",
+   "file": "projects/dune_beacon/assets/sfx/music_trail.wav",
+   "seconds": 51.4,
+   "bars": 24,
+   "layers": {
+    "base": "music_trail_base",
+    "melody": "music_trail_melody",
+    "drive": "music_trail_drive"
+   },
+   "states": {
+    "calm": [
+     "music_trail_base"
+    ],
+    "explore": [
+     "music_trail_base",
+     "music_trail_melody"
+    ],
+    "combat": [
+     "music_trail_base",
+     "music_trail_melody",
+     "music_trail_drive"
+    ]
+   },
+   "motif_from": "music_title"
+  }
+ ],
+ "motifs": {
+  "music_title": {
+   "rhythm": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "steps": [
+    0,
+    1,
+    -2
+   ]
+  },
+  "music_trail": {
+   "rhythm": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "steps": [
+    0,
+    1,
+    -2
+   ]
+  }
+ }
+}
