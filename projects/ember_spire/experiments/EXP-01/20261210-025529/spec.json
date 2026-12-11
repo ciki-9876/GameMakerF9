@@ -1,0 +1,40 @@
+{
+ "title": "灯火开/关的胜率差",
+ "hypothesis": "打开灯火（烧牌换能量）后聪明机器人更常赢，但不是必赢",
+ "entry": "sim_duel.mjs",
+ "seeds": 400,
+ "arms": [
+  {
+   "name": "off",
+   "patch": {
+    "duel.rules.lantern": null
+   }
+  },
+  {
+   "name": "on"
+  }
+ ],
+ "control": "off",
+ "metrics": [
+  "won",
+  "floor",
+  "turns_per_fight"
+ ],
+ "targets": [
+  {
+   "metric": "won",
+   "diff": [
+    "on",
+    "off"
+   ],
+   "min": 0.05
+  },
+  {
+   "metric": "won",
+   "arm": "on",
+   "max": 0.97
+  }
+ ],
+ "name": "EXP-01",
+ "kind": "game"
+}

@@ -1,0 +1,18 @@
+{
+ "experiment": "EXP-02",
+ "stamp": "20261210-025534",
+ "snapshot": "646860927e",
+ "snapshot_error": null,
+ "build_hash": "36d1587adb3a",
+ "spec_hash": "f27ceb75e027",
+ "doc": "BAL-EXPERIMENTS",
+ "note": "不变量 INV-2",
+ "status": "done",
+ "started": "2026-12-10 02:55:34",
+ "seconds": 0.3,
+ "procs": 4,
+ "total": 400,
+ "done": 400,
+ "passed": true,
+ "finished": "2026-12-10 02:55:34"
+}

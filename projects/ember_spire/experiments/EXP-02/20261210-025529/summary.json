@@ -1,0 +1,61 @@
+{
+ "arms": [
+  "on"
+ ],
+ "build_hash": "36d1587adb3a",
+ "clusters": {},
+ "control": "on",
+ "diffs": [],
+ "entry": "sim_duel.mjs",
+ "error_samples": [],
+ "errors": 0,
+ "experiment": "EXP-02",
+ "games": {
+  "on": 400
+ },
+ "hypothesis": "聪明机器人在 20%–40% 的回合里烧牌：常用，但不是每回合都烧",
+ "metrics": [
+  "burn_share",
+  "won"
+ ],
+ "passed": true,
+ "seeds": {
+  "base": 7919,
+  "n": 400,
+  "step": 7919
+ },
+ "spec_hash": "f27ceb75e027",
+ "stats": {
+  "on": {
+   "burn_share": {
+    "hi": 0.3129,
+    "kind": "mean",
+    "lo": 0.2994,
+    "mean": 0.3062,
+    "n": 400,
+    "sd": 0.0687
+   },
+   "won": {
+    "hi": 0.9343,
+    "kind": "rate",
+    "lo": 0.8779,
+    "mean": 0.91,
+    "n": 400,
+    "sd": 0.2865
+   }
+  }
+ },
+ "targets": [
+  {
+   "band": "[0.2, 0.4]",
+   "hi": 0.3129,
+   "lo": 0.2994,
+   "ok": true,
+   "strength": "强",
+   "strict": false,
+   "target": "burn_share（on）",
+   "value": 0.3062
+  }
+ ],
+ "title": "烧牌回合占比"
+}

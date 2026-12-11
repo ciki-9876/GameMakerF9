@@ -55,6 +55,7 @@
 - 资产有三种看法：按资产类型（图片、动画、模型、音效、音乐）、按应用场景（角色、怪物、NPC、场景、道具、特效、界面、战斗、氛围）、按项目。可以搜索、按最新/名称/用得最多排序、收藏，详情里改名称、分类和标签，取用到任何项目（文件和配方一起复制，取用是一个能撤回的面板任务，之后还能在素材工作台继续调），移出库时放进 `library/.trash`。
 - 文稿按项目列出所有项目的设计文稿（实时读取，不会过期），可以打开，或复制到另一个项目当起点。
 - 工匠做出新素材后调用 `library_offer`，对话里出现入库选项卡：名称、类型、场景都由工匠先猜好，可以改，勾选后入库或都不入。素材工作台里每个资产也有“📚 入库”。工具：library_offer / library_add / library_list / library_use，技能 gameforge-library。
+- **游戏优质 AIGC 探针**（技能 gameforge-aigc-probe）：用户丢链接或关键词，或每周扫 GitHub、Hacker News，给社区里的 AIGC 作品、方法论、工具打分入库（纯代码建模/动画/特效、大模型做的网页作品优先），出「值得看」周报，勾选的转入案例研究。探针库在 `library/probe/`。面板顶栏「🔭 探针」：贴链接或关键词出打分卡，卡片墙按类别、纯代码、状态筛选，详情里拖滑块改分、写亮点，周报页勾选后标「待深挖」或直接转案例研究。工具：probe_add / probe_scan / probe_weekly / probe_brief / probe_pick / probe_update / probe_list / probe_convert / probe_gaps。
 
 文稿除了框选批注，还能“✎ 编辑整份文稿”：直接改 Markdown（含 front matter 和数据表），保存是一个面板任务：存快照、写入、design_lint，然后把前后对比（diff）连同说明自动发给工匠，工匠先列出改动并分成“只改文字”和“需要开发”，再把需要开发的部分做完并验收。
 
@@ -101,6 +102,8 @@
 | 验证闭环 | scope_estimate（按品类手册的范围块估内容量和 Agent 工作量，写原型 → 垂直切片 → Alpha → Beta → 上线里程碑）、playtest_kit（网页试玩包：先征得同意，匿名记录关卡、死亡位置、选择、用时，结尾 6 题问卷，数据只回本机工作室或存成文件寄回；可让机器人自动试玩）、playtest_ingest（卡关点、死亡热图、漏斗、选择率、问卷、模拟基线、真人与机器人对照 → 建议任务）。游戏用 `Engine.log` 埋点。技能 gameforge-playtest |
 | 关卡与数值 | level_generate、balance_sim（俯视角）；platformer_levels、movement_check（横版） |
 | 数值设计（任意题材） | numbers_tables、numbers_set、numbers_curve、numbers_check、numbers_sim、numbers_init：数值表留在文稿里，曲线生成列、列规则护栏，成长/经济/抽卡/掉落/战斗/关卡节奏六种模拟（技能 gameforge-numbers） |
+| 多语言 | loc_export（界面字符串、带译名的数据字段、.dlg 对白导出成某语言的 CSV）、loc_import（译文写回文稿和对白脚本）、loc_check（漏译、占位符、发布字体缺字、比现有语言宽太多）。技能 gameforge-localize |
+| 发布 | store_kit（itch.io 封面、Steam 各尺寸胶囊图和库图、16:9 截图，全部整数倍放大不糊，商店文案草稿来自 VISION）、release_check（QA、版本号、更新说明、致谢与字体授权、存档版本、基本设置、多语言、网页版不连外部网址、暗模式、商店页、正式包；另列人工项）。不上传任何东西。技能 gameforge-launch |
 | 引擎 | godot_new、godot_import、godot_run、godot_test、godot_screenshot |
 | 整体 | project_new、project_concept（按需求选场景、配色、音乐、关卡名）、project_build、qa_report |
 

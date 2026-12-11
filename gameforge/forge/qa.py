@@ -52,7 +52,8 @@ GATE_INFO = {
     "数值": (["平衡模型的目标全部命中（各水平玩家胜率、击杀用时、每间伤害）", "数值模块里的模拟（成长、经济、掉落等）目标全部命中"],
            ["balance_sim 蒙特卡洛 1000 局，或 movement_check 手感对标", "numbers_sim 跑设计文档里声明的所有模拟"]),
     "引擎运行": (["游戏能启动并跑一段，控制台零错误", "网页：文字没有画在非整数缩放或半像素位置上（会糊）"], ["网页：无头浏览器打开，逐帧运行并绘制，记录报错和画糊的文字（web_run）", "Godot：无头运行（godot_run）"]),
-    "测试与试玩": (["单元测试全部通过", "试玩机器人能通关或达到目标，没有卡住"], ["网页：Node 测试 + 机器人（web_test）", "Godot：GUT 测试 + 机器人（godot_test）"]),
+    "测试与试玩": (["单元测试全部通过", "试玩机器人能通关或达到目标，没有卡住", "登记过的项目不变量（commit 级）全部守住"],
+              ["网页：Node 测试 + 机器人（web_test）", "Godot：GUT 测试 + 机器人（godot_test）", "invariant_check 跑 design/plan/plan-invariants.md 里的 commit 级不变量（实验、测试、数值模拟）"]),
 }
 
 
@@ -282,6 +283,10 @@ def qa_report(args):
             ok = u_ok == len(unit) and all(b.get("ok") for b in bots) and not r.get("engine_errors")
             items = [{"check": str(u.get("name") or u.get("test") or u.get("file") or "test"), "ok": bool(u["ok"]), "detail": str(u.get("error") or u.get("detail") or "")[:200]} for u in unit]
             items += [{"check": "机器人 " + str(b.get("name") or b.get("file") or ""), "ok": bool(b.get("ok")), "detail": bot_text(b)[:200]} for b in bots]
+            from .invariants import qa_items      # project invariants (commit tier); none registered → nothing shown
+            inv = qa_items(project)
+            if inv:
+                ok, bt, items = ok and inv[0], (bt + "；" if bt else "") + inv[1], items + inv[2]
             return ok, f"单元测试 {u_ok}/{len(unit)}" + (f"；{bt}" if bt else "；还没有试玩机器人"), {"bots": bots, "items": items}
         gates.append(_gate("测试与试玩", tests))
 

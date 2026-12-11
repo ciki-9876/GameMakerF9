@@ -1,0 +1,82 @@
+id,context,source,en,target,max_px
+cards:strike:name,数据表 cards 的 name（DATA-CARDS）,斩击,Strike,斬撃,33
+cards:guard:name,数据表 cards 的 name（DATA-CARDS）,格挡,Guard,防御,28
+cards:spark:name,数据表 cards 的 name（DATA-CARDS）,火花,Spark,火花,28
+cards:cleave:name,数据表 cards 的 name（DATA-CARDS）,横扫,Cleave,薙ぎ払い,35
+cards:heavy:name,数据表 cards 的 name（DATA-CARDS）,重劈,Heavy Blow,重撃,62
+cards:twin:name,数据表 cards 的 name（DATA-CARDS）,双刃,Twin Cut,双刃,47
+cards:barrier:name,数据表 cards 的 name（DATA-CARDS）,壁垒,Barrier,障壁,36
+cards:dodge:name,数据表 cards 的 name（DATA-CARDS）,闪身,Sidestep,身かわし,46
+cards:hex:name,数据表 cards 的 name（DATA-CARDS）,虚弱咒,Hex,衰弱,34
+cards:mend:name,数据表 cards 的 name（DATA-CARDS）,包扎,Bandage,手当て,41
+cards:focus:name,数据表 cards 的 name（DATA-CARDS）,凝神,Focus,集中,28
+cards:flurry:name,数据表 cards 的 name（DATA-CARDS）,连打,Flurry,連打,33
+cards:rage:name,数据表 cards 的 name（DATA-CARDS）,怒意,Rage,怒り,24
+cards:fortress:name,数据表 cards 的 name（DATA-CARDS）,铁壁,Fortress,鉄壁,43
+cards:inferno:name,数据表 cards 的 name（DATA-CARDS）,烈焰,Inferno,烈火,37
+cards:execute:name,数据表 cards 的 name（DATA-CARDS）,处决,Execute,処刑,42
+enemies:slime:name,数据表 enemies 的 name（DATA-ENEMIES）,史莱姆,Slime,スライム,34
+enemies:bat:name,数据表 enemies 的 name（DATA-ENEMIES）,蝙蝠,Bat,蝙蝠,23
+enemies:skeleton:name,数据表 enemies 的 name（DATA-ENEMIES）,骷髅兵,Skeleton,骸骨兵,46
+enemies:brute:name,数据表 enemies 的 name（DATA-ENEMIES）,蛮兵首领,Brute Chief,蛮兵の首領,63
+fights:f1:title,数据表 fights 的 title（DATA-FIGHTS）,林边的黏液,Slime at the Edge,森のはずれの粘液,98
+fights:f2:title,数据表 fights 的 title（DATA-FIGHTS）,洞口蝠群,Bats at the Cave,洞窟のコウモリ,95
+fights:f3:title,数据表 fights 的 title（DATA-FIGHTS）,骨头守卫,Bone Guard,骨の番人,58
+fights:f4:title,数据表 fights 的 title（DATA-FIGHTS）,混战,Melee,乱戦,31
+fights:f5:title,数据表 fights 的 title（DATA-FIGHTS）,首领,The Chief,首領,52
+strings:title.name,界面字符串（DATA-STRINGS）,烬塔,Ember Spire,燼の塔,63
+strings:title.tagline,界面字符串（DATA-STRINGS）,烬塔,Ember Spire,燼の塔,63
+strings:menu.start,界面字符串（DATA-STRINGS）,开始,Start,開始,28
+strings:menu.settings,界面字符串（DATA-STRINGS）,设置,Settings,設定,46
+strings:menu.paused,界面字符串（DATA-STRINGS）,暂停,Paused,一時停止,34
+strings:menu.resume,界面字符串（DATA-STRINGS）,继续,Resume,つづける,36
+strings:menu.to_title,界面字符串（DATA-STRINGS）,回到标题,Back to Title,タイトルへ,73
+strings:menu.back,界面字符串（DATA-STRINGS）,返回,Back,もどる,24
+strings:menu.hint,界面字符串（DATA-STRINGS）,W/S 选择 · E 确认 · A/D 调整,W/S select · E confirm · A/D adjust,W/S 選択 · E 決定 · A/D 調整,217
+strings:set.music,界面字符串（DATA-STRINGS）,音乐,Music,音楽,31
+strings:set.sfx,界面字符串（DATA-STRINGS）,音效,Sound,効果音,29
+strings:set.shake,界面字符串（DATA-STRINGS）,屏幕震动,Screen shake,画面の揺れ,69
+strings:set.fullscreen,界面字符串（DATA-STRINGS）,全屏,Fullscreen,全画面,54
+strings:set.language,界面字符串（DATA-STRINGS）,语言,Language,言語,46
+strings:set.on,界面字符串（DATA-STRINGS）,开,On,入,12
+strings:set.off,界面字符串（DATA-STRINGS）,关,Off,切,18
+strings:lang.zh,界面字符串（DATA-STRINGS）,中文,中文,中文,23
+strings:lang.en,界面字符串（DATA-STRINGS）,English,English,English,39
+strings:duel.fight,界面字符串（DATA-STRINGS）,第 %d 战 · %s,Fight %d · %s,第 %d 戦 · %s,87
+strings:duel.burn,界面字符串（DATA-STRINGS）,烧掉 B,Burn B,燃やす B,35
+strings:duel.burn_used,界面字符串（DATA-STRINGS）,这回合已经烧过了,Already burned this turn,このターンは燃やした,133
+strings:duel.dark,界面字符串（DATA-STRINGS）,黑暗：攻击 +3,Dark: attacks +3,暗闇：攻撃 +3,92
+strings:duel.lantern_2,界面字符串（DATA-STRINGS）,灯火,Lantern,灯火,39
+strings:duel.lantern_1,界面字符串（DATA-STRINGS）,灯暗：只见意图种类,Dim: intent kinds only,薄暗い：意図の種類のみ,124
+strings:duel.lantern_0,界面字符串（DATA-STRINGS）,灯灭：看不见意图,Dark: intents hidden,消灯：意図が見えない,111
+strings:duel.hint_lantern,界面字符串（DATA-STRINGS）,A/D 选牌 · 空格打出 · B 烧牌换能量（灯会变暗）· E 结束回合,A/D pick · Space play · B burn for energy (dims the lantern) · E end turn,A/D 選択 · Space 使用 · B 燃やす（灯が暗く）· E 終了,438
+strings:duel.end_turn,界面字符串（DATA-STRINGS）,结束回合,End turn,手番終了,46
+strings:duel.your_turn,界面字符串（DATA-STRINGS）,你的回合,Your turn,あなたの番,49
+strings:duel.no_energy,界面字符串（DATA-STRINGS）,能量不足,Not enough energy,エネルギー不足,98
+strings:duel.pick_target,界面字符串（DATA-STRINGS）,选择目标 · A/D 空格,Pick a target · A/D Space,対象を選ぶ · A/D Space,151
+strings:duel.hint,界面字符串（DATA-STRINGS）,A/D 选牌 · 空格打出 · E 结束回合,A/D pick · Space play · E end turn,A/D 選択 · Space 使用 · E 手番終了,209
+strings:duel.draw_pile,界面字符串（DATA-STRINGS）,抽 %d,Draw %d,山 %d,43
+strings:duel.discard_pile,界面字符串（DATA-STRINGS）,弃 %d,Disc %d,捨 %d,43
+strings:duel.reward,界面字符串（DATA-STRINGS）,选一张牌加入牌组,Add a card to your deck,デッキに加えるカードを選ぶ,132
+strings:duel.skip,界面字符串（DATA-STRINGS）,跳过（S）,Skip (S),飛ばす（S）,52
+strings:duel.win,界面字符串（DATA-STRINGS）,胜利！,Victory!,勝利！,44
+strings:duel.lose,界面字符串（DATA-STRINGS）,倒下了,Defeated,倒れた,47
+strings:duel.result,界面字符串（DATA-STRINGS）,打到第 %d 战 · 牌组 %d 张,Reached fight %d · %d cards,第 %d 戦まで · デッキ %d 枚,166
+strings:duel.again,界面字符串（DATA-STRINGS）,按 E 再来一局,Press E to play again,E でもう一度,120
+strings:duel.tag_weak,界面字符串（DATA-STRINGS）,弱,Wk,弱,14
+strings:duel.tag_vuln,界面字符串（DATA-STRINGS）,伤,Vu,脆,12
+strings:duel.tag_all,界面字符串（DATA-STRINGS）,全,All ,全,20
+strings:card.dmg,界面字符串（DATA-STRINGS）,造成 %d 点伤害,Deal %d damage,%d ダメージ,85
+strings:card.dmg_hits,界面字符串（DATA-STRINGS）,造成 %d 点伤害 %d 次,Deal %d damage %d times,%d ダメージ × %d 回,140
+strings:card.dmg_all,界面字符串（DATA-STRINGS）,对全体造成 %d 点伤害,Deal %d damage to all,全体に %d ダメージ,123
+strings:card.block,界面字符串（DATA-STRINGS）,获得 %d 点格挡,Gain %d block,ブロック %d,83
+strings:card.draw,界面字符串（DATA-STRINGS）,抽 %d 张牌,Draw %d,%d 枚引く,60
+strings:card.energy,界面字符串（DATA-STRINGS）,获得 %d 点能量,Gain %d energy,エネルギー +%d,83
+strings:card.heal,界面字符串（DATA-STRINGS）,回复 %d 点生命,Heal %d,HP を %d 回復,83
+strings:card.strength,界面字符串（DATA-STRINGS）,力量 +%d,+%d Strength,筋力 +%d,73
+strings:card.turn_block,界面字符串（DATA-STRINGS）,每回合开始获得 %d 格挡,Gain %d block each turn,毎ターン ブロック %d,133
+strings:card.weak,界面字符串（DATA-STRINGS）,虚弱 %d 回合,Weak for %d turns,%d ターン 弱体,102
+strings:card.vuln,界面字符串（DATA-STRINGS）,易伤 %d 回合,Vulnerable for %d turns,%d ターン 脆弱,129
+strings:card.exhaust,界面字符串（DATA-STRINGS）,消耗,Exhaust,廃棄,42
+strings:card.power,界面字符串（DATA-STRINGS）,能力,Power,パワー,29
+strings:lang.ja,界面字符串（DATA-STRINGS）,日本語,日本語,日本語,34

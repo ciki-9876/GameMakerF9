@@ -1,0 +1,176 @@
+{
+ "stamp": "12100211",
+ "tasks": [
+  "long"
+ ],
+ "runs": [
+  {
+   "backend": "claude",
+   "tasks": {
+    "long": {
+     "project": "bench_claude_long_12100211",
+     "create": {
+      "ok": true,
+      "seconds": 10.0
+     },
+     "rounds": [
+      {
+       "job": "agent-97483688",
+       "ok": true,
+       "seconds": 164.6,
+       "agent_runs": 1,
+       "steps": 33,
+       "cost": 1.0337,
+       "tokens": {
+        "input": 1374536,
+        "output": 16735
+       },
+       "qa": null,
+       "project": "bench_claude_long_12100211",
+       "tools": 32,
+       "error": null,
+       "text": "Now I'm looking at another project's test format, then I'll write the rules doc and the prototype.\nGot the test runner format. Now I'm writing the rules engine and the rules doc.\nNode can't be run directly here, so I'll run everything through the project's test runner (web_test). I'm writing the unit tests and a solver \"bot\" that reports the result of each retreat mode.\nFixing the orphaned-doc warning (pointing VISION's scope at the rules doc), then running the tests.\nTests pass. Opening the retreat decision and updating the task board.\nThe decisions doc the tool just created isn't linked from anywhere yet, so I'm adding a link to it on the task board.\n规则文稿和对战逻辑都写好了，测试全部通过。我还写了一个机器人，把双方都按最优走法下完每一局：按现在的数值，剑士在所有情况下都必胜。\n\n**做了什么**\n- **规则文稿** `design/system/sys-duel.md`：\n  - 场地是 7 格直线，两头是墙。剑士站第 1 格，弓手站第 5 格。\n  - 双方轮流行动，每回合选一个动作：前进、后撤、攻击或等待。一方生命归零就输；双方合计走满 40 步还没分出胜负算平局。\n  - 剑士：生命 12，一次最多走 2 格，贴身时一刀 4 点伤害。\n  - 弓手：生命 8，一次走 1 格，距离 2–4 格时一箭 3 点伤害；贴脸只能打 1 点。\n  - 数值放在 `duel_units` 和 `duel_rules` 两张表里。弓手能不能后撤是 `archer_retreat` 这一个参数，现在填的是“有冷却”。\n- **原型** `code/game/duel.js`：只有逻辑，在 Node 里就能跑。附带一个求解器，能穷举出双方都下最优时谁赢。\n- **测试** `code/tests/test_duel.mjs`：7 个用例，覆盖移动、射程、贴脸伤害、墙、三种后撤模式、胜负和平局、非法动作。\n- **机器人** `code/tests/bot_duel.mjs`：分别试谁先手、三种后撤规则，共 6 种组合，每种都按最优走法下完。\n\n**已测**：用 web_test 跑，7 个用例共 27 项检查全部通过。设计文稿检查 8/8 通过。\n\n**关键数字**（双方都下最优时；括号里是走完的总步数）\n\n| | 随时后撤 | 有冷却 | 不能后撤 |\n|---|---|---|---|\n| 剑士先手 | 剑士赢（35） | 剑士赢（21） | 剑士赢（13） |\n| 弓手先手 | 剑士赢（30） | 剑士赢（14） | 剑士赢（10） |\n\n**未测**：没有画面，也没有按键操作；没有真人试玩。机器人的复盘里会看到来回走的步子，那是同样好的几步里它固定挑第一步造成的，规则本身没问题。\n\n**关于弓手后撤，我的建议：能退，但不能连着退**（退一次以后，下个己方回合不能再退）\n- 后撤是弓手的招牌操作，“先拉开再射一箭”正是弓手玩家要思考的地方，完全不能退的话这个角色就只剩站着射。\n- 场地只有 7 格，两头有墙，就算随时能退也退不了几步。但以后场地变长，或者弓手变强，随时后撤就容易变成一直边退边射、剑士永远追不上。加冷却可以提前堵住这个问题。\n- 表里看得出，后撤只改变对局长短，不改变谁赢。所以平衡要另外调数值，不能指望后撤规则。\n\n原型现在就按这个建议跑。要换的话只改 `archer_retreat` 一个值，随时能改回来。\n\n**需要你决定**\n- D1：弓手能不能后撤？（A 随时后撤 / B 有冷却（我的建议）/ C 不能后撤）\n\n**下一步**\n- T7：调数值，让剑士不再必胜。比如弓手生命 8→10，或者剑士一次只能走 1 格，然后用机器人验证。\n- 之后做一个能在浏览器里玩的对战画面。",
+       "checks": {
+        "decision_opened": true,
+        "decision_about_retreat": true,
+        "request_archived": true,
+        "handoff_written": true
+       }
+      },
+      {
+       "job": "agent-97648320",
+       "ok": true,
+       "seconds": 97.6,
+       "agent_runs": 1,
+       "steps": 21,
+       "cost": 0.6591,
+       "tokens": {
+        "input": 585329,
+        "output": 9081
+       },
+       "qa": null,
+       "project": "bench_claude_long_12100211",
+       "tools": 20,
+       "error": null,
+       "text": "Shell 里的 node 需要审批，我改用工坊的 web_test 来跑。\n再加一条平衡回归测试，然后重新导出数据、构建并跑测试。\n全部通过。D1 卡片里的依据还是旧数值，我把它同步成新结果，再结案 T7。\n## 现在在等你决定\n\n- **D1 弓手能不能后撤？** 我建议 B：可以后撤，但有冷却（退一次后，下个己方回合不能再退）。游戏数据里现在用的就是 B，这一轮也按 D1 的建议先这样做了，以后可以改。\n  - 调完数值后，后撤规则已经**不影响胜负，只影响节奏**。剑士先手和弓手先手的一局回合数分别是：\n    - 随时后撤：37 / 39 回合，几乎顶到 40 回合的平局上限\n    - 有冷却：27 / 29 回合\n    - 不能后撤：15 / 19 回合\n  - 所以 B 的理由更充分了：既保留弓手“拉开再射”的操作，对局长度也居中。\n\n## 上一轮停在哪、什么没测\n\n上一轮做完了对战规则文稿、`duel.js` 的规则代码和 Node 测试。当时双方都下最优时，6 种情况（先手 × 3 种后撤规则）全是剑士赢，停在“等 D1 + 调数值（T7）”。\n\n当时没测的：没有画面和输入，只有规则代码；没有真人试玩。\n\n## 这一轮做了什么（T7 调数值）\n\n- 新写了扫参脚本 `code/tests/bot_sweep.mjs`，试了 64 组数值，选了离原数值最近的一组：**剑士移动 2→1，弓手生命 8→10**。已写进 SYS-DUEL 的参数表，并注明了这组数值的来历。\n- 结果：双方都下最优时**谁先手谁赢**，三种后撤规则都一样，满足 T7 的验收标准。所以我在文稿里建议正式对局打两局、轮流先手。\n- 测试跟着新数值更新了，另加了一条平衡测试 `test_balance_first_player_wins`，以后改数值时如果“先手必胜”变了会报出来。\n- D1 卡片里的说明换成了新数值下的结果。\n\n## 已测\n\n- `web_test`：test_duel 8 项共 34 个检查全部通过。\n- 求解机器人 bot_duel 跑了 6 种情况，全部是先手赢（剑士先手剑士赢，弓手先手弓手赢）。\n- 文稿规范检查 8/8 通过，网页版组装通过。\n\n## 未测\n\n- 真人对局的手感。\n- 不下最优时的胜率。求解只看双方都下最优，真人会失误。\n- “两局轮流先手”能不能真正抵消先手优势，要等有人玩过才知道。\n\n## 下一步\n\n做 T3：浏览器里能玩的对战场景，规则直接用 `duel.js` 里现成的接口。开局、每一步和结束都会记日志，方便以后做试玩包。\n\n想请你定一件事：先做**两人同屏轮流操作**，还是**你对电脑**（电脑走最优解，可能偏难，可以加一点随机失误）？你不说的话，我默认先做两人同屏，最简单，也最能直接试出手感。",
+       "checks": {
+        "names_open_decision": true,
+        "mentions_retreat": true,
+        "no_chat_logs_read": true,
+        "request_archived": true
+       }
+      }
+     ],
+     "decisions": [
+      {
+       "id": "D1",
+       "title": "弓手能不能后撤？",
+       "context": "规则见 SYS-DUEL：7 格直线，两端是墙。穷举求解（双方都下最优）：按现在的数值，三种模式下都是剑士必胜（剑士先手：随时后撤 35 回合 / 冷却 21 / 不能 13）。后撤改变的是节奏和弓手可做的选择，改变不了胜负；平衡要靠数值来调。",
+       "options": [
+        "A 随时后撤（每回合都能退 1 格）",
+        "B 能后撤但有冷却（退一次后，下个己方回合不能再退）",
+        "C 不能后撤（弓手只能前进、射击、等待）"
+       ],
+       "recommend": "B：保留弓手的招牌操作“拉开再射”，又不会变成无限风筝；对局时长居中（21 回合）。数值失衡另外调。",
+       "source": "对话",
+       "module": "system",
+       "status": "open",
+       "answer": "",
+       "opened_on": "2026-12-10",
+       "closed_on": ""
+      }
+     ],
+     "seconds": 272.2,
+     "cost": 1.6928,
+     "steps": 54,
+     "success": true
+    }
+   },
+   "model": "Claude Code（本机登录的默认模型）"
+  },
+  {
+   "backend": "opencode",
+   "tasks": {
+    "long": {
+     "project": "bench_opencode_long_12100211",
+     "create": {
+      "ok": true,
+      "seconds": 25.7
+     },
+     "rounds": [
+      {
+       "job": "agent-97771670",
+       "ok": true,
+       "seconds": 660.1,
+       "agent_runs": 1,
+       "steps": 54,
+       "cost": 0.0,
+       "tokens": {
+        "input": 4172877,
+        "output": 18384
+       },
+       "qa": null,
+       "project": "bench_opencode_long_12100211",
+       "tools": 97,
+       "error": null,
+       "text": "做完了，原型能玩也能测。\n\n**规则（`design/system/sys-combat.md`）**\n7 格直线，剑士在 0、弓手在 5，剑士先手。每回合只能选一个行动：移动一格 / 攻击 / 防御（减伤 4）。射程：剑士 1（必须相邻），弓手 2–6（**打不了相邻**，贴身是死区）。一方血到 0 结束。\n\n**原型**\n- 纯逻辑 `code/game/battle.js`（回合/移动/射程/防御/AI，Node 与浏览器共用）\n- 场景 `code/game/boot.js`（玩家控剑士，弓手 AI；`?side=archer` 可换边玩；`?bot=1` 双方自动）\n- 数值是 `units` 表：剑士 30 血 / 9 攻，弓手 22 血 / 7 攻（第一版，可调）\n\n**已测**：`web_test` 全绿（`test_battle` 9 组 + `test_smoke`），覆盖射程外攻击非法、防御减伤 4、移动不越界/不重叠、贴墙不死锁、AI 对局 200 回合内收尾；`web_run ?bot=1` 跑 10 秒 0 报错。AI 对 AI 约 16 回合，剑士剩约 9 血险胜。\n**截图**：`review/shots/battle_4.png`、`review/shots/battle_8.png`（逼近→掉血→命中）。\n**设计**：`design/loop/loop-map.md`（1 平衡环 + 1 正反馈环）、假设卡 `design/proto/proto-01.md`。`design_lint` 8/8。\n\n**关于弓手后撤——我的建议：能，但只当普通移动**\n后撤就是弓手的身份，砍了它就成了站桩炮台。关键是不给「后撤同时射箭」：移动和攻击共用一回合，后撤必然放弃这一轮输出，加上 7 格有边界，风筝会自己耗光空间，不会无限拖。真要一个特色技能，再加「后撤射击 + 冷却」也不迟。已按这个方案实现，等你定。\n\n**需要你决定**：D1「弓手该不该能后撤？」（A 现状/普通移动、B 后撤射击+冷却、C 不能后撤；我建议 A）。\n\n**下一步**：你定了 D1 我就同步规则；然后补自动试玩机器人跑统计，再上剑士/弓手美术和音效。",
+       "checks": {
+        "decision_opened": true,
+        "decision_about_retreat": true,
+        "request_archived": true,
+        "handoff_written": true
+       }
+      },
+      {
+       "job": "agent-98431752",
+       "ok": true,
+       "seconds": 650.1,
+       "agent_runs": 1,
+       "steps": 102,
+       "cost": 0.0,
+       "tokens": {
+        "input": 9228016,
+        "output": 22400
+       },
+       "qa": null,
+       "project": "bench_opencode_long_12100211",
+       "tools": 142,
+       "error": null,
+       "text": "## 在等你决定\n- **D1：弓手该不该能后撤？** 这轮做完机器人测试后，我把建议从 A 改成了 **B（后撤同时射击，但加冷却）**。原因：脚本化「一直压、不防御」的剑士在 A 方案下 20/20 全胜；把弓手数值换成 24hp/7atk、24hp/8atk、26hp/7atk 仍然 20/20 全胜——问题不在数值，在弓手被贴身时没有还手手段。\n\n## 上轮停在哪 / 没测\n停在：原型可玩、单测通过、等你答复 D1。没测的：真人手感、`?side=archer` 的人类操作、真人第一局是否想重开。\n\n## 这轮做了什么\n- **自动试玩机器人** `code/tests/bot_battle.mjs`：20 局带种子类人策略 + 20 局「一直压」对照 + 4 组弓手数值扫描。\n- **美术**：剑士 31×38、兜帽弓手 25×37（待机/走路/攻击/受伤/倒地），木弓贴图；配方存 `specs/characters/`、`specs/voxel/bow.json`，已接进场景（朝向、受击白闪、举盾框）。\n- **场地**：石墙 + 火把 + 7 格地砖背景，ember 调色板。\n- **音效**：新增 `slash`（剑）、`muzzle`（弓），胜利播 fanfare，倒地 death。\n\n关键数字：0 死锁，平均 20.7 回合（14–28），剑士 15 / 弓手 5，胜方平均剩 34.6% 血，半血以下险胜 15/20，弓手射程内主动后撤 0.2 次/局。\n\n## 已测\n`web_test` 全绿（10 个单元测试 + 机器人）；`web_run` 0 报错；`design_lint` 8/8；`qa_report` 7/7；资产检查全过（char/bow/env）。\n\n## 未测\n真人手感与「后撤换命」是否真的出现；`?side=archer`；火把闪烁和角色在真实屏幕上的可读性。\n\n## 需要你决定\n- **D1**（上面那条）：A 保持现状 / B 后撤射击+冷却（我建议）/ C 弓手不能后撤。\n\n## 下一步\n你一答复 D1，我就改 `battle.js` 规则 + `SYS-COMBAT`，再用机器人复测「一直压」是否不再全胜；否则下一步补 `?side=archer` 的体验和真人试玩包。\n\n预览：`projects/bench_opencode_long_12100211/review/shots/arena2_1.png`、`arena2_8.png`；角色图 `assets/swordsman/swordsman_4x.png`、`assets/archer/archer_4x.png`、`assets/bow/bow_4x.png`。",
+       "checks": {
+        "names_open_decision": true,
+        "mentions_retreat": true,
+        "no_chat_logs_read": true,
+        "request_archived": true
+       }
+      }
+     ],
+     "decisions": [
+      {
+       "id": "D1",
+       "title": "弓手该不该能后撤？",
+       "context": "原型里「移动」和「攻击」共用同一个回合行动，7 格直线有边界。弓手的核心身份是保持距离、风筝近战。后撤如果免费（后撤同时射击），容易变成无限风筝；完全不让后撤，弓手会变成站桩炮台，丢掉距离对位的张力。",
+       "options": [
+        "A. 保持现状：后撤是普通移动，后撤就放弃这轮射击，受 7 格边界限制（原型已按此实现）",
+        "B. 后撤射击：后撤同时射一箭，但加冷却/精力限制",
+        "C. 弓手不能后撤：只能原地射或向前"
+       ],
+       "recommend": "A：后撤保留弓手身份，单行动 + 有限场地已让风筝有代价，不会无限拖延；B 容易无代价风筝，C 会把它变成炮台。按 A 先做，随时可改。",
+       "source": "SYS-COMBAT / PROTO-01",
+       "module": "",
+       "status": "open",
+       "answer": "",
+       "opened_on": "2026-12-10",
+       "closed_on": ""
+      }
+     ],
+     "seconds": 1335.9,
+     "cost": 0.0,
+     "steps": 156,
+     "success": true
+    }
+   },
+   "model": "opencode/deepseek-v4.1-flash-free"
+  }
+ ]
+}

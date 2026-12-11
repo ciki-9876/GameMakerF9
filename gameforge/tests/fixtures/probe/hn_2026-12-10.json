@@ -1,0 +1,31 @@
+{
+ "_note": "Real Hacker News search results (hn.algolia.com, stories of the last 90 days with >10 points), fetched 2026-12-10 for the probe's scoring check. Public metadata only; story_text trimmed.",
+ "three.js": {"hits": [
+  {"objectID": "50341576", "title": "Spreading Liquid with Three.js", "url": "https://mofu-dev.com/en/blog/fluid-foundation/", "points": 242, "num_comments": 35, "created_at": "2026-11-02T18:45:54Z", "story_text": ""},
+  {"objectID": "50523291", "title": "My Quest to push native Three.js quality match AAA Game Engines", "url": "https://ben3d.ca/blog/building-the-aaa-lighting-pipeline-in-threejs", "points": 166, "num_comments": 83, "created_at": "2026-11-16T21:07:43Z", "story_text": ""},
+  {"objectID": "50158684", "title": "Show HN: RoadRash ported to Three.js to run in the browser", "url": "https://roadrash.pages.dev", "points": 37, "num_comments": 13, "created_at": "2026-10-19T22:01:54Z", "story_text": "Road Rash was one of my favourite PC games growing up. I wanted to play it again, but the browser emulators I tried felt sluggish, so I decided to build a browser version using Three.js."},
+  {"objectID": "50271968", "title": "Show HN: Squishy 3D helpers powered by Three.js", "url": "https://prathje.github.io/plushies/", "points": 17, "num_comments": 11, "created_at": "2026-10-28T11:38:56Z", "story_text": ""}
+ ]},
+ "procedural": {"hits": [
+  {"objectID": "50305637", "title": "Florilegium: Procedural Flowers in LaTeX", "url": "https://github.com/kevinraymond/florilegium", "points": 390, "num_comments": 54, "created_at": "2026-10-30T15:48:12Z", "story_text": ""},
+  {"objectID": "50180251", "title": "Tiling Noise – Procedural GPU Patterns", "url": "https://catlikecoding.com/godot/procedural-gpu-patterns/09-tiling-noise/", "points": 64, "num_comments": 2, "created_at": "2026-10-21T13:04:07Z", "story_text": ""},
+  {"objectID": "50823465", "title": "Tesla is losing its Fremont racism trial, and damages are uncapped", "url": "https://electrek.co/2026/12/03/tesla-fremont-racism-trial-tentative-ruling-standard-operating-procedure/", "points": 52, "num_comments": 9, "created_at": "2026-12-09T15:06:36Z", "story_text": ""}
+ ]},
+ "shader": {"hits": [
+  {"objectID": "50780575", "title": "The 10 Levels of Shader Math", "url": "https://fragcoord.xyz/t/tf1bv2g5", "points": 388, "num_comments": 84, "created_at": "2026-12-06T03:20:29Z", "story_text": ""},
+  {"objectID": "49988709", "title": "Shaders, WebGPU Components for React, Vue, Svelte, Solid, JavaScript and Framer", "url": "https://github.com/shader-effects-inc/shaders", "points": 64, "num_comments": 27, "created_at": "2026-10-07T05:38:35Z", "story_text": ""}
+ ]},
+ "webgpu": {"hits": [
+  {"objectID": "50418176", "title": "KetchUp – Open-source SketchUp alternative built with Rust and WebGPU", "url": "https://ketchup3d.github.io/app/", "points": 774, "num_comments": 241, "created_at": "2026-11-08T22:35:35Z", "story_text": ""},
+  {"objectID": "50766754", "title": "Show HN: AI tools that run in browser via WebGPU with no uploads", "url": "https://offlaneai.com/", "points": 40, "num_comments": 18, "created_at": "2026-12-04T20:58:12Z", "story_text": "I work at sea on merchant ships and I have been faced with the problem with slow internet on ships."}
+ ]},
+ "vibe coded game": {"hits": [
+  {"objectID": "50326721", "title": "I vibecoded a 2d pixel game in 6h yesterday", "url": "https://www.sabih.dev/game/", "points": 21, "num_comments": 15, "created_at": "2026-11-01T15:44:47Z", "story_text": ""},
+  {"objectID": "49977886", "title": "Show HN: A modern low-poly SimCity 2000 clone, built by Opus 5.5", "url": "https://dator.dev/city2026/", "points": 37, "num_comments": 32, "created_at": "2026-10-06T13:09:27Z", "story_text": "This is a clone of simcity 2000 I (using Opus 5.5) built over a few days. It started with a single prompt &quot;create a typescript webgl low-poly version (full replica of game logic) of simcity 2000.&quot;"},
+  {"objectID": "50088511", "title": "The new (and vibe coded) Epic Games Launcher", "url": "https://store.epicgames.com/news/epic-games-launcher-preview", "points": 24, "num_comments": 15, "created_at": "2026-10-14T14:45:22Z", "story_text": ""}
+ ]},
+ "game agent": {"hits": [
+  {"objectID": "50454951", "title": "Show HN: Klad, a paint app your coding agent can drive (source-available)", "url": "https://github.com/klad-app/klad", "points": 85, "num_comments": 34, "created_at": "2026-11-11T16:00:50Z", "story_text": "I have turned to game development as well lately. One of the things that frustrated me the most was that using AI agents for game development is very annoying in the art department."},
+  {"objectID": "50296486", "title": "We ran AI agent swarms in Minecraft and Mindustry", "url": "https://labs.ycombinator.com/projects/games/index.html", "points": 425, "num_comments": 176, "created_at": "2026-10-29T21:40:28Z", "story_text": ""}
+ ]}
+}
