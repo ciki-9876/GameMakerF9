@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>model viewer</title>
+<!-- 3D asset viewer: ?src=model.glb. Default: interactive (drag to rotate, wheel to zoom, keys 1-5 = material / wireframe /
+     normals / vertex colours / UV checker, G = ground grid, H = 1.8 m figure). ?sheet=1: one 3×2 contact sheet
+     (three angles in material, then wireframe, normals, vertex colours) and title "SHOT" when drawn (model_preview). -->
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1d21; color: #d8d4ca; font: 12px system-ui, -apple-system, "PingFang SC", sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  #info { position: fixed; left: 10px; bottom: 8px; z-index: 2; background: rgba(0,0,0,.5); padding: 6px 10px; border-radius: 6px; line-height: 1.6; }
+  .lbl { position: fixed; padding: 2px 6px; background: rgba(0,0,0,.45); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="info">loading…</div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const Q = new URLSearchParams(location.search), sheet = Q.get("sheet") === "1";
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const SW = +(Q.get("w") || 1200), SH = +(Q.get("h") || 640);   // sheet size (fixed: headless windows report odd inner sizes)
+renderer.setPixelRatio(sheet ? 1 : Math.min(2, devicePixelRatio)); renderer.setSize(sheet ? SW : innerWidth, sheet ? SH : innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.setScissorTest(sheet);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2d33);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.7;
+const sun = new THREE.DirectionalLight(0xfff2de, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xc8d4e0, 0x4a4036, 0.6));
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 2000);
+const gltf = await new GLTFLoader().loadAsync(Q.get("src") || "model.glb");
+const model = gltf.scene; scene.add(model);
+model.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.mat = o.material; } });
+const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+const R = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+const ground = new THREE.Mesh(new THREE.CircleGeometry(R * 4, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 1 }));
+ground.position.y = box.min.y - 0.002; ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(Math.ceil(R * 6), Math.ceil(R * 6), 0x5a5e66, 0x45484e); grid.position.y = box.min.y; scene.add(grid);
+const figure = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.36, 4, 12), new THREE.MeshStandardMaterial({ color: 0x8a96a8, roughness: 0.8, transparent: true, opacity: 0.55 }));
+figure.position.set(center.x + size.x * 0.5 + 0.8, box.min.y + 0.9, center.z); scene.add(figure);   // 1.8 m reference
+sun.position.set(center.x - R * 2, center.y + R * 3, center.z + R * 2.4); sun.target.position.copy(center);
+Object.assign(sun.shadow.camera, { left: -R * 2, right: R * 2, top: R * 2, bottom: -R * 2, near: 0.1, far: R * 12 }); sun.shadow.camera.updateProjectionMatrix();
+
+let tris = 0, verts = 0, hasColor = false; const mats = new Set(), parts = [];
+model.traverse((o) => { if (o.isMesh) { const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; verts += g.attributes.position.count;
+  hasColor ||= !!g.attributes.color; (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m.name || "?")); }
+  if (o.parent === model && o.name) parts.push(o.name); });
+document.getElementById("info").innerHTML = `${Math.round(tris).toLocaleString()} tris · ${verts.toLocaleString()} verts · ` +
+  `${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m · ${mats.size} materials${hasColor ? " · vertex colours" : ""}<br>` +
+  `parts: ${parts.slice(0, 14).join(", ")}${parts.length > 14 ? " …" : ""}`;
+window.__info = { tris: Math.round(tris), verts, size: size.toArray(), materials: [...mats], parts, vertexColors: hasColor };
+
+const checker = new THREE.CanvasTexture((() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { g.fillStyle = (i + j) % 2 ? "#e8e4da" : "#c04a3a"; g.fillRect(i * 32, j * 32, 32, 32); } return c; })());
+checker.wrapS = checker.wrapT = THREE.RepeatWrapping; checker.colorSpace = THREE.SRGBColorSpace;
+const MODES = {
+  material: (o) => o.userData.mat,
+  wire: () => new THREE.MeshBasicMaterial({ color: 0x9fd0ff, wireframe: true }),
+  normals: () => new THREE.MeshNormalMaterial(),
+  vcolor: (o) => new THREE.MeshStandardMaterial({ vertexColors: !!o.geometry.attributes.color, color: o.geometry.attributes.color ? 0xffffff : 0x777777, roughness: 0.8 }),
+  uv: () => new THREE.MeshStandardMaterial({ map: checker, roughness: 0.8 }),
+};
+const cache = {};
+function setMode(m) { model.traverse((o) => { if (o.isMesh) { cache[m] ||= new Map(); if (!cache[m].has(o)) cache[m].set(o, MODES[m](o)); o.material = cache[m].get(o); } }); }
+function aim(az, el, dist = R * 3.4) {
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  camera.position.set(center.x + Math.sin(a) * Math.cos(e) * dist, center.y + Math.sin(e) * dist, center.z + Math.cos(a) * Math.cos(e) * dist); camera.lookAt(center);
+}
+if (sheet) {
+  const W = SW, H = SH, cw = W / 3, ch = H / 2;
+  const cells = [["material", 35, 18, "3/4 前"], ["material", 90, 8, "侧面"], ["material", 210, 22, "3/4 后"], ["wire", 35, 18, "线框"], ["normals", 35, 18, "法线"], ["vcolor", 35, 18, "顶点色"]];
+  camera.aspect = cw / ch; camera.updateProjectionMatrix();
+  cells.forEach(([m, az, el, label], i) => { const x = (i % 3) * cw, y = H - ch - Math.floor(i / 3) * ch;
+    setMode(m); aim(az, el); renderer.setViewport(x, y, cw, ch); renderer.setScissor(x, y, cw, ch); renderer.render(scene, camera);
+    const d = document.createElement("div"); d.className = "lbl"; d.textContent = label; d.style.left = (x + 8) + "px"; d.style.top = (Math.floor(i / 3) * ch + 8) + "px"; document.body.appendChild(d); });
+  document.title = "SHOT"; window.__shot = true;
+} else {
+  const controls = new OrbitControls(camera, renderer.domElement); controls.target.copy(center); aim(35, 18); controls.update();
+  addEventListener("keydown", (e) => { const m = { Digit1: "material", Digit2: "wire", Digit3: "normals", Digit4: "vcolor", Digit5: "uv" }[e.code]; if (m) setMode(m);
+    if (e.code === "KeyG") grid.visible = !grid.visible; if (e.code === "KeyH") figure.visible = !figure.visible; });
+  addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+</script>
+</body>
+</html>

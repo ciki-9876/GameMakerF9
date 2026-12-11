@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>最小复现 · 彩绘树林（球面法线叶卡 + 深度描边 + Kuwahara）</title>
+<style>
+  html,body{margin:0;height:100%;background:#0c1014;overflow:hidden;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;left:12px;top:12px;color:#f3efe6;background:rgba(10,14,18,.62);padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.6}
+  #hud b{color:#ffd27a}
+  #hud .off{opacity:.45;text-decoration:line-through}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<script>
+/*
+ * 独立实现（非拷贝），只复现 Hill Pass Trail 最打动人的一点：
+ * “写实场景 + 手绘感”的树林。三个关键手法可以逐个开关对比：
+ *   1 球面法线叶卡：一棵树 = 若干个“叶团球”，每张朝向相机的叶卡用“叶卡中心 - 球心”当法线，
+ *     于是一整团叶子像一个被光照亮的体积球，而不是一堆纸片。光照用三阶色带（亮/中/暗）。
+ *   2 深度描边：后处理里比较相邻像素的线性深度，差得多就画墨线，并随距离淡出。
+ *   3 Kuwahara 油画滤波：四象限取方差最小者的均值，把细碎噪点抹成笔触块，只作用于中景。
+ *   4 大气透视：远处向天空色融合，给出层次。
+ * 数字键 1-4 切换；鼠标拖动旋转；URL 参数 ?sph=0&ink=0&kuw=0&fog=0&t=秒 便于截图。
+ */
+const Q = new URLSearchParams(location.search);
+const opt = { sph: Q.get('sph') !== '0', ink: Q.get('ink') !== '0', kuw: Q.get('kuw') !== '0', fog: Q.get('fog') !== '0' };
+const frozenT = Q.has('t') ? parseFloat(Q.get('t')) : null;
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl2', { antialias: false });
+if (!gl) document.body.innerHTML = '<p style="color:#fff;padding:2em">需要 WebGL2</p>';
+
+// ---------- 小工具 ----------
+function rng(seed){ let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const M = {
+  persp(f, a, n, fa){ const t = 1/Math.tan(f/2); return [t/a,0,0,0, 0,t,0,0, 0,0,(fa+n)/(n-fa),-1, 0,0,2*fa*n/(n-fa),0]; },
+  look(e, c, u){ let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]]; let l=Math.hypot(...z); z=z.map(v=>v/l);
+    let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]]; l=Math.hypot(...x); x=x.map(v=>v/l);
+    const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+    return { m:[x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]), -(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]), -(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1], right:x, up:y }; },
+  mul(a, b){ const o=new Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; }
+};
+function prog(vs, fs){
+  const mk=(t,s)=>{ const sh=gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh); if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+  const p=gl.createProgram(); gl.attachShader(p,mk(gl.VERTEX_SHADER,vs)); gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u={}; const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS); for(let i=0;i<n;i++){ const a=gl.getActiveUniform(p,i); u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name); }
+  return { p, u };
+}
+function vao(attrs, index){
+  const v=gl.createVertexArray(); gl.bindVertexArray(v);
+  attrs.forEach((a,i)=>{ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a.data),gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,a.size,gl.FLOAT,false,0,0); });
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(index),gl.STATIC_DRAW);
+  gl.bindVertexArray(null); return { v, n:index.length };
+}
+
+// ---------- 程序化叶簇贴图（Canvas2D 画白色叶片，alpha 作剪影）----------
+function leafTexture(){
+  const S=256, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'); const r=rng(7);
+  for(let i=0;i<70;i++){
+    const a=r()*Math.PI*2, d=Math.sqrt(r())*S*0.36, x=S/2+Math.cos(a)*d, y=S/2+Math.sin(a)*d;
+    g.save(); g.translate(x,y); g.rotate(r()*Math.PI*2);
+    const v=200+r()*55|0; g.fillStyle=`rgb(${v},${v},${v})`;
+    g.beginPath(); g.ellipse(0,0,8+r()*10,4+r()*4,0,0,Math.PI*2); g.fill(); g.restore();
+  }
+  const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); return t;
+}
+
+// ---------- 场景几何 ----------
+const R = rng(2026);
+const ground = (x,z)=> 1.2*Math.sin(x*0.07)*Math.cos(z*0.05) + 0.6*Math.sin(x*0.17+z*0.11);
+const roadX = z => Math.sin(z*0.045)*9;           // 一条蜿蜒山道
+function buildGround(){
+  const P=[],C=[],I=[]; const N=120, S=180;
+  for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){
+    const x=(i/N-0.5)*S, z=(j/N-0.5)*S, y=ground(x,z); P.push(x,y,z);
+    const road = Math.abs(x-roadX(z))<3.2;
+    const n = 0.5+0.5*Math.sin(x*0.9+Math.sin(z*0.7)*2)*Math.cos(z*0.8);
+    if(road) C.push(0.46+n*0.05,0.40+n*0.04,0.33); else C.push(0.30+n*0.10,0.46+n*0.10,0.20+n*0.04);
+  }
+  for(let j=0;j<N;j++) for(let i=0;i<N;i++){ const a=j*(N+1)+i; I.push(a,a+1,a+N+1, a+1,a+N+2,a+N+1); }
+  return vao([{data:P,size:3},{data:C,size:3}], I);
+}
+function buildTrees(){
+  // 叶卡：每张卡 4 顶点。属性：卡中心(3) 球面法线(3) uv(2) 角偏移+内部AO(3) 色调(1)
+  const cen=[],ball=[],uv=[],off=[],tint=[],I=[];  const tr=[],tn=[],ti=[]; // 树干
+  const trees=[];
+  for(let k=0;k<70;k++){
+    const z=(R()-0.5)*150, side=R()<0.5?-1:1, x=roadX(z)+side*(6+R()*30);
+    trees.push([x,ground(x,z),z, 0.8+R()*0.7, R()]);
+  }
+  for(const [tx,ty,tz,s,hue] of trees){
+    // 树干：锥形圆柱
+    const h=4.2*s, r0=0.28*s, r1=0.12*s, base=tr.length/3;
+    for(let i=0;i<=8;i++){ const a=i/8*Math.PI*2, c=Math.cos(a), si=Math.sin(a);
+      tr.push(tx+c*r0,ty,tz+si*r0, tx+c*r1,ty+h,tz+si*r1); tn.push(c,0,si,c,0,si); }
+    for(let i=0;i<8;i++){ const a=base+i*2; ti.push(a,a+1,a+2, a+1,a+3,a+2); }
+    // 叶团：3-4 个球
+    const blobs=3+(R()*2|0);
+    for(let b=0;b<blobs;b++){
+      const bx=tx+(R()-0.5)*2.4*s, by=ty+h*(0.85+R()*0.45), bz=tz+(R()-0.5)*2.4*s, br=(1.6+R()*0.9)*s;
+      const cards=34;
+      for(let c=0;c<cards;c++){
+        // 在球内均匀撒点，偏向球壳
+        let dx,dy,dz; do{ dx=R()*2-1; dy=R()*2-1; dz=R()*2-1; } while(dx*dx+dy*dy+dz*dz>1);
+        const l=Math.hypot(dx,dy,dz)||1, shell=0.55+0.45*Math.cbrt(l);
+        const px=bx+dx/l*br*shell, py=by+dy/l*br*shell*0.85, pz=bz+dz/l*br*shell;
+        const nx=dx/l, ny=dy/l*0.85+0.25, nz=dz/l;             // 法线略微上翘：树冠顶更亮
+        const ao=shell;                                          // 越靠里越暗
+        const sz=(0.9+R()*0.6)*s, idx=cen.length/3;
+        for(const [ox,oy,u,v] of [[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){
+          cen.push(px,py,pz); ball.push(nx,ny,nz); uv.push(u,v); off.push(ox*sz,oy*sz,ao); tint.push(hue);
+        }
+        I.push(idx,idx+1,idx+2, idx,idx+2,idx+3);
+      }
+    }
+  }
+  window.__trees = trees;
+  return {
+    leaves: vao([{data:cen,size:3},{data:ball,size:3},{data:uv,size:2},{data:off,size:3},{data:tint,size:1}], I),
+    trunks: vao([{data:tr,size:3},{data:tn,size:3}], ti)
+  };
+}
+
+// ---------- 着色器 ----------
+const LIGHT = [0.55,0.72,0.42]; // 太阳方向（已大致归一）
+const COMMON = `
+  uniform vec3 uSun;
+  // 三阶色带：亮 / 中 / 暗，交界处用很窄的 smoothstep 做软边
+  vec3 band3(float ndl, vec3 lit, vec3 mid, vec3 shd){
+    float a = smoothstep(-0.10, -0.02, ndl);
+    float b = smoothstep( 0.38,  0.46, ndl);
+    return mix(mix(shd, mid, a), lit, b);
+  }`;
+const groundP = prog(`#version 300 es
+  layout(location=0) in vec3 aPos; layout(location=1) in vec3 aCol;
+  uniform mat4 uVP; out vec3 vCol; out vec3 vPos;
+  void main(){ vCol=aCol; vPos=aPos; gl_Position=uVP*vec4(aPos,1.); }`,
+`#version 300 es
+  precision highp float; in vec3 vCol; in vec3 vPos; out vec4 o; ${COMMON}
+  uniform vec4 uTrees[70];
+  void main(){
+    vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+    float ndl = dot(n, normalize(uSun));
+    // 树下接触阴影：沿太阳反方向略微偏移的软圆，便宜但能把树“钉”在地上
+    float sh = 0.;
+    for (int i=0;i<70;i++){ vec2 d = vPos.xz - (uTrees[i].xz - normalize(uSun).xz*uTrees[i].w*2.2);
+      sh = max(sh, smoothstep(uTrees[i].w*3.4, uTrees[i].w*1.2, length(d))); }
+    ndl = mix(ndl, -0.3, sh*0.85);
+    vec3 c = band3(ndl, vCol*1.15, vCol*0.85, vCol*0.55);
+    o = vec4(c, 1.);
+  }`);
+const trunkP = prog(`#version 300 es
+  layout(location=0) in vec3 aPos; layout(location=1) in vec3 aN;
+  uniform mat4 uVP; out vec3 vN;
+  void main(){ vN=aN; gl_Position=uVP*vec4(aPos,1.); }`,
+`#version 300 es
+  precision highp float; in vec3 vN; out vec4 o; ${COMMON}
+  void main(){ float ndl=dot(normalize(vN),normalize(uSun)); o=vec4(band3(ndl,vec3(.42,.31,.22),vec3(.30,.22,.16),vec3(.17,.13,.11)),1.); }`);
+const leafP = prog(`#version 300 es
+  layout(location=0) in vec3 aCen; layout(location=1) in vec3 aBall; layout(location=2) in vec2 aUv;
+  layout(location=3) in vec3 aOff; layout(location=4) in float aTint;
+  uniform mat4 uVP; uniform vec3 uRight, uUp, uEye; uniform float uTime;
+  out vec3 vBall; out vec2 vUv; out float vAO, vTint; out vec3 vView;
+  void main(){
+    vec3 c = aCen;
+    c.x += sin(uTime*1.3 + aCen.z*0.2 + aCen.x*0.1) * 0.06 * (aCen.y*0.15);   // 风
+    vec3 wp = c + uRight*aOff.x + uUp*aOff.y;                                   // 朝向相机的叶卡
+    vBall=aBall; vUv=aUv; vAO=aOff.z; vTint=aTint; vView=normalize(uEye-wp);
+    gl_Position = uVP*vec4(wp,1.);
+    if (distance(aCen, uEye) < 6.) gl_Position = vec4(2.,2.,2.,1.);   // 贴脸的叶卡直接剔除，避免满屏大纸片
+  }`,
+`#version 300 es
+  precision highp float;
+  in vec3 vBall; in vec2 vUv; in float vAO, vTint; in vec3 vView; out vec4 o; ${COMMON}
+  uniform sampler2D uLeaf; uniform float uSph;
+  void main(){
+    vec4 t = texture(uLeaf, vUv);
+    if (t.a < 0.5) discard;
+    // 关键：球面法线（叶团整体受光） vs 纸片法线（每张卡都正对相机）
+    vec3 n = mix(vView, normalize(vBall + (t.rgb - 0.8)*0.6), uSph);
+    float ndl = dot(normalize(n), normalize(uSun));
+    // 三组配色按色调在“夏绿”和“秋黄”之间摆动
+    vec3 lit = mix(vec3(.55,.74,.36), vec3(.93,.70,.30), step(0.78, vTint));
+    vec3 mid = mix(vec3(.30,.52,.25), vec3(.80,.48,.20), step(0.78, vTint));
+    vec3 shd = mix(vec3(.12,.27,.17), vec3(.42,.22,.14), step(0.78, vTint));
+    vec3 c = band3(ndl, lit, mid, shd);
+    c *= mix(0.62, 1.0, smoothstep(0.55, 1.0, vAO));     // 树冠内部压暗
+    // 逆光透射：背光的边缘透出一点暖黄
+    float back = pow(clamp(dot(-vView, normalize(uSun)), 0., 1.), 4.) * (1.-vAO*0.6);
+    c += vec3(.9,.8,.3)*back*0.35*uSph;
+    o = vec4(c, 1.);
+  }`);
+const postP = prog(`#version 300 es
+  layout(location=0) in vec2 aP; out vec2 vUv;
+  void main(){ vUv=aP*.5+.5; gl_Position=vec4(aP,0.,1.); }`,
+`#version 300 es
+  precision highp float; in vec2 vUv; out vec4 o;
+  uniform sampler2D uCol, uDep; uniform vec2 uTexel; uniform float uInk, uKuw, uFog; uniform float uNear, uFar;
+  float lin(float d){ float z=d*2.-1.; return 2.*uNear*uFar/(uFar+uNear-z*(uFar-uNear)); }
+  vec3 sky(vec2 uv){ return mix(vec3(.86,.89,.86), vec3(.47,.66,.86), smoothstep(.35,1.,uv.y)); }
+  // 4 象限 Kuwahara：取方差最小（最“平”）的那一块的平均色 → 笔触感
+  vec3 kuwahara(vec2 uv){
+    vec3 m[4]; float v[4];
+    for(int q=0;q<4;q++){
+      vec2 s = vec2((q&1)==0?-1.:1., (q&2)==0?-1.:1.);
+      vec3 sum=vec3(0), sq=vec3(0);
+      for(int j=0;j<=2;j++) for(int i=0;i<=2;i++){ vec3 c=texture(uCol, uv+vec2(i,j)*s*uTexel*1.5).rgb; sum+=c; sq+=c*c; }
+      m[q]=sum/9.; vec3 var=sq/9.-m[q]*m[q]; v[q]=dot(var,vec3(.299,.587,.114));
+    }
+    vec3 best=m[0]; float bv=v[0];
+    for(int q=1;q<4;q++) if(v[q]<bv){ bv=v[q]; best=m[q]; }
+    return best;
+  }
+  vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+  void main(){
+    float d = texture(uDep, vUv).r;
+    if (d >= 0.99999) { o = vec4(sky(vUv), 1.); return; }
+    float z = lin(d);
+    vec3 c = texture(uCol, vUv).rgb;
+    if (uKuw > .5) c = mix(c, kuwahara(vUv), smoothstep(10., 22., z));     // 近处保持清晰，中远景变笔触
+    if (uInk > .5) {
+      float dz = 0.;
+      for (int k=0;k<4;k++){ vec2 off = vec2(k==0?1.:k==1?-1.:0., k==2?1.:k==3?-1.:0.)*uTexel*1.5;
+        float zn = lin(texture(uDep, vUv+off).r); dz = max(dz, abs(zn - z)/max(min(zn,z),1.)); }
+      float ink = smoothstep(.07, .20, dz) * smoothstep(70., 12., z);   // 阈值别太低，否则叶卡边缘全是黑点（原作踩坑 #10）
+      c = mix(c, c*vec3(.18,.16,.2), ink*.85);
+    }
+    if (uFog > .5) c = mix(c, sky(vec2(.5,.45))*.95, smoothstep(30., 150., z)*.6);
+    c = aces(c*1.25);
+    float vig = 1. - pow(clamp(length(vUv-.5)*1.25,0.,1.), 2.4)*.28;
+    o = vec4(pow(c, vec3(1./1.05))*vig, 1.);
+  }`);
+const quad = vao([{data:[-1,-1, 1,-1, 1,1, -1,1], size:2}], [0,1,2,0,2,3]);
+
+// ---------- 帧缓冲（颜色 + 深度纹理） ----------
+let fb, colT, depT, W=0, H=0;
+function resize(){
+  const dpr=Math.min(devicePixelRatio||1, 2); const w=cv.clientWidth*dpr|0, h=cv.clientHeight*dpr|0;
+  if (w===W && h===H) return; W=cv.width=w; H=cv.height=h;
+  if (fb){ gl.deleteFramebuffer(fb); gl.deleteTexture(colT); gl.deleteTexture(depT); }
+  colT=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,colT); gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  depT=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,depT); gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,W,H);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,colT,0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depT,0);
+}
+
+const leafTex = leafTexture(), groundM = buildGround(), treeM = buildTrees();
+const treeU = new Float32Array(window.__trees.flatMap(([x,y,z,s])=>[x,y,z,s]));
+let yaw = Q.has('yaw') ? parseFloat(Q.get('yaw')) : 0.35, drag=null;
+cv.addEventListener('pointerdown', e=>drag=e.clientX);
+addEventListener('pointerup', ()=>drag=null);
+addEventListener('pointermove', e=>{ if(drag!==null){ yaw += (e.clientX-drag)*0.005; drag=e.clientX; } });
+addEventListener('keydown', e=>{ const k={ '1':'sph','2':'ink','3':'kuw','4':'fog' }[e.key]; if(k){ opt[k]=!opt[k]; hud(); } });
+function hud(){
+  const row=(k,n,label)=>`<div class="${opt[k]?'':'off'}"><b>${n}</b> ${label}</div>`;
+  document.getElementById('hud').innerHTML = '彩绘树林 · 最小复现<br>' + row('sph',1,'球面法线叶卡') + row('ink',2,'深度描边') + row('kuw',3,'Kuwahara 笔触') + row('fog',4,'大气透视') + '<div style="opacity:.6">数字键开关，拖动旋转</div>';
+}
+hud();
+
+const NEAR=0.3, FAR=400;
+function frame(now){
+  resize();
+  const t = frozenT ?? now/1000;
+  if (drag===null && frozenT===null) yaw += 0.0008;
+  const target=[roadX(-6), ground(roadX(-6),-6)+3.5, -6];
+  const eye=[target[0]+Math.sin(yaw)*22, target[1]+5.5, target[2]+Math.cos(yaw)*22];
+  const L=M.look(eye,target,[0,1,0]); const VP=M.mul(M.persp(0.95, W/H, NEAR, FAR), L.m);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0,0,W,H);
+  gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  for (const [P,m] of [[groundP,groundM],[trunkP,treeM.trunks]]) {
+    gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP,false,VP); gl.uniform3fv(P.u.uSun,LIGHT);
+    if (P===groundP) gl.uniform4fv(P.u.uTrees, treeU);
+    gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_INT,0);
+  }
+  gl.useProgram(leafP.p); const u=leafP.u;
+  gl.uniformMatrix4fv(u.uVP,false,VP); gl.uniform3fv(u.uSun,LIGHT); gl.uniform3fv(u.uRight,L.right); gl.uniform3fv(u.uUp,L.up);
+  gl.uniform3fv(u.uEye,eye); gl.uniform1f(u.uTime,t); gl.uniform1f(u.uSph,opt.sph?1:0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,leafTex); gl.uniform1i(u.uLeaf,0);
+  gl.bindVertexArray(treeM.leaves.v); gl.drawElements(gl.TRIANGLES,treeM.leaves.n,gl.UNSIGNED_INT,0);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(postP.p); const p=postP.u;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,colT); gl.uniform1i(p.uCol,0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,depT); gl.uniform1i(p.uDep,1);
+  gl.uniform2f(p.uTexel,1/W,1/H); gl.uniform1f(p.uNear,NEAR); gl.uniform1f(p.uFar,FAR);
+  gl.uniform1f(p.uInk,opt.ink?1:0); gl.uniform1f(p.uKuw,opt.kuw?1:0); gl.uniform1f(p.uFog,opt.fog?1:0);
+  gl.bindVertexArray(quad.v); gl.drawElements(gl.TRIANGLES,quad.n,gl.UNSIGNED_INT,0);
+  window.__frames = (window.__frames||0)+1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

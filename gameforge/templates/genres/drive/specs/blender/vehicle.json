@@ -1,0 +1,7 @@
+{
+  "name": "vehicle",
+  "recipe": "vehicle_rv",
+  "subtype": "vehicle",
+  "budget_tris": 40000,
+  "params": {}
+}

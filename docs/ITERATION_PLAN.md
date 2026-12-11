@@ -72,12 +72,12 @@
 - [ ] G4 第二条后台队列（仅当出现 10 分钟以上批量任务）
 
 **阶段 H　3D 风格**（计划见 `docs/3D_ROLLOUT_PLAN.md`，随 PR #2 待合并）
-- [ ] H1 三轴字段 render/style3d/camera、`templates/web3d/core`、three 离线化 · 进行中 · 云端线程
-- [ ] H2 玩法包 drive、arena 与 3D 版 web_run/test/screenshot/export
-- [ ] H3 Blender 管线：blender_build、model_check、model_preview、示例配方 · 进行中 · 云端线程
-- [ ] H4 素材库 3D 数据模型、model_override、工作台 model3d、3D→2D 精灵
+- [x] H1 三轴字段 render/style3d/camera、`templates/web3d/core`、three 离线化 · 提交 `8c61e8b`（PR #2 待合并）
+- [x] H2 玩法包 drive、arena 与 3D 版 web_run/test/screenshot/export · 提交 `8c61e8b`（PR #2 待合并）
+- [x] H3 Blender 管线：blender_build、model_check、model_preview、示例配方 · 提交 `8c61e8b`（PR #2 待合并；本机未试装 bpy）
+- [ ] H4 素材库 3D 数据模型、model_override、工作台 model3d、3D→2D 精灵 · 前两项完成 `8c61e8b`（PR #2 待合并），工作台 model3d 和 3D→2D 精灵未做
 - [ ] H5 面板 3D 查看器、参数表单、素材库 3D 分类（等面板布局改版合并后）
-- [ ] H6 3D 技能与提示词
+- [ ] H6 3D 技能与提示词 · 技能 gameforge-web3d 完成 `8c61e8b`，提示词未做（等阶段 A 改完）
 - [ ] H7 双后端验收 + PROGRESS
 
 **插单　自由创作美术风格**（用户 2026-12-10 提出，清单见 `docs/ART_STYLES.md`）
@@ -267,6 +267,10 @@
 
 - F：store_kit、成就与统计、itch.io 上传（需用户账号授权）、release_check 与 QA 上线关。按用户此前决定，暂不投入付费服务（Mac 公证、Steam 开发者费、云端素材服务商），只保留接口。
 - G：补丁说明与反馈整理（原 6.1）、市场定位（原 6.2）；以及 P3 收尾：设置里给 Claude 后端选模型并按会话汇总用量、第二条后台队列（若阶段 B、D 里出现了 10 分钟以上的批量任务）。
+
+### 阶段 H　3D 风格（9–12 天，草案）
+
+把拆解实验里的两种 3D 画面（painted 手绘感、tsl 风格化 PBR）接进工坊：项目新增 `web3d` 渲染层和「风格 × 镜头 × 玩法」三个选项，素材库支持 3D 资产的预览、参数化编辑（Blender 脚本配方）和导入。依赖 A1–A3，可与 B、C 并行；面板部分（H5）等面板布局改版合并后再做。详见 [3D_ROLLOUT_PLAN.md](3D_ROLLOUT_PLAN.md)。
 
 ### 阶段 I　游戏优质 AIGC 探针（7–10 天，可与任何阶段并行）
 
