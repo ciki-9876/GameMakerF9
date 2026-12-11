@@ -27,6 +27,11 @@ pixel palette `gameforge/styles/ember.json`).
 (3D plan phase H, cloud PR #2); realistic and anime only write job files until a provider is approved.
 Camera (chase / orbit / MOBA / diorama) and gameplay are separate choices, not part of the style.
 
+Each style has a pure-art sample in gameforge/styles/samples/<id>/ (preview.png, sample.json, and a live index.html for
+painted and tsl), shown when the style is picked in 自由创作 and returned by art_style_list as `sample`. `style_sample
+style=<id> rebuild=true` renders it again with the workshop's own tools; realistic and anime stay labelled placeholder
+cards until a cloud provider is approved. Show the sample when the user is unsure which look they want.
+
 ## Choosing or changing
 `art_style_set project=<p> style=<id>` (or `style=none` to clear) writes `project.json` `art_style`, rewrites the
 style bible `design/content/art-style.md` (id ART-STYLE, generated, keeps its「项目补充」section) and records a

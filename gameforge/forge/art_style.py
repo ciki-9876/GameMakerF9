@@ -142,11 +142,21 @@ def available(sid, platform=None):
     return True, ""
 
 
+def sample_info(sid):
+    """The style's pure-art sample (forge/style_samples.py), or None when it has not been built."""
+    try:
+        from .style_samples import info
+        return info(sid)
+    except Exception:
+        return None
+
+
 def catalog(platform=None):
     out = []
     for sid, s in STYLES.items():
         ok, why = available(sid, platform)
-        out.append({"id": sid, **{k: v for k, v in s.items() if k != "allow"}, "available": ok, "note": why})
+        out.append({"id": sid, **{k: v for k, v in s.items() if k != "allow"}, "available": ok, "note": why,
+                    "sample": sample_info(sid)})
     return out
 
 

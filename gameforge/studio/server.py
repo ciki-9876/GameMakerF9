@@ -87,6 +87,7 @@ from forge import ledger as LEDGER, collab as COLLAB  # noqa: E402
 from forge import blueprints as BP  # noqa: E402
 from forge import art_style as ART  # noqa: E402
 from forge import probe as PROBE  # noqa: E402
+from forge import style_samples as SAMPLES  # noqa: E402
 import chats as CH  # noqa: E402
 
 forge_tools.load_all()
@@ -1343,6 +1344,17 @@ class H(BaseHTTPRequestHandler):
             return self._safe(WORKSHOP / "vendor" / "fusion-pixel", path[6:])
         if path.startswith("/files/"):
             return self._safe(PROJECTS, path[7:])
+        if path.startswith("/gf/"):            # art style samples: /gf/samples/<style>/…, the 3D kits, the pinned three.js
+            f = SAMPLES.gf_file(path[4:])
+            if f:
+                return self._file(f)
+            if path.startswith("/gf/three/"):  # not fetched on this machine yet: the same version from the CDN
+                from forge.web3d import CDN
+                self.send_response(302)
+                self.send_header("Location", CDN + path[len("/gf/three/"):])
+                self.end_headers()
+                return
+            return self.send_error(404)
         if path.startswith("/play/"):          # web builds: /play/<p>/... → projects/<p>/web/...
             parts = path[6:].split("/", 1)
             if len(parts) == 1:

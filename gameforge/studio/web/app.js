@@ -355,13 +355,21 @@ function stylePick(getPlatform) {
   const el = h("div", { class: "stylepick" }, h("span", {}, "美术风格"));
   const row = h("div", { class: "styles" });
   const info = h("p", { class: "styleinfo" });
-  el.append(row, info);
+  const prev = h("div", { class: "stylesample" });       // the style's pure-art sample (forge/style_samples.py)
+  el.append(row, info, prev);
   let list = [], cur = localStorage.getItem("studio.artStyle") || "";
   const show = () => {
     const s = list.find((x) => x.id === cur);
     $$("button", row).forEach((b) => b.classList.toggle("on", b.dataset.s === cur));
     info.textContent = s ? `${s.summary}　对标：${s.benchmark}${s.note ? "　·　" + s.note : ""}` : "不选：工匠按需求挑工具，默认像素调色板。选了以后，资产方案、工具、技能和自检都按这个风格走，之后也能在对话里换。";
     el.value = s && !s.disabled ? cur : "";
+    const m = s && s.sample;
+    prev.replaceChildren(...(!m || !m.images.length ? [] : [
+      h("a", { class: "ssimg" + (m.placeholder ? " ph" : ""), href: m.live || m.images[0], target: "_blank", rel: "noopener", title: m.live ? "打开实时演示" : "看大图" },
+        h("img", { src: m.images[0], alt: s.label + " 样例", loading: "lazy" }), m.placeholder ? h("span", { class: "ssph" }, "占位预览") : null),
+      h("div", { class: "sstext" }, h("b", {}, m.placeholder ? "占位预览（云端风格，本机做不出实物）" : "风格样例"), h("p", {}, m.caption),
+        h("small", {}, "做法：" + m.made_with.join("、")),
+        m.live ? h("a", { class: "btn small", href: m.live, target: "_blank", rel: "noopener" }, "▶ 打开实时演示") : null)]));
   };
   const draw = () => {
     row.replaceChildren(h("button", { "data-s": "", onclick: () => { cur = ""; localStorage.setItem("studio.artStyle", ""); show(); Sound.click(); } }, h("b", {}, "不选")),

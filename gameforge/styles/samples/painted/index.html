@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美术风格样例 · 彩绘 3D（painted）</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d0f12;font:12px system-ui,-apple-system,"PingFang SC",sans-serif;color:#eee}
+  canvas{display:block}
+  #tag{position:fixed;left:12px;bottom:10px;padding:5px 10px;border-radius:6px;background:#0008;letter-spacing:.05em}
+  body.shot #tag{display:none}
+</style>
+<!-- 纯美术演示：只用 gameforge/kits/three/painted.js 的部件拼一处黄昏山谷（路、草地、树、木屋、灯笼、远山），没有玩法和界面。
+     由工坊面板（/gf/…）或 forge/style_samples.py 的本地服务打开；three.js 用工坊缓存的固定版本，取不到时走 CDN。 -->
+<script type="importmap">
+{ "imports": {
+  "three": "/gf/three/build/three.module.js",
+  "three/addons/": "/gf/three/examples/jsm/",
+  "gfkit/painted": "/gf/kits/painted.js"
+} }
+</script>
+</head>
+<body>
+<div id="tag">彩绘 3D（painted）· 拖动鼠标环视</div>
+<script type="module">
+import { THREE, rng, fbm, sstep, createPainted, ridges, toon, pbrTexture, makePath, ribbon, heightField, plantTrees, grassTufts, scatter } from 'gfkit/painted';
+
+const Q = new URLSearchParams(location.search), shot = Q.has('shot');
+if (shot){ document.body.classList.add('shot'); const img = new Image(); img.src = '__hold?' + Date.now(); img.style.display = 'none'; document.body.appendChild(img); }
+const P = createPainted({ time: Q.get('time') || 'dusk', fov: 50, bloom: [0.42, 0.55, 0.95], envIntensity: 0.12, shadowExtent: 60,
+  ink: { near: 4, far: 120, amount: 0.85, lo: 0.05, hi: 0.15 } });
+const { scene, camera } = P;
+ridges(P, [[640, 150, 0x7d84a8, 3], [470, 90, 0x6f7f86, 8], [330, 50, 0x5f735e, 12]]);
+
+// 一条蜿蜒穿过山谷的土路（闭合环路，只用到镜头前的一段）
+const R = rng(2024), ctrl = [];
+for (let i = 0; i < 10; i++){ const a = i/10*Math.PI*2, r = 120 + (R()-0.5)*60; ctrl.push(new THREE.Vector3(Math.cos(a)*r, 0, Math.sin(a)*r*0.8)); }
+const road = makePath(ctrl, { heightAt: (u) => 3*Math.sin(u*Math.PI*2*3) });
+const ROAD_W = 5;
+function terrain(x, z){ const n = road.nearest(x, z);
+  const hills = (fbm(x*0.012, z*0.012, 4)-0.42)*36 + (fbm(x*0.07+2, z*0.07, 2)-0.5)*2;
+  const away = sstep(n.d, ROAD_W*0.5+1.5, 35);
+  return { h: n.y - 0.3 + hills*away + Math.min(30, Math.max(0, n.d-10)*0.05)*away, n }; }
+const ground = (x, z) => { const { h, n } = terrain(x, z); return n.d < ROAD_W*0.5 ? n.y : h; };
+
+const dirt = pbrTexture({ w: 256, h: 512, normal: 0.9, sample: (u, v, x, y) => {
+  const g = fbm(x*0.5, y*0.5, 2), big = fbm(u*4, v*8, 3), rut = Math.exp(-Math.pow((Math.abs(u-0.5)-0.22)/0.05, 2));
+  const grass = sstep(Math.abs(u-0.5), 0.36, 0.5) + sstep(big, 0.62, 0.72)*0.6*(1-rut);
+  let c = [0.47, 0.37, 0.26].map(k => k*(0.82 + g*0.35) * (1 - rut*0.18));
+  c = c.map((k, i) => k*(1-Math.min(1, grass)) + [0.36, 0.45, 0.22][i]*Math.min(1, grass));
+  return { c, h: g*0.2 - rut*0.25, r: 0.9 }; } });
+scene.add(ribbon(road, ROAD_W, new THREE.MeshStandardMaterial({ ...dirt, normalScale: new THREE.Vector2(0.5, 0.5), polygonOffset: true, polygonOffsetFactor: -2 }), { uvPerMeter: 0.3 }));
+scene.add(heightField({ size: 700, segs: 240, height: (x, z) => terrain(x, z).h, color: (x, z, h) => {
+  const g = fbm(x*0.05, z*0.05, 3), meadow = sstep(fbm(x*0.015+5, z*0.015, 3), 0.42, 0.6), rock = sstep(h, 14, 24);
+  let c = [0.30+g*0.10, 0.45+g*0.12, 0.18+g*0.05];
+  c = c.map((k, i) => k*(1-meadow) + [0.55, 0.55, 0.24][i]*meadow);
+  return c.map((k, i) => k*(1-rock*0.7) + [0.52, 0.48, 0.46][i]*rock*0.7); } }));
+
+// 植被：工具包的球面法线叶卡树 + 草丛小花
+const kinds = [{ kind: 'broad', seed: 15, color: 0x6a9a3e }, { kind: 'broad', seed: 4, color: 0xc08a3a }, { kind: 'pine', seed: 13, color: 0x3f6a46 }, { kind: 'bush', seed: 21, color: 0x5a8a3a }];
+const lists = kinds.map(() => []); { const r = rng(77);
+  for (let k = 0; k < 1400; k++){ const x = (r()-0.5)*600, z = (r()-0.5)*600, { h, n } = terrain(x, z);
+    if (n.d < ROAD_W*0.5+2.5 || n.d > 220) continue; if (r() > 1.25 - n.d/90) continue;
+    const ki = r() < 0.3 ? 2 : r() < 0.35 ? 3 : r() < 0.7 ? 0 : 1; lists[ki].push([x, h, z, (ki===3 ? 1.1 : 0.8) + r()*0.7, r()*6.28]); } }
+plantTrees(P, kinds, lists);
+{ const r = rng(5), pts = [];
+  for (let k = 0; k < 9000; k++){ const i = r()*road.NS|0, p = road.at(i), s = road.side(i), sd = r()<0.5?-1:1, off = ROAD_W/2+0.4+Math.pow(r(),1.6)*14;
+    const x = p.x+s.x*sd*off+(r()-0.5)*2, z = p.z+s.z*sd*off+(r()-0.5)*2; pts.push([x, terrain(x,z).h, z, 0.5+r()*0.7, r()*6.28]); }
+  grassTufts(P, pts, { color: 0x6d8f3c, flower: 0xe8b04a, flowerGlow: 0x3a2008, flowerRatio: 0.12, height: 0.75 }); }
+{ const r = rng(9), L = []; for (let k = 0; k < 220; k++){ const x = (r()-0.5)*500, z = (r()-0.5)*500, { h, n } = terrain(x, z); if (n.d < ROAD_W) continue; L.push([x, h, z, 0.5+r()*1.8, r()*6.28, 1, 0.6+r()*0.3, 1]); }
+  scatter(P, new THREE.DodecahedronGeometry(1, 0), toon({ color: 0x8c8478 }), L); }
+
+// 路边的木屋、篱笆和灯笼（三阶卡通材质 + 发光灯芯给泛光）
+const I0 = 6, p0 = road.at(I0), s0 = road.side(I0), t0 = road.tan(I0), yaw = Math.atan2(t0.x, t0.z);
+const home = new THREE.Group(); scene.add(home);
+{ const base = p0.clone().addScaledVector(s0, ROAD_W/2 + 7); home.position.set(base.x, ground(base.x, base.z), base.z); home.rotation.y = yaw + Math.PI - 0.5;
+  const wall = toon({ color: 0xd8c8a8 }), wood = toon({ color: 0x6a4a32 }), roofM = toon({ color: 0xa84a32 }), glow = new THREE.MeshStandardMaterial({ color: 0xffc070, emissive: 0xff9a40, emissiveIntensity: 1.3 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4).translate(0, 1.5, 0), wall); home.add(body);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 3.6, 2.2, 4, 1).rotateY(Math.PI/4).scale(1.05, 1, 0.85).translate(0, 4.1, 0), roofM); home.add(roof);
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.6, 0.6).translate(1.4, 4.4, 0.6), wood); home.add(chim);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1, 1.9, 0.1).translate(0, 0.95, 2.02), wood); home.add(door);
+  for (const x of [-1.6, 1.6]){ const w = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.08).translate(x, 1.8, 2.02), glow); home.add(w); }
+  for (let k = 0; k < 9; k++){ const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.14).translate(-4 + k, 0.45, 4.6), wood); home.add(post); }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.1, 0.08).translate(0, 0.7, 4.6), wood); home.add(rail);
+  const lamp = new THREE.PointLight(0xffa860, 9, 12, 1.6); lamp.position.set(0, 2.2, 3.2); home.add(lamp);
+  home.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); }
+{ const glowM = new THREE.MeshStandardMaterial({ color: 0xffd08a, emissive: 0xffa040, emissiveIntensity: 3 }), wood = toon({ color: 0x4a3426 });
+  for (let i = I0 - 12; i < I0 + 60; i += 9){ const p = road.at(i), s = road.side(i), sd = (i/9|0)%2 ? 1 : -1, x = p.x+s.x*sd*(ROAD_W/2+0.8), z = p.z+s.z*sd*(ROAD_W/2+0.8), y = ground(x, z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 6).translate(0, 1.1, 0), wood); pole.position.set(x, y, z); pole.castShadow = true; scene.add(pole);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), glowM); bulb.position.set(x, y + 2.25, z); scene.add(bulb); } }
+
+// 镜头：站在路上，看向木屋和远处的山谷；拖动环视，shot 模式固定
+const eye = road.at(I0 - 26), ahead = road.at(I0 + 4).clone().addScaledVector(s0, 3);
+eye.y = ground(eye.x, eye.z) + 2.6; ahead.y = ground(ahead.x, ahead.z) + 1.4;
+let yawOff = 0, pitch = 0, drag = null;
+addEventListener('pointerdown', e => drag = [e.clientX, e.clientY, yawOff, pitch]);
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (!drag) return; yawOff = drag[2] - (e.clientX - drag[0])*0.004; pitch = Math.max(-0.4, Math.min(0.5, drag[3] - (e.clientY - drag[1])*0.003)); });
+const dir = ahead.clone().sub(eye);
+function place(t){ const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yawOff + (shot ? 0 : Math.sin(t*0.08)*0.04));
+  camera.position.copy(eye); camera.lookAt(eye.clone().add(d).add(new THREE.Vector3(0, pitch*dir.length(), 0))); }
+P.followShadow(home.position);
+let n = 0;
+function frame(now){ const t = shot ? 3 : now/1000; P.tick(t); place(t); P.render(); if (shot && ++n === 6) fetch('__done').catch(() => {}); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
