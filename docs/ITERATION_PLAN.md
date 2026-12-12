@@ -56,14 +56,14 @@
 - [ ] E1 输入与显示：网页触屏、手柄、按键重绑、Steam Deck 分辨率
 - [ ] E2 存档版本迁移与损坏恢复、无障碍设置
 - [ ] E3 性能采样、导出包冒烟、崩溃日志
-- [x] E4 多语言流程 loc_export / loc_import / loc_check（《烬塔》加日语）· PR #1 待合并（Godot 第三语言未测）
+- [x] E4 多语言流程 loc_export / loc_import / loc_check（《烬塔》加日语）· PR #1 合并 `52ffa6e`（Godot 第三语言未测）
 - [ ] E5 网页实机代理（按键序列 + 截图）
 
 **阶段 F　发布**
-- [x] F1 商店页素材 store_kit · PR #1 待合并
+- [x] F1 商店页素材 store_kit · PR #1 合并 `52ffa6e`
 - [ ] F2 成就与统计页
 - [ ] F3 itch.io 上传（需用户账号授权）
-- [x] F4 发布清单 release_check（未做成 QA 关）· PR #1 待合并
+- [x] F4 发布清单 release_check（未做成 QA 关）· PR #1 合并 `52ffa6e`
 
 **阶段 G　运营与收尾**
 - [ ] G1 补丁说明与反馈整理
@@ -71,11 +71,11 @@
 - [ ] G3 Claude 后端选模型、按会话汇总用量
 - [ ] G4 第二条后台队列（仅当出现 10 分钟以上批量任务）
 
-**阶段 H　3D 风格**（计划见 `docs/3D_ROLLOUT_PLAN.md`，随 PR #2 待合并）
-- [x] H1 三轴字段 render/style3d/camera、`templates/web3d/core`、three 离线化 · 提交 `8c61e8b`（PR #2 待合并）
-- [x] H2 玩法包 drive、arena 与 3D 版 web_run/test/screenshot/export · 提交 `8c61e8b`（PR #2 待合并）
-- [x] H3 Blender 管线：blender_build、model_check、model_preview、示例配方 · 提交 `8c61e8b`（PR #2 待合并；本机未试装 bpy）
-- [ ] H4 素材库 3D 数据模型、model_override、工作台 model3d、3D→2D 精灵 · 前两项完成 `8c61e8b`（PR #2 待合并），工作台 model3d 和 3D→2D 精灵未做
+**阶段 H　3D 风格**（计划见 `docs/3D_ROLLOUT_PLAN.md`，PR #2 合并 `7d08ff6`）
+- [x] H1 三轴字段 render/style3d/camera、`templates/web3d/core`、three 离线化 · 提交 `8c61e8b`（PR #2 合并 `7d08ff6`）
+- [x] H2 玩法包 drive、arena 与 3D 版 web_run/test/screenshot/export · 提交 `8c61e8b`（PR #2 合并 `7d08ff6`）
+- [x] H3 Blender 管线：blender_build、model_check、model_preview、示例配方 · 提交 `8c61e8b`（PR #2 合并 `7d08ff6`；本机未试装 bpy）
+- [ ] H4 素材库 3D 数据模型、model_override、工作台 model3d、3D→2D 精灵 · 前两项完成 `8c61e8b`（PR #2 合并 `7d08ff6`），工作台 model3d 和 3D→2D 精灵未做
 - [ ] H5 面板 3D 查看器、参数表单、素材库 3D 分类（等面板布局改版合并后）
 - [ ] H6 3D 技能与提示词 · 技能 gameforge-web3d 完成 `8c61e8b`，提示词未做（等阶段 A 改完）
 - [ ] H7 双后端验收 + PROGRESS
@@ -88,9 +88,10 @@
 - [ ] I2 打分校准：用户标注 20–30 条，调权重，`probe_calibrate` 报一致度
 - [ ] I3 更多信源：Reddit、itch.io、Hugging Face、arXiv cs.GR（需登录的站只走「丢链接」）
 - [ ] I4 深看：只对勾选项打开演示页截图、读 README，写中文亮点、修正分数
-- [ ] I5 打通案例研究：探针卡 → case_* 工具 → 手法卡 → 图纸库（等 PR #2 合并）
+- [ ] I5 打通案例研究：探针卡 → case_* 工具 → 手法卡 → 图纸库（PR #2 已合并 `7d08ff6`，可以开始）
 - [x] I6 面板「探针」页：顶栏 🔭 探针，丢链接/关键词、卡片墙（类别/纯代码/状态筛选）、详情改分、周报勾选、转案例研究、统计与音效 · PR #3 合并（用户 12-10 要求提前做）
 - [x] 修复 I6「探针库读取失败」（12-10）：根因是 8790 面板进程在 PR #3 合并前启动，没有 /api/probe 路由（404）。加 /api/health 旧进程检测（页面提示重启）、探针页按 404/500/断连给出可操作说明、/api/probe 报错回 JSON、探针库文件损坏时另存并按空库打开；补 3 个测试
+- [x] 修复探针「扫一遍」扫到 0 条（12-11）：Mac 上 Homebrew Python 缺根证书，GitHub/HN 全报 CERTIFICATE_VERIFY_FAILED。新增 `forge/net.py`，默认证书不可用时依次回退 certifi、/etc/ssl/cert.pem、系统钥匙串（不关校验），探针与 OpenCode 下载都走它；证书失败时只报一次并给出可操作提示；补 7 个测试
 - [ ] I7 定时周报（频率等用户定）
 - [ ] I8 双后端验收 + PROGRESS
 

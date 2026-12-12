@@ -26,6 +26,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import net
 from .core import WORKSHOP
 from .tools import tool
 
@@ -188,13 +189,13 @@ def _http_json(url, headers=None, timeout=20):
     h = dict(UA)
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with net.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
 def _http_text(url, timeout=15, limit=200_000):
     req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"], "Accept": "text/html"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with net.urlopen(req, timeout=timeout) as r:
         return r.read(limit).decode("utf-8", "replace")
 
 
@@ -289,7 +290,7 @@ def resolve_link(url, note=""):
             raw = github_repo(f"{m.group(1)}/{m.group(2).removesuffix('.git')}")
     except Exception as e:  # network or API refusal: keep the link with what we know
         raw = None
-        note = (note + f"（抓取失败：{type(e).__name__}）").strip()
+        note = (note + f"（抓取失败：{net.explain(e) if net.is_cert_error(e) else type(e).__name__}）").strip()
     if raw is None:
         raw = _page_raw(url)
     raw["user_note"] = note
@@ -546,16 +547,23 @@ def scan(queries=None, sources=None, days=30, limit=8, gap_list=None):
             base += [w for g in gl if not g.get("focus") for w in g["keywords"][:1]][:4]
         qs[src] = list(dict.fromkeys(base))
     db, found, errors = load(), [], []
+    cert_failed = False
     for src, ql in qs.items():
         fn = {"github": github_search, "hn": hn_search}.get(src)
         if not fn:
             errors.append(f"未知信源 {src}")
             continue
+        if cert_failed:
+            break                   # no root certificates: every https source fails the same way
         for q in ql:
             try:
                 raws = fn(q, days=days, limit=limit)
             except Exception as e:
-                errors.append(f"{src}「{q}」：{type(e).__name__} {str(e)[:80]}")
+                if net.is_cert_error(e):
+                    errors.append(f"{src}：{net.explain(e)}")
+                    cert_failed = True
+                    break
+                errors.append(f"{src}「{q}」：{net.explain(e)}")
                 if src == "github" and "403" in str(e):
                     break           # rate limit: stop this source, keep the rest
                 continue
