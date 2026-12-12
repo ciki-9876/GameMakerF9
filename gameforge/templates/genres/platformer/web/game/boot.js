@@ -66,6 +66,9 @@ export class PlayScene {
       this.bot?.onEvent(e);
     }
     if (!this.sim.hero.dead) this.stats.time += 1 / 60;
+    // layered music (if the track has stems): combat when a live enemy is within 6 tiles, explore otherwise
+    const h = this.sim.hero, foe = (this.sim.critters || []).some((e) => !e.dead && Math.abs(e.x - h.x) < 96 && Math.abs(e.y - h.y) < 64);
+    Audio.intensity(this.sim.done ? "calm" : foe ? "combat" : "explore");
     this.view.tick(ev);
     if (this.toast && (this.toast.t -= 1 / 60) <= 0) this.toast = null;
     if (this.sim.done && this.nextIn < 0) {

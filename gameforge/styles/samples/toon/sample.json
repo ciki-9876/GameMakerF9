@@ -1,0 +1,14 @@
+{
+ "style": "toon",
+ "label": "卡通渲染 3D",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "卡通渲染 3D：Q 版勇者、法师、斗士，史莱姆和道具，三段明暗 + 墨线，模型都带 idle/walk/attack 动画（glTF）。",
+ "made_with": [
+  "toon_render"
+ ],
+ "placeholder": false,
+ "live": null,
+ "built": "2026-12-10"
+}

@@ -1,1 +1,1 @@
-["jump", "land", "stomp", "coin", "hurt", "death", "checkpoint", "fanfare", "hit", "ui_click", "ui_confirm"]
+[{"name": "jump", "preset": "jump", "variants": 3}, {"name": "land", "preset": "land", "variants": 3}, {"name": "stomp", "preset": "stomp", "variants": 2}, {"name": "coin", "preset": "coin", "variants": 2}, "hurt", "death", "checkpoint", "fanfare", {"name": "hit", "preset": "hit", "variants": 2}, "ui_click", "ui_confirm"]

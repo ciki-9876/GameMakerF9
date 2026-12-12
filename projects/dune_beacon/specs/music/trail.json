@@ -41,5 +41,7 @@
   "A",
   "B",
   "A'"
- ]
+ ],
+ "layers": true,
+ "motif_from": "music_title"
 }

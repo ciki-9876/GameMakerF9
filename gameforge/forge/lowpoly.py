@@ -352,6 +352,8 @@ def lowpoly_render(args):
     res, items = [], []
     for r in recipes:
         out = _out(args, f"projects/{project}/assets/lowpoly/{r['name']}")
+        if args.get("out") and len(recipes) > 1:      # the whole kit into one out folder: one subfolder per model
+            out = out / r["name"]
         o = render_recipe(r, out, style)
         res.append({"name": o["name"], "tris": o["tris"], "out": str(out), "check": o["report"].dict()})
         items.append(out)
@@ -363,7 +365,7 @@ def lowpoly_render(args):
         for k, (t, p) in enumerate(zip(tiles, pix)):
             board.alpha_composite(t, (k * 136 + 4, 4))
             board.alpha_composite(p, (k * 136 + 8, 140))
-        bp = Path(_out(args, f"projects/{project}/review")) / "p6_lowpoly_kit.png"
+        bp = (_out(args, "") if args.get("out") else _out(args, f"projects/{project}/review")) / "p6_lowpoly_kit.png"
         bp.parent.mkdir(parents=True, exist_ok=True)
         board.save(bp)
     passed = all(r["check"]["passed"] for r in res)

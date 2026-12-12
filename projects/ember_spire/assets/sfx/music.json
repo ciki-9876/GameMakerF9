@@ -1,0 +1,124 @@
+{
+ "songs": [
+  {
+   "name": "music_title",
+   "file": "projects/ember_spire/assets/sfx/music_title.wav",
+   "seconds": 75.8,
+   "bars": 24
+  },
+  {
+   "name": "music_boss",
+   "file": "projects/ember_spire/assets/sfx/music_boss.wav",
+   "seconds": 41.1,
+   "bars": 24,
+   "layers": {
+    "base": "music_boss_base",
+    "melody": "music_boss_melody",
+    "drive": "music_boss_drive"
+   },
+   "states": {
+    "calm": [
+     "music_boss_base"
+    ],
+    "explore": [
+     "music_boss_base",
+     "music_boss_melody"
+    ],
+    "combat": [
+     "music_boss_base",
+     "music_boss_melody",
+     "music_boss_drive"
+    ]
+   },
+   "motif_from": "music_title"
+  },
+  {
+   "name": "music_duel",
+   "file": "projects/ember_spire/assets/sfx/music_duel.wav",
+   "seconds": 51.4,
+   "bars": 24
+  }
+ ],
+ "motifs": {
+  "music_title": {
+   "rhythm": [
+    4,
+    0,
+    0,
+    0,
+    4,
+    0,
+    0,
+    0,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ],
+   "steps": [
+    0,
+    -1,
+    1,
+    1
+   ]
+  },
+  "music_boss": {
+   "rhythm": [
+    4,
+    0,
+    0,
+    0,
+    4,
+    0,
+    0,
+    0,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ],
+   "steps": [
+    0,
+    -1,
+    1,
+    1
+   ]
+  },
+  "music_duel": {
+   "rhythm": [
+    4,
+    0,
+    0,
+    0,
+    2,
+    0,
+    2,
+    0,
+    3,
+    0,
+    0,
+    1,
+    4,
+    0,
+    0,
+    0
+   ],
+   "steps": [
+    0,
+    -1,
+    -2,
+    1,
+    1,
+    -1
+   ]
+  }
+ }
+}

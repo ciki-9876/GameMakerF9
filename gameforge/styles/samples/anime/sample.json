@@ -1,0 +1,15 @@
+{
+ "style": "anime",
+ "label": "二次元（云端）",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "占位预览：二次元立绘和场景只能走云端生成，服务商还没接入，本机做不出实物样例。3D 角色可以先用卡通渲染顶上（见「卡通渲染 3D」样例）。",
+ "made_with": [
+  "cloud_generate（未接服务商）",
+  "toon_render（3D 角色可顶替）"
+ ],
+ "placeholder": true,
+ "live": null,
+ "built": "2026-12-10"
+}

@@ -1,15 +1,25 @@
 {
  "sounds": [
-  "ping_short",
-  "ping_long",
   "bump",
-  "wake_moth",
-  "wake_newt",
   "caught",
+  "checkpoint",
+  "coin",
   "crystal",
+  "death",
   "exit_wind",
-  "victory",
+  "fanfare",
+  "hit",
+  "hurt",
+  "jump",
+  "land",
+  "ping_long",
+  "ping_short",
+  "stomp",
   "ui_click",
-  "ui_confirm"
- ]
+  "ui_confirm",
+  "victory",
+  "wake_moth",
+  "wake_newt"
+ ],
+ "variants": {}
 }

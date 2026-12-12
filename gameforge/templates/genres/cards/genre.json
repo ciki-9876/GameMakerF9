@@ -2,7 +2,7 @@
   "id": "cards",
   "title": "卡牌",
   "title_en": "Card battler",
-  "summary": "Deck-building card battles: energy, a hand of five, enemies that show their next move, a reward after every fight, five fights ending in a boss. Web only.",
+  "summary": "Deck-building card battles: energy, a hand of five, enemies that show their next move, a reward after every fight, five fights ending in a boss — or, with a map table, a branching floor of fights, elites, campfires, shops and story events (map_beats draws its beat chart). Web only.",
   "benchmark": "Slay the Spire, Monster Train",
   "platforms": [
     "web"

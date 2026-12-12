@@ -19,6 +19,7 @@ var _prev_jump := false
 var _hurt_t := 0.0
 var _flash := 0.0
 var _dust_cd := 0.0
+var _land_t := 0.0             # landing squash frames (land_e / land_w), skipped when already running
 
 func setup(grid: PixelBody.Grid, feet: Vector2i) -> void:
 	add_to_group("player")
@@ -72,6 +73,7 @@ func tick() -> Array:
 	if invuln > 0.0:
 		invuln -= PixelBody.DT
 	_dust_cd -= PixelBody.DT
+	_land_t = maxf(0.0, _land_t - PixelBody.DT)
 	for e in ev:
 		match e:
 			"jump":
@@ -82,6 +84,7 @@ func tick() -> Array:
 				Audio.play("land")
 				_dust(Vector2(0, 0))
 				sprite.scale = Vector2(1.25, 0.8)
+				_land_t = 0.2
 	position = Vector2(body.x, body.y)
 	sprite.scale = sprite.scale.move_toward(Vector2.ONE, 0.05)
 	if body.y > body.grid.h * 16 + 24:
@@ -104,6 +107,8 @@ func _animate() -> void:
 		_play("hurt")
 	elif not body.grounded():
 		_play("jump" if body.vy < 0.0 else "fall")
+	elif _land_t > 0.0 and absf(body.vx) <= 8.0 and sprite.sprite_frames.has_animation("land_%s" % ("e" if facing > 0 else "w")):
+		_play("land")
 	elif absf(body.vx) > 8.0:
 		_play("run")
 	else:

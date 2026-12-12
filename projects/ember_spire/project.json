@@ -13,5 +13,6 @@
   "level": "music_duel",
   "boss": "music_boss"
  },
- "version": "0.1.0"
+ "version": "0.1.0",
+ "art_style": "pixel"
 }

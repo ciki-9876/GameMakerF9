@@ -1,0 +1,34 @@
+{
+ "sounds": [
+  "checkpoint",
+  "coin",
+  "coin_v1",
+  "coin_v2",
+  "death",
+  "fanfare",
+  "hit",
+  "hit_v1",
+  "hit_v2",
+  "hurt",
+  "jump",
+  "jump_v1",
+  "jump_v2",
+  "jump_v3",
+  "land",
+  "land_v1",
+  "land_v2",
+  "land_v3",
+  "stomp",
+  "stomp_v1",
+  "stomp_v2",
+  "ui_click",
+  "ui_confirm"
+ ],
+ "variants": {
+  "jump": 3,
+  "land": 3,
+  "stomp": 2,
+  "coin": 2,
+  "hit": 2
+ }
+}

@@ -92,7 +92,7 @@ def _copy_assets(project, dst):
                 entry["origin"] = meta["origin"]
             idx["sprites"].append(entry)
         for f in sorted(d.iterdir()):
-            if f.suffix == ".wav" or (f.suffix == ".png" and not skip.search(f.name)):
+            if f.suffix == ".wav" or (f.suffix == ".png" and not skip.search(f.name)) or f.name in ("sfx.json", "music.json"):
                 t = out / d.name / f.name
                 t.parent.mkdir(parents=True, exist_ok=True)
                 if not t.exists() or t.stat().st_mtime < f.stat().st_mtime:

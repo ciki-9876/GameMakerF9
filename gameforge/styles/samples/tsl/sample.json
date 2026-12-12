@@ -1,0 +1,15 @@
+{
+ "style": "tsl",
+ "label": "风格化 PBR 3D（TSL）",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "风格化 PBR 3D 实时场景：漂浮小岛，多层程序纹理地面按网格场刷图，反射池塘、团簇树林、灯笼、营火粒子和光束后处理，微缩镜头。可以打开实时演示拖动旋转。",
+ "made_with": [
+  "kits/three/tsl-world.js",
+  "web_screenshot"
+ ],
+ "placeholder": false,
+ "live": "index.html",
+ "built": "2026-12-10"
+}

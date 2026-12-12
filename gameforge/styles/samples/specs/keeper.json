@@ -1,0 +1,3 @@
+{"name":"keeper","rig":"humanoid","hair":"hood","weapon":"staff","dirs":4,
+ "colors":{"shirt":"purple:2","hair":"purple:2","pants":"purple:1","boots":"brown:1","accent":"gold:3","orb":"fire:4","skin":"skin:2"},
+ "anims":["idle","cast","hurt"]}

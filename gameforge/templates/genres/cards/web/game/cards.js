@@ -2,6 +2,7 @@
 // (attack, block, draw, heal, buffs and debuffs), then every enemy does what its intent showed. Pure logic, seeded RNG,
 // no clock and no DOM, so the Node tests and the playtest bots run the very same rules. Numbers live in the design docs.
 import { rng } from "../core/engine.js";
+import { mapRules, buildMap, fightPools } from "./map.js";
 
 export const rules = (Data) => ({ hp: 60, energy: 3, hand: 5, max_hand: 10, heal_after: 6, reward_choices: 3, deck: [], lantern: null, ...Data.row("duel", "rules") });
 /** Lantern (SYS-LANTERN, optional): rules.lantern = {max, start, burn_energy, per_turn, dark_bonus, after_fight}. Burning a
@@ -43,6 +44,62 @@ export class Run {
     this.L = this.R.lantern ? { ...LANTERN, ...this.R.lantern } : null;
     this.lantern = this.L ? this.L.start : null;
     this.burns = 0;
+    // branching map (SYS-MAP), only when the project has a map table: the run walks node to node instead of a ladder
+    this.M = mapRules(Data);
+    if (this.M) {
+      this.gold = this.M.start_gold || 0; this.mapFloor = 1; this.at = null; this.path = []; this.seenEvents = [];
+      this.map = buildMap(this.M, seed, 1, fightPools(Data, 1));
+    }
+  }
+  /** Map mode: the nodes the hero can walk to next. */
+  choices() { return this.at == null ? this.map.nodes.filter((n) => n.row === 0).map((n) => n.id) : this.map.nodes[this.at].next; }
+  node() { return this.at == null ? null : this.map.nodes[this.at]; }
+  go(id) {
+    if (!this.choices().includes(id)) throw new Error(`node ${id} is not reachable from here`);
+    this.at = id; this.path.push(id);
+    return this.map.nodes[id];
+  }
+  /** Campfire: "lantern" adds oil, "heal" restores part of the max HP (without a lantern rule only heal is offered). */
+  campfireOptions() { return this.L ? ["lantern", "heal"] : ["heal"]; }
+  campfire(choice) {
+    const c = this.M.campfire;
+    if (choice === "lantern" && this.L) this.lantern = Math.min(this.L.max, this.lantern + c.lantern);
+    else this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * c.heal));
+    this.log.push(["campfire", choice]);
+  }
+  /** Shop: `offer` cards with prices (rares cost more) and one card removal. */
+  shopOffer() {
+    const S = this.M.shop, ids = this.rewardsFrom(S.offer, 0.33);
+    return ids.map((id) => ({ id, price: this.Data.row("cards", id).rarity === "rare" ? S.rare : S.common }));
+  }
+  buy(item) { if (!item || this.gold < item.price) return false; this.gold -= item.price; this.deck.push(item.id); this.log.push(["buy", item.id]); return true; }
+  removeCard(id) {
+    const S = this.M.shop, i = this.deck.indexOf(id);
+    if (i < 0 || this.gold < S.remove || this.deck.length <= 5) return false;
+    this.gold -= S.remove; this.deck.splice(i, 1); this.log.push(["remove", id]); return true;
+  }
+  /** Event at an event node: a story beat from the events table not seen this run (floor filter), drawn by the seed. */
+  event() {
+    const all = this.Data.rows("events").filter((e) => (e.floor || 1) === this.mapFloor);
+    const fresh = all.filter((e) => !this.seenEvents.includes(e.id));
+    const pool = fresh.length ? fresh : all;
+    if (!pool.length) return null;
+    const e = pool[Math.floor(this.rand() * pool.length)];
+    this.seenEvents.push(e.id);
+    return e;
+  }
+  /** Can the hero take this event choice (enough gold / HP)? */
+  canChoose(ch) { return (ch.gold || 0) >= 0 || this.gold >= -ch.gold; }
+  choose(ch) {
+    if (!this.canChoose(ch)) return false;
+    if (ch.max_hp) { this.maxHp += ch.max_hp; this.hp += Math.max(0, ch.max_hp); }
+    if (ch.hp) this.hp = Math.max(1, Math.min(this.maxHp, this.hp + ch.hp));
+    if (ch.gold) this.gold += ch.gold;
+    if (ch.lantern && this.L) this.lantern = Math.max(0, Math.min(this.L.max, this.lantern + ch.lantern));
+    if (ch.card) this.deck.push(ch.card === "rare" || ch.card === "random" ? this.rewardsFrom(1, ch.card === "rare" ? 1 : 0.33)[0] : ch.card);
+    if (ch.remove) { const st = this.deck.findIndex((id) => this.Data.row("cards", id).rarity === "starter"); if (st >= 0 && this.deck.length > 5) this.deck.splice(st, 1); }
+    this.log.push(["event", ch.label || ""]);
+    return true;
   }
   pick(n, pool) {
     const p = [...pool], out = [];
@@ -50,19 +107,24 @@ export class Run {
     return out;
   }
   /** Reward choices after a fight: rares show up a third of the time. */
-  rewards() {
+  rewards() { return this.rewardsFrom(this.R.reward_choices, this.node()?.kind === "elite" ? 0.67 : 0.33); }
+  rewardsFrom(n, rareChance) {
     const cards = this.Data.rows("cards").filter((c) => c.rarity !== "starter");
     const rare = cards.filter((c) => c.rarity === "rare"), common = cards.filter((c) => c.rarity !== "rare");
     const out = [];
-    while (out.length < this.R.reward_choices) {
-      const pool = (this.rand() < 0.33 && rare.length ? rare : common).filter((c) => !out.includes(c.id));
+    while (out.length < n) {
+      const pool = (this.rand() < rareChance && rare.length ? rare : common).filter((c) => !out.includes(c.id));
       if (!pool.length) break;
       out.push(pool[Math.floor(this.rand() * pool.length)].id);
     }
     return out;
   }
   take(id) { if (id) this.deck.push(id); }
-  fight() { return new Fight(this, fights(this.Data)[this.floor]); }
+  fight() {
+    const n = this.M && this.node();                 // map mode: the fight drawn for this node (tests may fight before moving)
+    if (n?.fight) return new Fight(this, this.Data.row("fights", n.fight));
+    return new Fight(this, fights(this.Data)[this.floor]);
+  }
   /** After a fight: heal a little and move on. */
   next(f) {
     this.hp = f.hero.hp;
@@ -70,6 +132,12 @@ export class Run {
     this.floor++;
     this.hp = Math.min(this.maxHp, this.hp + this.R.heal_after);
     if (this.L) this.lantern = Math.min(this.L.max, this.lantern + (this.L.after_fight || 0));
+    if (this.M && this.node()) {
+      const k = this.node().kind, g = this.M.gold[k];
+      this.gold += Array.isArray(g) ? g[0] + Math.floor(this.rand() * (g[1] - g[0] + 1)) : g || 0;
+      if (k === "boss") { this.done = true; this.won = true; }
+      return;
+    }
     if (this.floor >= fights(this.Data).length) { this.done = true; this.won = true; }
   }
 }

@@ -1,0 +1,14 @@
+{
+ "style": "lowpoly",
+ "label": "低多边形 3D",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "低多边形户外套件：松树、橡树、岩石、小屋、水晶、蘑菇（glTF，平面法线），下方是小屋四视角和每个模型的像素版。",
+ "made_with": [
+  "lowpoly_render"
+ ],
+ "placeholder": false,
+ "live": null,
+ "built": "2026-12-10"
+}

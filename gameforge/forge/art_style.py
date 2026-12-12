@@ -142,11 +142,21 @@ def available(sid, platform=None):
     return True, ""
 
 
+def sample_info(sid):
+    """The style's pure-art sample (forge/style_samples.py), or None when it has not been built."""
+    try:
+        from .style_samples import info
+        return info(sid)
+    except Exception:
+        return None
+
+
 def catalog(platform=None):
     out = []
     for sid, s in STYLES.items():
         ok, why = available(sid, platform)
-        out.append({"id": sid, **{k: v for k, v in s.items() if k != "allow"}, "available": ok, "note": why})
+        out.append({"id": sid, **{k: v for k, v in s.items() if k != "allow"}, "available": ok, "note": why,
+                    "sample": sample_info(sid)})
     return out
 
 
@@ -224,9 +234,11 @@ def set_style(project, sid, note=""):
 
 def for_prompt(project):
     """The section the craftsman gets every turn when a style is chosen; '' when not."""
+    from . import style_bible
+    sb = style_bible.for_prompt(project)
     sid = get(project)
     if not sid:
-        return ""
+        return sb
     s = STYLES[sid]
     m = json.loads((_root(project) / "project.json").read_text())
     ok, why = available(sid, m.get("platform"))
@@ -240,6 +252,9 @@ def for_prompt(project):
             "- 验收：" + "；".join(s["qa"]) + "；每批资产做完跑 art_style_check（结果进 QA 资产关）",
             "- 不要混进其他风格（" + "、".join(others) + "），用户明确要求时才破例，并在汇报里写明“偏离风格：…”",
             "- 风格细则（风格圣经）在 design/content/art-style.md（[[ART-STYLE]]），新定下的细则写进它的「项目补充」；用户要换风格时用 art_style_set"]
+    if sb:              # the bible proper lives in STYLE-BIBLE; ART-STYLE is then the plan of tools
+        out[-1] = out[-1].replace("风格细则（风格圣经）在", "风格方案在")
+        out.append(sb)
     return "\n".join(out)
 
 

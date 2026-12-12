@@ -4,7 +4,7 @@ type: proto
 title: 原型假设二：岔路让玩家真的在下注
 status: draft
 owner: Claude
-links: [SYS-MAP, SYS-LANTERN, CORE-LOOP]
+links: [SYS-MAP, SYS-LANTERN, CORE-LOOP, LVL-FLOOR1]
 refs: [Slay the Spire]
 ---
 
@@ -23,6 +23,8 @@ refs: [Slay the Spire]
 ## 原型做法
 
 一层 6 行的地图，节点用文字方块；普通战复用现有 5 场战斗随机抽，精英用加强版敌人，商店只有删牌和买 3 张牌；不做事件和宝箱。
+
+原型已搭好（2026-12-11）：web/game/map.js 生成地图，地图、篝火、商店、事件四个画面，6 个事件；第一层节拍图见 [[LVL-FLOOR1]]。成功标准第 1 条由 `map_beats` 每次检查（200 个种子全部满足）；第 2 条等真人试玩，机器人替身的路线类型分布也写在 [[LVL-FLOOR1]] 里。
 
 ## 判定时长
 

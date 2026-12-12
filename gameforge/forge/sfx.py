@@ -1,9 +1,12 @@
 """Retro sound effects (sfxr-style synthesis) and a small chiptune loop generator — numpy + the wave module only.
 
 SFX recipe: {"name": "hit", "preset": "hit", "seed": 1, ...overrides}  or a full parameter set:
+  variants: n, pitch_jitter: semitones (default 1.5) -> also <name>_v1..vn.wav, small pitch/length/seed changes so a
+  sound heard many times does not machine-gun; sfx.json lists them and the web Audio.play picks one at random.
   wave: square|saw|sine|triangle|noise, freq (Hz), slide (octaves/s), vib_depth, vib_rate, duty,
   attack, sustain, decay (s), punch, lowpass (0..1), crush (bits), arp ([semitones...], arp_speed s), volume
 """
+import json
 import math
 import wave
 from pathlib import Path
@@ -96,6 +99,163 @@ def synth(p, seed=1):
     return y
 
 
+# ---------------------------------------------------------------- loudness (C4)
+# Integrated loudness here = RMS of the 400 ms windows louder than -50 dBFS, in dBFS (a K-weighting-free stand-in for
+# LUFS that is good enough to keep a set of chiptune sounds even). Targets by role:
+LOUD = {"music": (-19.0, -13.0), "ui": (-20.0, -12.0), "sfx": (-16.0, -8.0)}
+TARGET = {"music": -16.0, "ui": -16.0, "sfx": -12.0}       # what renders aim for; peaks never above -1 dBFS
+PRESET_LOUD = {"land": -15.0, "roll": -14.0, "enemy_swing": -14.0, "death": -10.0, "fanfare": -10.0, "explosion": -9.0}
+UI_NAMES = ("ui_",)
+
+
+def loudness(y):
+    w = max(1, int(.4 * SR))
+    if len(y) <= w:
+        r = float(np.sqrt(np.mean(np.square(y)))) if len(y) else 0.0
+        return 20 * math.log10(max(r, 1e-9))
+    hop = w // 4
+    rms = np.array([np.sqrt(np.mean(np.square(y[i:i + w]))) for i in range(0, len(y) - w + 1, hop)])
+    db = 20 * np.log10(np.maximum(rms, 1e-9))
+    keep = db > -50
+    return float(20 * math.log10(max(float(np.sqrt(np.mean(np.square(rms[keep])))) if keep.any() else 1e-9, 1e-9)))
+
+
+def normalize(y, target, ceiling=0.89):
+    """Scale to the target loudness, but never past the peak ceiling (-1 dBFS); ends stay click-free."""
+    lv = loudness(y)
+    g = 10 ** ((target - lv) / 20)
+    pk = float(np.abs(y).max()) or 1.0
+    return y * min(g, ceiling / pk)
+
+
+def read_wav(path):
+    with wave.open(str(path), "rb") as w:
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32767
+
+
+def role(name):
+    return "music" if name.startswith("music") else "ui" if name.startswith(UI_NAMES) else "sfx"
+
+
+def loudness_check(sfx_dir):
+    """Loudness of every WAV in assets/sfx against its role's range; music tracks within 3 dB of each other, variants
+    within 2 dB of their base sound; music layer stems are judged together (their sum). Writes loudness_check.txt."""
+    d = Path(sfx_dir)
+    meta = json.loads((d / "sfx.json").read_text()) if (d / "sfx.json").exists() else {}
+    mus = json.loads((d / "music.json").read_text()) if (d / "music.json").exists() else {}
+    stems = {s for song in mus.get("songs", []) for s in (song.get("layers") or {}).values()}
+    rep = Report(f"loudness:{d.parent.parent.name}")
+    levels, out_of = {}, []
+    for f in sorted(d.glob("*.wav")):
+        if f.stem in stems:
+            continue
+        y = read_wav(f)
+        lv = loudness(y)
+        levels[f.stem] = lv
+        lo, hi = LOUD[role(f.stem)]
+        if not lo <= lv <= hi:
+            out_of.append(f"{f.stem} {lv:.1f} dB（{role(f.stem)} 要 {lo:.0f}…{hi:.0f}）")
+    for song in mus.get("songs", []):         # a layered song: all stems playing = the loudest state
+        ls = song.get("layers") or {}
+        if ls and all((d / f"{s}.wav").exists() for s in ls.values()):
+            ys = [read_wav(d / f"{s}.wav") for s in ls.values()]
+            n = min(len(y) for y in ys)
+            full = sum(y[:n] for y in ys)
+            levels[song["name"] + "（全部分轨）"] = loudness(full)
+            rep.check(f"{song['name']}: 分轨叠满不削波", float(np.abs(full).max()) <= 0.95,
+                      f"峰值 {20 * math.log10(max(float(np.abs(full).max()), 1e-9)):.1f} dBFS")
+    rep.check("每个声音的响度在它那类的范围内", not out_of, "；".join(out_of[:8]) or f"{len(levels)} 个")
+    mlv = {k: v for k, v in levels.items() if k.startswith("music")}
+    if len(mlv) > 1:
+        spread = max(mlv.values()) - min(mlv.values())
+        rep.check("音乐之间响度差 ≤ 3 dB", spread <= 3.0, f"{spread:.1f} dB")
+    bad = []
+    for base, n in (meta.get("variants") or {}).items():
+        if base in levels:
+            for k in range(1, n + 1):
+                v = levels.get(f"{base}_v{k}")
+                if v is None or abs(v - levels[base]) > 2.0:
+                    bad.append(f"{base}_v{k} {'缺失' if v is None else f'{v - levels[base]:+.1f} dB'}")
+    if meta.get("variants"):
+        rep.check("音效变体与原音响度差 ≤ 2 dB", not bad, "；".join(bad) or f"{sum(meta['variants'].values())} 个变体")
+    (d / "loudness_check.txt").write_text(rep.text() + "\n" + "\n".join(f"  {k}: {v:.1f} dB" for k, v in sorted(levels.items())) + "\n",
+                                          encoding="utf-8")
+    return rep, levels
+
+
+def variants(p, r):
+    """Parameter sets for <name>_v1..vn: pitch jitter in semitones, a little length change, another noise seed."""
+    n = int(r.get("variants") or 0)
+    jit = float(r.get("pitch_jitter", 1.5))
+    out = []
+    for k in range(1, n + 1):
+        q = dict(p)
+        semis = jit * (-1 + 2 * (k - 1) / max(1, n - 1)) if n > 1 else jit
+        q["freq"] = p.get("freq", 440) * 2 ** (semis / 12)
+        for key in ("sustain", "decay"):
+            if key in q:
+                q[key] = q[key] * (1 + 0.08 * ((k % 3) - 1))
+        out.append((f"{r['name']}_v{k}", q, int(r.get("seed", 1)) + 17 * k))
+    return out
+
+
+def write_sfx_meta(out, files, var):
+    """sfx.json: every sound in the folder and the variant counts, merged with what an earlier call wrote."""
+    f = Path(out) / "sfx.json"
+    old = json.loads(f.read_text()) if f.exists() else {}
+    sounds = sorted(set(old.get("sounds", [])) | {Path(x).stem for x in files})
+    write_json(f, {"sounds": sounds, "variants": {**old.get("variants", {}), **var}})
+
+
+def render_set(recipes, out, rep):
+    """Render a list of sfx recipes (with variants) into out/, writing sfx.json; returns the file paths."""
+    files, var = [], {}
+    for r in recipes:
+        r = r if isinstance(r, dict) else {"name": r, "preset": r}
+        p = dict(PRESETS.get(r.get("preset", r["name"]), {}))
+        p.update({k: v for k, v in r.items() if k not in ("name", "preset", "seed", "variants", "pitch_jitter", "loudness")})
+        tgt = float(r.get("loudness", PRESET_LOUD.get(r.get("preset", r["name"]), TARGET[role(r["name"])])))
+        y = normalize(synth(p, r.get("seed", 1)), tgt)
+        check_audio(r["name"], y, rep)
+        files.append(str(write_wav(y, Path(out) / f"{r['name']}.wav")))
+        vs = variants(p, r)
+        for nm, q, seed in vs:
+            yv = normalize(synth(q, seed), tgt)
+            check_audio(nm, yv, rep)
+            files.append(str(write_wav(yv, Path(out) / f"{nm}.wav")))
+        if vs:
+            var[r["name"]] = len(vs)
+            rep.check(f"{r['name']}: {len(vs)} 个变体互不相同", len({round(q['freq'], 2) for _, q, _ in vs}) == len(vs))
+    return files, var
+
+
+def build_audio(root, done=None):
+    """Every sound of a project from its specs: specs/sfx.json (or all presets), specs/music/*.json, then the loudness
+    check. Returns the reports. done(kind, name, report, folder) is called per sound / song."""
+    from . import music
+    root = Path(root)
+    A, specs = root / "assets", root / "specs"
+    sp = specs / "sfx.json"
+    names = json.loads(sp.read_text()) if sp.exists() else list(PRESETS)
+    rep = Report(f"sfx:{root.name}")
+    (A / "sfx").mkdir(parents=True, exist_ok=True)
+    files, var = render_set(names, A / "sfx", rep)
+    write_sfx_meta(A / "sfx", files, var)
+    for n in names:
+        done and done("sound", n["name"] if isinstance(n, dict) else n, None, A / "sfx")
+    (A / "sfx" / "sfx_check.txt").write_text(rep.text())
+    reps = [rep]
+    mspecs = [json.loads(f.read_text()) for f in sorted((specs / "music").glob("*.json"))]
+    if mspecs:
+        _, mreps = music.render_all(mspecs, A / "sfx")
+        for r in mreps:
+            done and done("music", r.title.split(":", 1)[1], r, A / "sfx")
+        (A / "sfx" / "music_check.txt").write_text("\n".join(r.text() for r in mreps))
+        reps += mreps
+    reps.append(loudness_check(A / "sfx")[0])
+    return reps
+
+
 def write_wav(y, path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -179,28 +339,27 @@ def music_loop(bpm=96, bars=8, key="A", minor=True, seed=3, prog=None):
 
 @tool("sfx_render", "Synthesize retro sound effects to WAV (presets: hit, slash, roll, pickup, coin, chest, death, "
       "enemy_swing, enemy_die, explosion, laser, jump, powerup, ui_click, ui_confirm, hurt, land, stomp, checkpoint, fanfare; "
-      "or custom params). "
+      "or custom params; variants: n adds <name>_v1..vn with pitch jitter, played at random by the web Audio.play). "
+      "Ends with the loudness check (assets/sfx/loudness_check.txt, read by QA). "
       "recipe: list of {name, preset?, ...params}. Also writes a chiptune loop when music={bpm,bars,key,minor}.",
       {"recipe": {"anyOf": [{"type": "array"}, {"type": "string"}]}, "music": {"type": "object"}, "project": PROJ})
 def sfx_render(args):
     from .tools import _recipe
     project = args.get("project", "ember_crypt")
     out = WORKSHOP / "projects" / project / "assets" / "sfx"
-    rs = _recipe(args) if args.get("recipe") else [{"name": k, "preset": k} for k in PRESETS]
+    sp = WORKSHOP / "projects" / project / "specs" / "sfx.json"
+    rs = _recipe(args) if args.get("recipe") else json.loads(sp.read_text()) if sp.exists() else \
+        [{"name": k, "preset": k} for k in PRESETS]
     rep = Report(f"sfx:{project}")
-    files = []
-    for r in rs:
-        p = dict(PRESETS.get(r.get("preset", r["name"]), {}))
-        p.update({k: v for k, v in r.items() if k not in ("name", "preset", "seed")})
-        y = synth(p, r.get("seed", 1))
-        check_audio(r["name"], y, rep)
-        files.append(str(write_wav(y, out / f"{r['name']}.wav")))
+    files, var = render_set(rs, out, rep)
     if args.get("music"):
         m = args["music"]
-        y = music_loop(m.get("bpm", 96), m.get("bars", 8), m.get("key", "A"), m.get("minor", True), m.get("seed", 3))
+        y = normalize(music_loop(m.get("bpm", 96), m.get("bars", 8), m.get("key", "A"), m.get("minor", True), m.get("seed", 3)), TARGET["music"])
         check_audio("music", y, rep, max_len=60)
         rep.check("music: 循环点无爆音（首尾样本接近）", abs(y[0] - y[-1]) < 0.2)
         files.append(str(write_wav(y, out / f"{m.get('name', 'music_crypt')}.wav")))
-    write_json(out / "sfx.json", {"sounds": [Path(f).stem for f in files]})
+    write_sfx_meta(out, files, var)
     (out / "sfx_check.txt").write_text(rep.text())
-    return {"files": files, "check": rep.dict(), "check_text": rep.text()}
+    lrep, levels = loudness_check(out)
+    return {"files": files, "variants": var, "check": rep.dict(), "check_text": rep.text() + "\n" + lrep.text(),
+            "loudness": {k: round(v, 1) for k, v in levels.items()}}

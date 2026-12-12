@@ -1,0 +1,15 @@
+{
+ "style": "painted",
+ "label": "彩绘 3D（painted）",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "彩绘 3D 实时场景：黄昏山谷里的土路、木屋、灯笼和远山，全部来自 painted 工具包（墨线、中景笔触、泛光、卡通色带树）。可以打开实时演示拖动环视。",
+ "made_with": [
+  "kits/three/painted.js",
+  "web_screenshot"
+ ],
+ "placeholder": false,
+ "live": "index.html",
+ "built": "2026-12-10"
+}

@@ -11,8 +11,15 @@ Song spec (JSON, specs/music/<name>.json):
   "name": "music_crypt", "bpm": 100, "key": "A", "mode": "minor", "seed": 7, "feel": "explore",
   "sections": {"A": {"chords": ["i","VI","III","VII","i","VI","iv","V"], "bass": "pulse", "drums": "walk", "arp": false},
                "B": {"chords": [...], "bass": "walk", "drums": "drive", "arp": true}},
-  "form": ["A", "B", "A'"]                  # A' = A again with echo, arpeggio and a new final cadence
+  "form": ["A", "B", "A'"],                 # A' = A again with echo, arpeggio and a new final cadence
+  "motif_from": "music_title",              # optional: open with the title theme's motif (theme reuse across songs)
+  "layers": true | {"base": [...], "melody": [...], "drive": [...]}   # optional: also write synced stems (below)
 }
+Layered (adaptive) music: with "layers" the song is also written as stems of equal length that loop together —
+<name>_base.wav (bass, kick, hats), <name>_melody.wav (lead, echo), <name>_drive.wav (arpeggio, snare and extra
+percussion from "layer_drums", default drive). music.json lists them with the states the game switches between
+(calm = base, explore = base + melody, combat = all); the web Audio.music plays them in sync and Audio.intensity(state)
+fades layers in and out on the beat.
 Chords are roman numerals on the mode's degrees; UPPER case = major triad, lower = minor, "o" suffix = diminished,
 so "V" in a minor key is the harmonic-minor dominant (raised leading tone).
 """
@@ -22,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from .core import WORKSHOP, Report, write_json
-from .sfx import SR, NOTE, midi, osc, write_wav, check_audio
+from .sfx import SR, NOTE, midi, osc, write_wav, check_audio, normalize, loudness, TARGET
 from .tools import tool, PROJ
 
 MODES = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "dorian": [0, 2, 3, 5, 7, 9, 10],
@@ -145,7 +152,11 @@ def compose(spec):
         if base not in motifs:     # each section gets its own pair of motifs with different rhythms
             used = [m["rhythm"] for pair in motifs.values() for m in pair]
             a = make_motif(rng, feel, used)
+            if not motifs and spec.get("motif"):            # theme reuse: open with another song's motif
+                a = {"rhythm": list(spec["motif"]["rhythm"]), "steps": list(spec["motif"]["steps"])}
             motifs[base] = [a, make_motif(rng, feel, used + [a["rhythm"]])]
+            if len(motifs) == 1:
+                spec["_motif"] = a
         m1, m2 = motifs[base]
         chords = sec["chords"]
         for b, sym in enumerate(chords):
@@ -224,14 +235,21 @@ def hat(n, rng):
     return x * np.exp(-np.arange(n) / SR * 90) * .5
 
 
-def render(spec):
+LAYERS = {"base": ["bass", "kick", "hat"], "melody": ["lead", "echo"], "drive": ["arp", "snare", "perc"]}
+LAYER_GAIN = {"drive": 3.2}      # the drive layer is sparse; lift it so combat is clearly bigger than explore
+STATES = {"calm": ["base"], "explore": ["base", "melody"], "combat": ["base", "melody", "drive"]}
+
+
+def render(spec, stems=False):
+    """The song as a mono mix (y, bars); with stems=True also {layer: stem} that sum to the same mix."""
     bars = compose(spec)
     rng = np.random.default_rng(spec.get("seed", 1) + 99)
     step = 60 / spec.get("bpm", 100) / 4
     S = int(round(step * SR))
     total = len(bars) * 16 * S
     tail = 32 * S
-    ch = {k: np.zeros(total + tail) for k in ("lead", "echo", "arp", "bass", "kick", "snare", "hat")}
+    ch = {k: np.zeros(total + tail) for k in ("lead", "echo", "arp", "bass", "kick", "snare", "hat", "perc")}
+    layered = bool(spec.get("layers")) and stems
     lead_duty = {"calm": .5, "explore": .5, "drive": .25}.get(spec.get("feel", "explore"), .5)
     for bi, bar in enumerate(bars):
         b0 = bi * 16 * S
@@ -259,18 +277,38 @@ def render(spec):
                 n = int((.16 if inst == "kick" else .12 if inst == "snare" else .04) * SR)
                 ch[inst][p0:p0 + n] += {"kick": lambda: kick(n), "snare": lambda: snare(n, rng), "hat": lambda: hat(n, rng)}[inst]() * \
                     (1.0 if inst != "hat" or k % 4 == 0 else .6)
+        if layered:                                           # extra percussion only the drive layer carries
+            extra = DRUMS.get(spec.get("layer_drums", "drive"), {})
+            for inst, steps in extra.items():
+                for k in steps:
+                    if k in pat.get(inst, []) or (bar["fill"] and k >= 8):
+                        continue
+                    p0 = b0 + k * S
+                    n = int((.16 if inst == "kick" else .12 if inst == "snare" else .04) * SR)
+                    ch["perc"][p0:p0 + n] += {"kick": lambda: kick(n), "snare": lambda: snare(n, rng), "hat": lambda: hat(n, rng)}[inst]() * \
+                        (MIX[inst] / MIX["snare"]) * .8
         if bar["fill"]:                                       # snare roll into the next section
             for j, k in enumerate([8, 10, 12, 13, 14, 15]):
                 p0 = b0 + k * S
                 n = int(.1 * SR)
                 ch["snare"][p0:p0 + n] += snare(n, rng) * (.5 + .1 * j)
-    y = sum(MIX[k] * v for k, v in ch.items())
-    y[:tail] += y[total:total + tail]                         # wrap echo/release tails: seamless loop
-    y = y[:total]
+    MIX.setdefault("perc", MIX["snare"])
+    for v in ch.values():                                     # wrap echo/release tails: seamless loop
+        v[:tail] += v[total:total + tail]
+    y = sum(MIX[k] * v[:total] for k, v in ch.items() if k != "perc")
     y = y - y.mean()
     y = np.tanh(1.4 * y / (np.abs(y).max() or 1)) / math.tanh(1.4)
-    y = y / (np.abs(y).max() or 1) * 0.89                     # -1 dBFS
-    return y, bars
+    y = normalize(y, TARGET["music"])                         # loudness target, peaks ≤ -1 dBFS
+    if not layered:
+        return (y, bars, None) if stems else (y, bars)
+    groups = spec["layers"] if isinstance(spec["layers"], dict) else LAYERS
+    raw = {name: LAYER_GAIN.get(name, 1.0) * sum(MIX[k] * ch[k][:total] for k in keys) for name, keys in groups.items()}
+    full = sum(raw.values())
+    full = full - full.mean()
+    g = 10 ** ((TARGET["music"] - loudness(full)) / 20)
+    g = min(g, 0.89 / (float(np.abs(full).max()) or 1))       # all layers on together stays under -1 dBFS
+    st = {name: (v - v.mean()) * g for name, v in raw.items()}
+    return y, bars, st
 
 
 def check_song(spec, y, bars, rep):
@@ -328,17 +366,80 @@ def piano_roll(bars, path, scale_px=4):
 
 
 def render_song(spec, out_dir):
-    y, bars = render(spec)
+    y, bars, st = render(spec, stems=True)
     rep = Report(f"music:{spec['name']}")
     check_song(spec, y, bars, rep)
     path = write_wav(y, Path(out_dir) / f"{spec['name']}.wav")
     piano_roll(bars, Path(out_dir) / f"{spec['name']}_roll.png")
-    return {"file": str(path), "seconds": round(len(y) / SR, 1), "bars": len(bars), "report": rep}
+    layers = {}
+    if st:
+        n = {len(v) for v in st.values()}
+        rep.check(f"{spec['name']}: 分轨等长、同起点（能一起循环）", len(n) == 1, f"{len(st)} 轨")
+        for name, v in st.items():
+            layers[name] = f"{spec['name']}_{name}"
+            write_wav(v, Path(out_dir) / f"{layers[name]}.wav")
+            live = float(np.sqrt(np.mean(v ** 2)))
+            rep.check(f"{spec['name']}_{name}: 分轨有声音", live > 10 ** (-45 / 20), f"{20 * math.log10(max(live, 1e-9)):.0f} dB")
+            jump = abs(float(v[0] - v[-1]))                  # a stem may be silent in one section: judge the click
+            rep.check(f"{spec['name']}_{name}: 循环接缝无爆音", jump < 0.1, f"首尾样本差 {jump:.3f}")
+        full = sum(st.values())
+        rep.check(f"{spec['name']}: 分轨叠满不削波", float(np.abs(full).max()) <= 0.95)
+        lv = {s: loudness(sum(st[k] for k in ks)) for s, ks in STATES.items() if all(k in st for k in ks)}
+        if len(lv) == 3:
+            rep.check(f"{spec['name']}: 层越多越响（平静 < 探索 < 战斗，每级 ≥ 0.8 dB）",
+                      lv["explore"] - lv["calm"] >= .8 and lv["combat"] - lv["explore"] >= .8,
+                      "、".join(f"{k} {v:.1f} dB" for k, v in lv.items()))
+    if spec.get("motif_from"):
+        m = spec.get("motif") or {}
+        rep.check(f"{spec['name']}: 主题动机取自 {spec['motif_from']}", bool(m) and spec.get("_motif", {}).get("rhythm") == m.get("rhythm"),
+                  "找不到来源曲的动机（先渲染来源曲）" if not m else "")
+    return {"file": str(path), "seconds": round(len(y) / SR, 1), "bars": len(bars), "report": rep, "layers": layers,
+            "states": {s: [layers[k] for k in ks if k in layers] for s, ks in STATES.items()} if layers else {},
+            "motif": spec.get("_motif")}
+
+
+def render_all(specs, out_dir):
+    """Render songs, sources of motif_from first; writes music.json (songs, layers, states, motifs) and returns
+    (songs, reports)."""
+    out_dir = Path(out_dir)
+    by = {s["name"]: s for s in specs}
+    order, seen = [], set()
+
+    def visit(s):
+        if s["name"] in seen:
+            return
+        seen.add(s["name"])
+        src = by.get(s.get("motif_from"))
+        if src:
+            visit(src)
+        order.append(s)
+    for s in specs:
+        visit(s)
+    old = {}
+    mf = out_dir / "music.json"
+    if mf.exists():
+        import json
+        old = json.loads(mf.read_text()).get("motifs", {})
+    motifs, songs, reps = dict(old), [], []
+    for s in order:
+        s = dict(s)
+        if s.get("motif_from") and s["motif_from"] in motifs:
+            s["motif"] = motifs[s["motif_from"]]
+        r = render_song(s, out_dir)
+        if r["motif"]:
+            motifs[s["name"]] = r["motif"]
+        songs.append({"name": s["name"], "file": r["file"], "seconds": r["seconds"], "bars": r["bars"],
+                      **({"layers": r["layers"], "states": r["states"]} if r["layers"] else {}),
+                      **({"motif_from": s["motif_from"]} if s.get("motif_from") else {})})
+        reps.append(r["report"])
+    write_json(mf, {"songs": songs, "motifs": motifs})
+    return songs, reps
 
 
 @tool("music_render", "Compose and render chiptune music loops from song specs (key, mode, bpm, feel calm|explore|drive, "
-      "sections with roman-numeral chords, bass and drum styles, form like A-B-A'). Writes seamless WAV loops to "
-      "assets/sfx/ with checks (clipping, loop seam, notes in key, range, motif repetition, form, tempo vs mood). "
+      "sections with roman-numeral chords, bass and drum styles, form like A-B-A'; motif_from reuses another song's "
+      "theme motif; layers: true also writes synced stems base/melody/drive for adaptive music). Writes seamless WAV loops to "
+      "assets/sfx/ (and music.json) with checks (clipping, loop seam, notes in key, range, motif repetition, form, tempo vs mood). "
       "Reads projects/<p>/specs/music/*.json when no spec is given.",
       {"project": PROJ, "spec": {"type": "object", "description": "one song spec; omit to render every specs/music/*.json"}})
 def music_render(args):
@@ -348,12 +449,12 @@ def music_render(args):
     specs = [args["spec"]] if args.get("spec") else [json.loads(p.read_text()) for p in sorted((root / "specs/music").glob("*.json"))]
     out = root / "assets" / "sfx"
     rep = Report(f"music:{project}")
-    songs = []
-    for sp in specs:
-        r = render_song(sp, out)
-        songs.append({"name": sp["name"], "file": r["file"], "seconds": r["seconds"], "bars": r["bars"]})
-        for it in r["report"].items:
+    songs, reps = render_all(specs, out)
+    for r in reps:
+        for it in r.items:
             rep.check(it["check"], it["ok"], it.get("detail", ""))
     (out / "music_check.txt").write_text(rep.text())
-    write_json(out / "music.json", {"songs": songs})
-    return {"songs": songs, "check": rep.dict(), "check_text": rep.text()}
+    from .sfx import loudness_check
+    lrep, levels = loudness_check(out)
+    return {"songs": songs, "check": rep.dict(), "check_text": rep.text() + "\n" + lrep.text(),
+            "loudness": {k: round(v, 1) for k, v in levels.items()}}

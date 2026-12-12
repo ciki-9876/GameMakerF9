@@ -1,0 +1,18 @@
+{
+ "style": "pixel",
+ "label": "2D 像素",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "像素地牢一角：角色、骷髅、史莱姆、蝙蝠、宝箱、火盆、技能特效和界面全部由工坊的像素工具按同一份调色板生成，320×180 合成后放大 3 倍。",
+ "made_with": [
+  "char_render",
+  "voxel_render",
+  "vfx_render",
+  "env_kit",
+  "ui_render"
+ ],
+ "placeholder": false,
+ "live": null,
+ "built": "2026-12-10"
+}

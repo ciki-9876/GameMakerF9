@@ -26,6 +26,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import net
 from .core import WORKSHOP
 from .tools import tool
 
@@ -173,7 +174,7 @@ def save(db):
 
 def config():
     p = _db_path().parent / "config.json"
-    cfg = {"sources": ["github", "hn"], "queries": {}, "extra_focus": []}
+    cfg = {"sources": ["github", "hn"], "queries": {}, "extra_focus": [], "summarizer": "auto"}
     if p.exists():
         try:
             cfg.update(json.loads(p.read_text()))
@@ -188,13 +189,13 @@ def _http_json(url, headers=None, timeout=20):
     h = dict(UA)
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with net.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
 def _http_text(url, timeout=15, limit=200_000):
     req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"], "Accept": "text/html"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with net.urlopen(req, timeout=timeout) as r:
         return r.read(limit).decode("utf-8", "replace")
 
 
@@ -217,7 +218,8 @@ def _gh_raw(r):
             "text": " ".join([r.get("description") or "", " ".join(r.get("topics") or [])]),
             "stars": r.get("stargazers_count", 0), "forks": r.get("forks_count", 0), "created": r.get("created_at"),
             "pushed": r.get("pushed_at"), "license": "" if lic in ("NOASSERTION",) else lic,
-            "homepage": r.get("homepage") or "", "language": r.get("language") or "", "open_source": True}
+            "homepage": r.get("homepage") or "", "language": r.get("language") or "", "open_source": True,
+            "has_pages": bool(r.get("has_pages"))}
 
 
 def github_search(query, days=30, limit=10):
@@ -287,9 +289,11 @@ def resolve_link(url, note=""):
                     raw = gh
         elif m and m.group(2).lower() not in ("topics", "trending", "search"):
             raw = github_repo(f"{m.group(1)}/{m.group(2).removesuffix('.git')}")
+        if raw and raw.get("source") == "github":
+            raw["readme"], raw["readme_zh"] = fetch_readme(raw["title"])
     except Exception as e:  # network or API refusal: keep the link with what we know
         raw = None
-        note = (note + f"（抓取失败：{type(e).__name__}）").strip()
+        note = (note + f"（抓取失败：{net.explain(e) if net.is_cert_error(e) else type(e).__name__}）").strip()
     if raw is None:
         raw = _page_raw(url)
     raw["user_note"] = note
@@ -321,6 +325,327 @@ def _page_raw(url):
         raw["page_hints"] = [w for w in ("three", "webgpu", "webgl", "babylon", "pixi", "godot", "unity") if w in low][:6]
     return raw
 
+
+# ---------------------------------------------------------------- play links + 中文概要 (enrich)
+
+# where a work can be played straight in the browser: (host regex, path regex or None, label)
+PLAY_HOSTS = [
+    (r"\.github\.io$", None, "GitHub Pages"), (r"^[\w-]+\.itch\.io$", r"^/[\w-]+", "itch.io"),
+    (r"(^|\.)codepen\.io$", r"/(pen|full|details)/", "CodePen"), (r"\.vercel\.app$", None, "Vercel"),
+    (r"\.netlify\.app$", None, "Netlify"), (r"\.pages\.dev$", None, "Cloudflare Pages"), (r"\.glitch\.me$", None, "Glitch"),
+    (r"(^|\.)huggingface\.co$", r"^/spaces/", "Hugging Face Space"), (r"\.hf\.space$", None, "Hugging Face Space"),
+    (r"(^|\.)stackblitz\.com$", r"^/(edit|github)/", "StackBlitz"), (r"(^|\.)codesandbox\.io$", r"^/(s|p)/", "CodeSandbox"),
+    (r"\.surge\.sh$", None, "Surge"), (r"\.(web\.app|firebaseapp\.com)$", None, "Firebase"), (r"\.replit\.app$", None, "Replit"),
+    (r"(^|\.)shadertoy\.com$", r"^/view/", "Shadertoy"), (r"(^|\.)gamejolt\.com$", r"^/games/", "Game Jolt"),
+    (r"(^|\.)newgrounds\.com$", r"^/portal/view/", "Newgrounds"), (r"(^|\.)openprocessing\.org$", r"^/sketch/", "OpenProcessing"),
+    (r"(^|\.)editor\.p5js\.org$", r"/sketches/", "p5.js 编辑器"), (r"(^|\.)jsfiddle\.net$", None, "JSFiddle"),
+    (r"(^|\.)play\.unity\.com$", None, "Unity Play"), (r"(^|\.)gh-pages\.", None, "在线演示"),
+]
+DEMO_WORDS = re.compile(r"\b(live|demo|play|playable|try it|try online|online|sandbox|showcase|preview|studio|run in (the )?browser)\b|"
+                        r"在线|试玩|演示|体验", re.I)
+NOT_PLAY = re.compile(r"(shields\.io|badge|npmjs\.com|pypi\.org|youtube\.com|youtu\.be|twitter\.com|x\.com|discord|"
+                      r"t\.me|reddit\.com|linkedin|patreon|ko-fi|buymeacoffee|opencollective|star-history|"
+                      r"github\.com|githubusercontent|wikipedia)", re.I)
+IMG_EXT = re.compile(r"\.(png|jpe?g|gif|webp|svg|mp4|webm|mov|avif)(\?|$)", re.I)
+MD_LINK = re.compile(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\((https?://[^)\s]+)\)")
+HTML_LINK = re.compile(r"<a[^>]+href=[\"'](https?://[^\"']+)[\"'][^>]*>(.*?)</a>", re.S | re.I)
+
+
+def play_kind(url):
+    """Label if the URL is a place where the work runs in the browser, else ''."""
+    try:
+        p = urllib.parse.urlsplit(url)
+    except ValueError:
+        return ""
+    host = p.netloc.lower().removeprefix("www.")
+    for hre, pre, label in PLAY_HOSTS:
+        if re.search(hre, host) and (pre is None or re.search(pre, p.path or "/")):
+            return label
+    return ""
+
+
+def _clean_url(u):
+    return u.strip().rstrip(".,;:)>]\"'")
+
+
+def play_links(raw, readme=""):
+    """Every link where the work can be opened and played/used in the browser, best first: [{url, label, src}].
+    Sources: the page itself, the repo's homepage, GitHub Pages, and links in the README (known play hosts, or any
+    non-GitHub page whose link text says live/demo/play/在线/试玩)."""
+    out, seen = [], set()
+
+    def put(u, label, src):
+        u = _clean_url(u)
+        if not u or IMG_EXT.search(u):
+            return
+        k = _norm_url(u).rstrip("/")
+        if k in seen:
+            return
+        seen.add(k)
+        out.append({"url": u, "label": label, "src": src})
+
+    if raw.get("source") in ("link", "hn") and play_kind(raw.get("url") or ""):
+        put(raw["url"], play_kind(raw["url"]), "链接本身")
+    hp = raw.get("homepage") or ""
+    if hp and raw.get("source") != "link":
+        if play_kind(hp):
+            put(hp, play_kind(hp), "仓库主页")
+    for txt, u in [(t, u) for t, u in MD_LINK.findall(readme)] + [(t, u) for u, t in HTML_LINK.findall(readme)]:
+        u = _clean_url(u)
+        if IMG_EXT.search(u):
+            continue
+        lab = play_kind(u)
+        if lab:
+            put(u, lab, "README")
+        elif not NOT_PLAY.search(u) and DEMO_WORDS.search(re.sub(r"<[^>]+>|[*_`]", " ", txt)):
+            put(u, "在线演示", "README")
+    if raw.get("has_pages") and raw.get("title") and "/" in raw["title"]:
+        owner, repo = raw["title"].split("/", 1)
+        pages = f"https://{owner.lower()}.github.io/" + ("" if repo.lower() == f"{owner.lower()}.github.io" else f"{repo}/")
+        put(pages, "GitHub Pages", "仓库开了 Pages")
+    if hp and raw.get("source") != "link" and not any(_norm_url(x["url"]).rstrip("/") == _norm_url(hp).rstrip("/") for x in out) \
+            and not NOT_PLAY.search(hp):
+        out.append({"url": hp, "label": "项目主页", "src": "仓库主页", "home": True})
+    return out[:6]
+
+
+def _readme_intro(md, limit=700):
+    """The README's opening prose, without badges, images, HTML, code blocks and link-only lines."""
+    md = re.sub(r"```.*?```", " ", md or "", flags=re.S)
+    md = re.sub(r"<!--.*?-->", " ", md, flags=re.S)
+    keep = []
+    for line in md.splitlines():
+        s = line.strip()
+        if not s or s.startswith(("<", "![", "[![", "|", "---", "===", "#")):
+            continue
+        s = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", s)
+        s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
+        s = re.sub(r"<[^>]+>|[*_`]+", "", s).strip(" #>·|-")
+        if len(re.sub(r"\W", "", s)) < 12 or s.lower() in ("table of contents", "contents", "目录"):
+            continue
+        keep.append(s)
+        if sum(len(x) for x in keep) > limit:
+            break
+    return " ".join(keep)[:limit]
+
+
+def fetch_readme(full):
+    """README of a GitHub repo as text ('' when unreachable); prefers a Chinese README the main one links to."""
+    md = ""
+    for name in ("README.md", "readme.md", "README.MD", "README"):
+        md = _try(lambda: FETCH["text"](f"https://raw.githubusercontent.com/{full}/HEAD/{name}", 15, 300_000)) or ""
+        if md:
+            break
+    zh = re.search(r"\(((?:\./)?README[._-]?(?:zh|cn|zh-cn|zh_cn|zh-hans|chinese)[\w.-]*\.md)\)", md, re.I)
+    if zh:
+        z = _try(lambda: FETCH["text"](f"https://raw.githubusercontent.com/{full}/HEAD/{zh.group(1).removeprefix('./')}",
+                                       15, 300_000)) or ""
+        if z:
+            return md, z
+    return md, ""
+
+
+def _gh_full(c):
+    m = GH_REPO.search(c.get("url") or "")
+    if c.get("source") == "github" and m:
+        return f"{m.group(1)}/{m.group(2).removesuffix('.git')}"
+    if (c.get("key") or "").startswith("gh:"):
+        return c["key"][3:]
+    return ""
+
+
+def _rule_summary(c, intro):
+    """A Chinese summary from what is known for sure, used until an LLM (or the craftsman) writes a better one."""
+    src = {"github": "GitHub 上的开源", "hn": "Hacker News 上分享的", "link": ""}.get(c.get("source"), "")
+    kind = {"work": "作品", "method": "文章/教程", "tool": "工具"}.get(c.get("kind"), "项目")
+    sub = "/".join(SUBTYPES.get(s, s) for s in c.get("subtypes") or [])
+    bits = [f"{c.get('title')} 是{src}{kind}"]
+    if c.get("code_native"):
+        bits.append(f"方向是纯代码{sub or '内容'}")
+    elif sub:
+        bits.append(f"涉及{sub}")
+    if c.get("web"):
+        bits.append("用网页技术栈做")
+    if c.get("llm"):
+        bits.append("提到 " + "/".join(c["llm"]) + " 等大模型")
+    s = "，".join(bits) + "。"
+    sig = c.get("signals") or {}
+    meta = "、".join(x for x in [sig.get("language") or "", c.get("license") if c.get("license") not in ("未知", "") else "",
+                                 f"{sig['stars']} 星" if sig.get("stars") else ""] if x)
+    if meta:
+        s += f"（{meta}）"
+    play = [p for p in c.get("play") or [] if not p.get("home")]
+    if play:
+        s += f"可以直接在浏览器里打开：{play[0]['label']}。"
+    if intro:
+        s += f"作者原话：{intro[:160]}{'…' if len(intro) > 160 else ''}"
+    return s
+
+
+SUMMARY_PROMPT = """下面是几个开源仓库/网页作品的资料（JSON）。为每一项写一段中文概要，60–140 字，给做游戏的人看：
+它是什么、做出来的东西长什么样或能干什么、用了什么技术、怎么用（能不能直接在浏览器试玩）。只依据资料，不编造，不要营销腔，
+不要照抄英文原句；专有名词（Three.js、WebGPU、Claude Code 等）保留原文。
+只输出一个 JSON 对象：{"<id>": "<概要>", ...}，不要别的文字。
+
+资料：
+"""
+
+
+def _claude_cli_summaries(items, timeout=180):
+    """One headless Claude Code call (the user's own login, smallest model, no tools) for a batch of cards."""
+    import shutil
+    import subprocess
+    import tempfile
+    exe = os.environ.get("GAMEFORGE_CLAUDE") or shutil.which("claude") or next(
+        (p for p in (Path.home() / ".local/bin/claude", Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude"))
+         if p.exists()), None)
+    if not exe:
+        raise RuntimeError("找不到 claude 命令行")
+    model = os.environ.get("GAMEFORGE_PROBE_MODEL", "haiku")
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run([str(exe), "-p", SUMMARY_PROMPT + json.dumps(items, ensure_ascii=False), "--output-format", "json",
+                            "--model", model, "--tools", "", "--strict-mcp-config", "--no-session-persistence"],
+                           cwd=td, capture_output=True, text=True, timeout=timeout)
+    out = json.loads(r.stdout or "{}")
+    if out.get("is_error"):
+        raise RuntimeError(str(out.get("result"))[:200])
+    return out.get("result") or ""
+
+
+def _api_summaries(items, timeout=60):
+    """Anthropic Messages API — only when ANTHROPIC_API_KEY is set (paid per token)."""
+    key = os.environ["ANTHROPIC_API_KEY"]
+    body = json.dumps({"model": os.environ.get("GAMEFORGE_PROBE_API_MODEL", "claude-haiku-5-5"), "max_tokens": 2000,
+                       "messages": [{"role": "user", "content": SUMMARY_PROMPT + json.dumps(items, ensure_ascii=False)}]}).encode()
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST",
+                                 headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    with net.urlopen(req, timeout=timeout) as r:
+        d = json.loads(r.read().decode())
+    return "".join(b.get("text", "") for b in d.get("content") or [])
+
+
+# summarizer name → fn(items) returning the model's text (a JSON object). Tests and other providers plug in here.
+SUMMARIZERS = {"claude_cli": _claude_cli_summaries, "api": _api_summaries}
+
+
+def _summarizer_order():
+    pref = os.environ.get("GAMEFORGE_PROBE_SUMMARIZER") or config().get("summarizer") or "auto"
+    if pref in ("off", "rule"):
+        return []
+    if pref != "auto":
+        return [pref]
+    order = ["claude_cli"]
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        order.append("api")
+    return order
+
+
+def llm_summaries(cards):
+    """{id: 中文概要} for these cards from the first summarizer that answers; ({}, why) when none can."""
+    items = [{"id": c["id"], "title": c["title"], "url": c["url"], "kind": c.get("kind_cn"), "license": c.get("license"),
+              "description": (c.get("desc") or "")[:300], "readme": (c.get("readme_intro") or "")[:900],
+              "play": [p["url"] for p in c.get("play") or [] if not p.get("home")][:2]} for c in cards]
+    errs = []
+    for name in _summarizer_order():
+        fn = SUMMARIZERS.get(name)
+        if not fn:
+            errs.append(f"{name}：没有这个概要服务")
+            continue
+        try:
+            text = fn(items)
+            m = re.search(r"\{.*\}", text, re.S)
+            got = json.loads(m.group(0)) if m else {}
+            got = {str(k): str(v).strip() for k, v in got.items() if str(v).strip()}
+            if got:
+                return got, name, errs
+            errs.append(f"{name}：没有返回概要")
+        except Exception as e:
+            errs.append(f"{name}：{str(e)[:120] or type(e).__name__}")
+    return {}, "", errs
+
+
+def _enrich_one(c, readme=None):
+    """Fill play links and readme intro for one card (network: README of a GitHub repo). Returns the README used."""
+    full = _gh_full(c)
+    md = zh = ""
+    if readme is not None:
+        md = readme
+    elif full:
+        md, zh = fetch_readme(full)
+    raw = {"source": c.get("source"), "url": c["url"], "title": full or c.get("title"), "text": c.get("desc"),
+           "homepage": (c.get("signals") or {}).get("homepage") or (c.get("url") if c.get("source") == "link" else ""),
+           "has_pages": c.get("has_pages")}
+    found = play_links(raw, md)
+    old = [p for p in c.get("play") or [] if p.get("src") == "人工"]
+    c["play"] = old + [p for p in found if _norm_url(p["url"]) not in {_norm_url(o["url"]) for o in old}]
+    intro = _readme_intro(zh) or _readme_intro(md)
+    if intro:
+        c["readme_intro"] = intro
+    c["play_checked"] = _iso()
+    if not c.get("summary") or c.get("summary_src") == "rule":
+        c["summary"], c["summary_src"] = _rule_summary(c, c.get("readme_intro") or c.get("desc") or ""), "rule"
+    if any(not p.get("home") for p in c["play"]):     # a real play link raises quality/repro like the old demo guess did
+        c["has_play"] = True
+    return md
+
+
+ENRICH_FIELDS = ("play", "play_checked", "readme_intro", "summary", "summary_src", "has_play", "scores", "why", "total",
+                 "grade")
+
+
+def _merge(cards):
+    """Write only the enrichment fields of these cards into a fresh read of the library, so edits made meanwhile (a status,
+    a score, a new card) are kept. A summary written by hand meanwhile wins over an automatic one."""
+    db = load()
+    for c in cards:
+        cur = db["items"].get(c["id"])
+        if not cur:
+            continue
+        fields = {k: c[k] for k in ENRICH_FIELDS if k in c}
+        if cur.get("summary_src") == "manual":
+            fields.pop("summary", None), fields.pop("summary_src", None)
+        manual_play = [p for p in cur.get("play") or [] if p.get("src") == "人工"]
+        cur.update(fields)
+        if manual_play:
+            cur["play"] = manual_play + [p for p in cur.get("play") or [] if p.get("src") != "人工" and
+                                         _norm_url(p["url"]) not in {_norm_url(m["url"]) for m in manual_play}]
+        _rescore(cur)
+    save(db)
+
+
+def enrich(ids=None, llm=True, force=False, limit=24):
+    """Find play links and write the Chinese summary for cards (default: those never checked, or still on the rule
+    summary). Network for READMEs; one LLM call per batch of 8 when a summarizer is available. Saves after each step."""
+    db = load()
+    pool = [c for c in db["items"].values() if (ids and c["id"] in ids) or
+            (not ids and c.get("status") != "放弃" and (force or not c.get("play_checked") or c.get("summary_src") in (None, "rule")))]
+    pool.sort(key=lambda c: -c["total"])
+    pool = pool[:limit]
+    fresh = [c for c in pool if force or not c.get("play_checked")]
+    for i, c in enumerate(fresh):
+        _enrich_one(c)
+        _rescore(c)
+        if i % 6 == 5 or i == len(fresh) - 1:
+            _merge(fresh[max(0, i - 5):i + 1])
+    errs, used = [], ""
+    if llm:
+        todo = [c for c in pool if c.get("summary_src") in (None, "rule")]
+        for i in range(0, len(todo), 8):
+            got, name, e = llm_summaries(todo[i:i + 8])
+            errs += e
+            for c in todo[i:i + 8]:
+                if got.get(c["id"]):
+                    c["summary"], c["summary_src"] = got[c["id"]][:400], name
+                    used = name
+            if not got:
+                break
+            _merge(todo[i:i + 8])
+    done = len(fresh) + sum(1 for c in pool if c.get("summary_src") not in (None, "rule"))
+    return {"checked": [c["id"] for c in pool], "progress": done, "with_play": [c["id"] for c in pool if any(not p.get("home") for p in c.get("play") or [])],
+            "summarized": [c["id"] for c in pool if c.get("summary_src") not in (None, "rule")], "summarizer": used,
+            "errors": list(dict.fromkeys(errs)),
+            "next": "" if not any(c.get("summary_src") == "rule" for c in pool) else
+            "还有卡片只有规则拼的概要：读 readme_intro 后用 probe_update summary=… 写一段中文概要"}
 
 # ---------------------------------------------------------------- judge
 
@@ -394,17 +719,22 @@ def score(raw, cls=None, gap_list=None, now=None):
     created = _parse(raw.get("created"))
     age = max(1.0, (now - created).total_seconds() / 86400) if created else None
     stars, pts = raw.get("stars", 0) or 0, raw.get("hn_points", 0) or 0
-    demo = bool(raw.get("homepage")) or any(h in (raw.get("url") or "") for h in ("github.io", "itch.io", "codepen",
-                                                                                     "vercel.app", "netlify.app", "pages.dev"))
+    play = raw.get("_play")
+    if play is None:
+        play = play_links(raw, raw.get("readme") or "")
+    demo = any(not p.get("home") for p in play) or bool(play_kind(raw.get("url") or ""))
+    home = bool(raw.get("homepage")) and not demo
     show = raw.get("title", "").lower().startswith("show hn") or raw.get("source") == "link"
-    demo = demo or (show and cls["kind"] == "work" and not raw.get("open_source"))
+    page_demo = show and cls["kind"] == "work" and not raw.get("open_source") and not demo
     s, why = {}, {}
 
-    q = 1.0 + max(min(2.0, math.log10(1 + stars) * 0.7), min(2.5, math.log10(1 + pts) * 0.9)) + (0.6 if demo else 0)
+    q = 1.0 + max(min(2.0, math.log10(1 + stars) * 0.7), min(2.5, math.log10(1 + pts) * 0.9)) + \
+        (0.6 if demo or page_demo else 0.3 if home else 0)
     q += 0.8 if raw.get("user_pick") else 0
     s["quality"] = _clamp(q)
     why["quality"] = "，".join(x for x in [f"{stars}★" if stars else "", f"HN {pts} 分" if pts else "",
-                                          "有在线演示" if demo else "", "用户推荐" if raw.get("user_pick") else ""] if x) \
+                                          "有在线演示" if demo else "作品页本身可看" if page_demo else
+                                          "有项目主页" if home else "", "用户推荐" if raw.get("user_pick") else ""] if x) \
         or "只有标题和简介，需人工看"
 
     lic = (raw.get("license") or "").lower()
@@ -421,12 +751,14 @@ def score(raw, cls=None, gap_list=None, now=None):
     else:
         s["license"], why["license"] = 1, "闭源/未知：只读公开资源"
 
-    r = (2.0 if raw.get("open_source") else 0.8) + (1.0 if cls["web"] else 0) + (0.8 if demo else 0)
+    r = (2.0 if raw.get("open_source") else 0.8) + (1.0 if cls["web"] else 0) + (0.8 if demo or page_demo else 0.3 if home else 0)
     r += 0.7 if lic in PERMISSIVE else 0
     r += 0.5 if cls["kind"] == "method" else 0
     s["repro"] = _clamp(r)
     why["repro"] = "，".join(x for x in ["有源码" if raw.get("open_source") else "无源码",
-                                        "网页技术栈" if cls["web"] else "", "可直接试玩" if demo else ""] if x)
+                                        "网页技术栈" if cls["web"] else "",
+                                        f"可直接试玩（{play[0]['label']}）" if demo and play and not play[0].get("home")
+                                        else "可直接试玩" if demo or page_demo else ""] if x)
 
     gl = gap_list if gap_list is not None else gaps()
     hit = [g for g in gl if any(_has(text, w.lower()) for w in g["keywords"])]
@@ -477,8 +809,9 @@ def _highlight(raw, cls):
 
 def card(raw, gap_list=None, now=None):
     cls = classify(raw)
+    raw["_play"] = play_links(raw, raw.get("readme") or "")
     s, why, hit = score(raw, cls, gap_list, now)
-    return {"key": raw["key"], "url": raw["url"], "title": raw.get("title", ""), "source": raw.get("source"),
+    c = {"key": raw["key"], "url": raw["url"], "title": raw.get("title", ""), "source": raw.get("source"),
             "kind": cls["kind"], "kind_cn": KINDS[cls["kind"]], "code_native": cls["code_native"],
             "subtypes": cls["subtypes"], "web": cls["web"], "llm": cls["llm"], "scores": s, "why": why,
             "manual": {}, "gaps": hit, "total": total(s, cls, raw.get("user_pick")),
@@ -486,6 +819,14 @@ def card(raw, gap_list=None, now=None):
             "signals": {k: raw[k] for k in ("stars", "forks", "hn_points", "hn_comments", "hn_id", "language", "created",
                                              "pushed", "homepage") if raw.get(k)},
             "note": raw.get("user_note", ""), "user_pick": bool(raw.get("user_pick"))}
+    c["play"], c["has_pages"] = raw["_play"], bool(raw.get("has_pages"))
+    if raw.get("readme") is not None or raw.get("source") != "github":
+        c["play_checked"] = _iso()
+    intro = _readme_intro(raw.get("readme_zh") or "") or _readme_intro(raw.get("readme") or "")
+    if intro:
+        c["readme_intro"] = intro
+    c["summary"], c["summary_src"] = _rule_summary(c, intro or c["desc"]), "rule"
+    return c
 
 
 def _rescore(c):
@@ -518,7 +859,16 @@ def upsert(db, c, when=None):
             notes = [x for x in [old.get("note"), c.get("note")] if x]
             pick_ = old.get("user_pick") or c.get("user_pick")
             hl = old.get("highlight") if old.get("highlight_manual") else None
+            better = {k: old.get(k) for k in ("summary", "summary_src")} if old.get("summary_src") not in (None, "rule") else {}
+            manual_play = [p for p in old.get("play") or [] if p.get("src") == "人工"]
+            if not c.get("play_checked") and old.get("play_checked"):   # a rescan without README keeps what was found
+                c.update({k: old.get(k) for k in ("play", "play_checked", "readme_intro") if old.get(k) is not None})
+                if not better:
+                    c["summary"] = _rule_summary(c, c.get("readme_intro") or c.get("desc") or "")
             old.update(c)
+            old.update(better)
+            if manual_play:
+                old["play"] = manual_play + [p for p in old.get("play") or [] if p.get("src") != "人工"]
             old.update({k: v for k, v in keep.items() if v is not None})
             old["note"] = "；".join(dict.fromkeys(notes))
             old["user_pick"] = bool(pick_)
@@ -546,16 +896,23 @@ def scan(queries=None, sources=None, days=30, limit=8, gap_list=None):
             base += [w for g in gl if not g.get("focus") for w in g["keywords"][:1]][:4]
         qs[src] = list(dict.fromkeys(base))
     db, found, errors = load(), [], []
+    cert_failed = False
     for src, ql in qs.items():
         fn = {"github": github_search, "hn": hn_search}.get(src)
         if not fn:
             errors.append(f"未知信源 {src}")
             continue
+        if cert_failed:
+            break                   # no root certificates: every https source fails the same way
         for q in ql:
             try:
                 raws = fn(q, days=days, limit=limit)
             except Exception as e:
-                errors.append(f"{src}「{q}」：{type(e).__name__} {str(e)[:80]}")
+                if net.is_cert_error(e):
+                    errors.append(f"{src}：{net.explain(e)}")
+                    cert_failed = True
+                    break
+                errors.append(f"{src}「{q}」：{net.explain(e)}")
                 if src == "github" and "403" in str(e):
                     break           # rate limit: stop this source, keep the rest
                 continue
@@ -563,6 +920,8 @@ def scan(queries=None, sources=None, days=30, limit=8, gap_list=None):
                 m = GH_REPO.search(raw["url"]) if src == "hn" else None
                 if m:   # an HN story about a repo: merge into the repo's card
                     raw["key"] = f"gh:{m.group(1).lower()}/{m.group(2).lower().removesuffix('.git')}"
+                if src == "github" and not _checked(db, raw["key"]):   # README → play links + intro, once per repo
+                    raw["readme"], raw["readme_zh"] = fetch_readme(raw["title"])
                 found.append(upsert(db, card(raw, gl)))
             if src == "github" and not os.environ.get("GITHUB_TOKEN"):
                 time.sleep(float(os.environ.get("GAMEFORGE_PROBE_SLEEP", "6")))   # 10 searches/min unauthenticated
@@ -573,9 +932,14 @@ def scan(queries=None, sources=None, days=30, limit=8, gap_list=None):
             "top": [_brief_row(c) for c in top[:15]], "db": str(_db_path())}
 
 
+def _checked(db, key):
+    return any(c["key"] == key and c.get("play_checked") for c in db["items"].values())
+
+
 def _brief_row(c):
     return {"id": c["id"], "total": c["total"], "grade": c["grade"], "kind": c["kind_cn"],
             "code_native": c["code_native"], "title": c["title"], "url": c["url"], "highlight": c["highlight"],
+            "summary": c.get("summary", ""), "play": [p["url"] for p in c.get("play") or [] if not p.get("home")][:2],
             "status": c["status"]}
 
 
@@ -589,7 +953,8 @@ def add(ref, note="", gap_list=None):
     return {"keyword": ref, **res}
 
 
-def update(ref, status=None, scores=None, highlight=None, kind=None, note=None, code_native=None):
+def update(ref, status=None, scores=None, highlight=None, kind=None, note=None, code_native=None, summary=None,
+           play_url=None):
     db = load()
     pid = _find(db, ref)
     c = db["items"][pid]
@@ -615,6 +980,16 @@ def update(ref, status=None, scores=None, highlight=None, kind=None, note=None, 
     if code_native is not None:
         c["code_native"] = bool(code_native)
         log.append(f"纯代码={bool(code_native)}")
+    if summary:
+        c["summary"], c["summary_src"] = summary.strip(), "manual"
+        log.append("写概要")
+    if play_url:
+        u = play_url.strip()
+        if not re.match(r"https?://", u):
+            raise ValueError("试玩链接要以 http:// 或 https:// 开头")
+        c["play"] = [{"url": u, "label": play_kind(u) or "试玩", "src": "人工"}] + \
+            [p for p in c.get("play") or [] if _norm_url(p["url"]) != _norm_url(u)]
+        log.append("加试玩链接")
     if note:
         c["note"] = "；".join(x for x in [c.get("note"), note] if x)
     c.setdefault("history", []).append([_iso(), "，".join(log) or "备注"])
@@ -649,8 +1024,10 @@ def _line(c):
     bits = [f"{sig['stars']}★" if sig.get("stars") else "", f"HN {sig['hn_points']}" if sig.get("hn_points") else "",
             c["license"]]
     tag = c["kind_cn"] + (" · " + "/".join(SUBTYPES.get(s, s) for s in c["subtypes"]) if c["subtypes"] else "")
-    return (f"- [ ] **{c['id']}** {c['grade']} {c['total']} · [{c['title']}]({c['url']}) · {tag}\n"
-            f"  {c['highlight']}（{' · '.join(b for b in bits if b)}）")
+    play = next((p for p in c.get("play") or [] if not p.get("home")), None)
+    return (f"- [ ] **{c['id']}** {c['grade']} {c['total']} · [{c['title']}]({c['url']}) · {tag}"
+            + (f" · [▶ 试玩（{play['label']}）]({play['url']})" if play else "") + "\n"
+            f"  {c.get('summary') or c['highlight']}（{' · '.join(b for b in bits if b)}）")
 
 
 def brief(days=7, top=15, out=None):
@@ -813,14 +1190,27 @@ def t_list(args):
 
 
 @tool("probe_update", "AIGC probe: correct a card after reading it — status, any of the six scores (quality, repro, "
-      "license, relevance, novelty, heat; 0–5, marked 人工), a Chinese one-line highlight, kind, code_native, note.",
+      "license, relevance, novelty, heat; 0–5, marked 人工), a Chinese one-line highlight, a Chinese summary paragraph "
+      "(60–140 字: what it is, what it makes, tech, whether it plays in the browser — from the README, not a copied "
+      "English sentence), a play_url where it runs in the browser, kind, code_native, note.",
       {"id": {"type": "string", "description": "card id like P007, or its URL"},
        "status": {"type": "string", "enum": STATUSES}, "scores": {"type": "object"},
-       "highlight": {"type": "string"}, "kind": {"type": "string", "enum": list(KINDS)},
+       "highlight": {"type": "string"}, "summary": {"type": "string"}, "play_url": {"type": "string"},
+       "kind": {"type": "string", "enum": list(KINDS)},
        "code_native": {"type": "boolean"}, "note": {"type": "string"}}, ["id"])
 def t_update(args):
     return update(args["id"], args.get("status"), args.get("scores"), args.get("highlight"), args.get("kind"),
-                  args.get("note"), args.get("code_native"))
+                  args.get("note"), args.get("code_native"), args.get("summary"), args.get("play_url"))
+
+
+@tool("probe_enrich", "AIGC probe: for cards never checked (or the given ids), read the GitHub README, find every place the "
+      "work can be played in the browser (GitHub Pages, itch.io, CodePen, Vercel/Netlify, Hugging Face Spaces, links "
+      "labelled demo/live/在线/试玩) and write a Chinese summary paragraph with the local Claude Code login (smallest "
+      "model) or ANTHROPIC_API_KEY; without either the summary stays rule-made and you write it with probe_update summary=.",
+      {"ids": {"type": "array", "items": {"type": "string"}}, "llm": {"type": "boolean", "default": True},
+       "force": {"type": "boolean", "default": False}})
+def t_enrich(args):
+    return enrich(args.get("ids"), bool(args.get("llm", True)), bool(args.get("force", False)))
 
 
 @tool("probe_brief", "AIGC probe: write the weekly 值得看 brief (library/probe/briefs/<year-Wweek>.md): 待看 cards of the "

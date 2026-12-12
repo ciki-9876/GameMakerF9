@@ -1,30 +1,6 @@
-== music:music_boss: 11/11 通过
-  [PASS] music_boss: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] music_boss: 无直流偏移：-0.0004
-  [PASS] music_boss: 时长 20–120 秒：41.1s
-  [PASS] music_boss: 循环接缝无断层（首尾响度比 0.4–2.5）：1.86
-  [PASS] music_boss: 旋律音都在调内或和弦内：0 个越界
-  [PASS] music_boss: 旋律音域 ≤ 1.5 个八度：17 个半音
-  [PASS] music_boss: 主动机反复出现（占 30%–70% 小节）：42%
-  [PASS] music_boss: 不单调（完全相同的小节 ≤ 50%）：25%
-  [PASS] music_boss: 段落结构 A-B-A'
-  [PASS] music_boss: 以主和弦开始（循环回到家）：i
-  [PASS] music_boss: 速度符合情绪（drive 125–180 bpm）：140 bpm
-== music:music_duel: 11/11 通过
-  [PASS] music_duel: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] music_duel: 无直流偏移：0.0002
-  [PASS] music_duel: 时长 20–120 秒：51.4s
-  [PASS] music_duel: 循环接缝无断层（首尾响度比 0.4–2.5）：1.79
-  [PASS] music_duel: 旋律音都在调内或和弦内：0 个越界
-  [PASS] music_duel: 旋律音域 ≤ 1.5 个八度：17 个半音
-  [PASS] music_duel: 主动机反复出现（占 30%–70% 小节）：33%
-  [PASS] music_duel: 不单调（完全相同的小节 ≤ 50%）：12%
-  [PASS] music_duel: 段落结构 A-B-A'
-  [PASS] music_duel: 以主和弦开始（循环回到家）：i
-  [PASS] music_duel: 速度符合情绪（explore 85–125 bpm）：112 bpm
 == music:music_title: 11/11 通过
-  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-1.0 dBFS
-  [PASS] music_title: 无直流偏移：0.0001
+  [PASS] music_title: 不削波（峰值 ≤ -0.5 dBFS）：-6.5 dBFS
+  [PASS] music_title: 无直流偏移：0.0000
   [PASS] music_title: 时长 20–120 秒：75.8s
   [PASS] music_title: 循环接缝无断层（首尾响度比 0.4–2.5）：1.38
   [PASS] music_title: 旋律音都在调内或和弦内：0 个越界
@@ -34,3 +10,37 @@
   [PASS] music_title: 段落结构 A-B-A'
   [PASS] music_title: 以主和弦开始（循环回到家）：i
   [PASS] music_title: 速度符合情绪（calm 60–100 bpm）：76 bpm
+== music:music_boss: 21/21 通过
+  [PASS] music_boss: 不削波（峰值 ≤ -0.5 dBFS）：-5.5 dBFS
+  [PASS] music_boss: 无直流偏移：-0.0003
+  [PASS] music_boss: 时长 20–120 秒：41.1s
+  [PASS] music_boss: 循环接缝无断层（首尾响度比 0.4–2.5）：1.86
+  [PASS] music_boss: 旋律音都在调内或和弦内：0 个越界
+  [PASS] music_boss: 旋律音域 ≤ 1.5 个八度：19 个半音
+  [PASS] music_boss: 主动机反复出现（占 30%–70% 小节）：33%
+  [PASS] music_boss: 不单调（完全相同的小节 ≤ 50%）：33%
+  [PASS] music_boss: 段落结构 A-B-A'
+  [PASS] music_boss: 以主和弦开始（循环回到家）：i
+  [PASS] music_boss: 速度符合情绪（drive 125–180 bpm）：140 bpm
+  [PASS] music_boss: 分轨等长、同起点（能一起循环）：3 轨
+  [PASS] music_boss_base: 分轨有声音：-19 dB
+  [PASS] music_boss_base: 循环接缝无爆音：首尾样本差 0.028
+  [PASS] music_boss_melody: 分轨有声音：-22 dB
+  [PASS] music_boss_melody: 循环接缝无爆音：首尾样本差 0.000
+  [PASS] music_boss_drive: 分轨有声音：-24 dB
+  [PASS] music_boss_drive: 循环接缝无爆音：首尾样本差 0.000
+  [PASS] music_boss: 分轨叠满不削波
+  [PASS] music_boss: 层越多越响（平静 < 探索 < 战斗，每级 ≥ 0.8 dB）：calm -18.6 dB、explore -17.0 dB、combat -16.1 dB
+  [PASS] music_boss: 主题动机取自 music_title
+== music:music_duel: 11/11 通过
+  [PASS] music_duel: 不削波（峰值 ≤ -0.5 dBFS）：-6.0 dBFS
+  [PASS] music_duel: 无直流偏移：0.0001
+  [PASS] music_duel: 时长 20–120 秒：51.4s
+  [PASS] music_duel: 循环接缝无断层（首尾响度比 0.4–2.5）：1.79
+  [PASS] music_duel: 旋律音都在调内或和弦内：0 个越界
+  [PASS] music_duel: 旋律音域 ≤ 1.5 个八度：17 个半音
+  [PASS] music_duel: 主动机反复出现（占 30%–70% 小节）：33%
+  [PASS] music_duel: 不单调（完全相同的小节 ≤ 50%）：12%
+  [PASS] music_duel: 段落结构 A-B-A'
+  [PASS] music_duel: 以主和弦开始（循环回到家）：i
+  [PASS] music_duel: 速度符合情绪（explore 85–125 bpm）：112 bpm

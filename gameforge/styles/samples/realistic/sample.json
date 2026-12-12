@@ -1,0 +1,14 @@
+{
+ "style": "realistic",
+ "label": "写实（云端）",
+ "images": [
+  "preview.png"
+ ],
+ "caption": "占位预览：写实风格只能走云端生成，服务商还没接入，本机做不出实物样例。这张卡只示意色调和对标作品，不代表最终画面。",
+ "made_with": [
+  "cloud_generate（未接服务商）"
+ ],
+ "placeholder": true,
+ "live": null,
+ "built": "2026-12-10"
+}

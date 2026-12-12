@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美术风格样例 · 风格化 PBR 3D（TSL）</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#070a09;font:12px system-ui,-apple-system,"PingFang SC",sans-serif;color:#eee}
+  canvas{display:block}
+  #tag{position:fixed;left:12px;bottom:10px;padding:5px 10px;border-radius:6px;background:#0008;letter-spacing:.05em}
+  body.shot #tag{display:none}
+</style>
+<!-- 纯美术演示：只用 gameforge/kits/three/tsl-world.js 的部件拼一座漂浮小岛（多层程序纹理地面 + 网格场刷图、反射池塘、团簇树林、
+     石板小径、灯笼、营火粒子、光束后处理），微缩镜头。WebGPU 不可用时工具包自动退回 WebGL2。 -->
+<script type="importmap">
+{ "imports": {
+  "three": "/gf/three/build/three.webgpu.js",
+  "three/webgpu": "/gf/three/build/three.webgpu.js",
+  "three/tsl": "/gf/three/build/three.tsl.js",
+  "three/addons/": "/gf/three/examples/jsm/",
+  "gfkit/tsl-world": "/gf/kits/tsl-world.js"
+} }
+</script>
+</head>
+<body>
+<div id="tag">风格化 PBR 3D（TSL）· 拖动鼠标转动小岛</div>
+<script type="module">
+import { THREE, TSL, rng, wave, sstep, createWorld, camRig, texLib, layerColor, fbmNode, gridField, waterSurface, ribbonGeo,
+  forest, leafTex, scatter, lantern, spriteSystem, flameShape, dotShape, particles, postChain, islandSides } from 'gfkit/tsl-world';
+const { Fn, positionWorld, vec3, mix, smoothstep } = TSL;
+
+const Q = new URLSearchParams(location.search), shot = Q.has('shot');
+if (shot){ document.body.classList.add('shot'); const img = new Image(); img.src = '__hold?' + Date.now(); img.style.display = 'none'; document.body.appendChild(img); }
+const HALF = 12;
+const W = await createWorld({ exposure: 1.1, background: { inner: 0x31464a, outer: 0x0b1110, center: [0.5, 0.4] }, key: { color: 0xffe2b8, intensity: 2.6, pos: [-16, 28, 12], extent: 17, size: 2048 } });
+const { scene } = W;
+const isle = new THREE.Group(); scene.add(isle);
+
+// 布局：一条石板小径从岛角绕到营地，池塘在一侧
+const PATH = [[-11, 9], [-6, 6.5], [-2, 6], [1, 3], [2.5, -1], [6, -3.5], [9, -8]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const pathPts = new THREE.CatmullRomCurve3(PATH).getSpacedPoints(80);
+const POND = new THREE.Vector3(-5, 0, -4.5), CAMP = new THREE.Vector3(5.5, 0, 2.5);
+const distPath = (x, z) => Math.min(...pathPts.map(p => Math.hypot(p.x - x, p.z - z)));
+const pondD = (x, z) => Math.hypot((x - POND.x)/1.25, z - POND.z);
+const H = (x, z) => 0.18*wave(x*0.4, z*0.4) + 0.9*(1 - sstep(Math.hypot(x - 7, z + 7), 2, 6)) - 0.6*(1 - sstep(pondD(x, z), 2.6, 3.6));
+
+// 刷图：r=小径 g=池岸 b=营地焦土 a=高地岩石
+const splat = gridField({ N: 192, half: HALF });
+splat.fill((x, z) => [1 - sstep(distPath(x, z), 0.7, 1.3), 1 - sstep(pondD(x, z), 3.4, 4.6), 1 - sstep(Math.hypot(x - CAMP.x, z - CAMP.z), 1.4, 2.6), sstep(H(x, z), 0.35, 0.8)]);
+const TEX = texLib({ grass: ['grass'], moss: ['moss'], cobble: ['cobble'], pebbles: ['pebbles'], burnt: ['burnt'], rock: ['rock'], soil: ['soil'] });
+{ const g = new THREE.PlaneGeometry(2*HALF, 2*HALF, 160, 160); g.rotateX(-Math.PI/2);
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i))); g.computeVertexNormals();
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), S = splat.sample(), wp = positionWorld.xz;
+  const nBig = fbmNode(wp, 0.18), nMid = fbmNode(wp, 0.9, 4.1, 3);
+  m.colorNode = layerColor({ tex: TEX.grass, uv: wp.mul(0.5) }, [
+    { tex: TEX.moss, uv: wp.mul(0.4), w: smoothstep(0.55, 0.72, nBig).mul(0.85) },
+    { tex: TEX.pebbles, uv: wp.mul(0.7), w: S.g },
+    { tex: TEX.cobble, uv: wp.mul(0.55), w: smoothstep(0.3, 0.8, S.r.mul(nMid.mul(0.6).add(0.7))) },
+    { tex: TEX.burnt, uv: wp.mul(0.6), w: S.b.mul(0.9) },
+    { tex: TEX.rock, uv: wp.mul(0.3), w: S.a },
+  ]);
+  const top = new THREE.Mesh(g, m); top.receiveShadow = true; isle.add(top); }
+islandSides(isle, { half: HALF, thick: 2.6, soil: TEX.soil, roots: 200 });
+
+// 池塘：工具包反射水面
+{ const ring = []; for (let k = 0; k <= 48; k++){ const a = k/48*Math.PI*2; ring.push(new THREE.Vector3(POND.x + Math.cos(a)*1.25*2.4, 0, POND.z + Math.sin(a)*2.4)); }
+  const geo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI/2).scale(1.25*3.1, 1, 3.1).translate(POND.x, 0, POND.z);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++){ const x = geo.attributes.position.getX(i) - POND.x, z = geo.attributes.position.getZ(i) - POND.z; uv.setXY(i, 0.5 + Math.hypot(x/1.25, z)/7, Math.atan2(z, x)); }
+  waterSurface(isle, geo, { y: -0.32, deep: [0.02, 0.07, 0.09], shallow: [0.08, 0.24, 0.24], resolution: 0.5, flow: 0.15, foamAmt: 0.12, opacityEdge: false }); }
+
+// 树林：两种团簇树，避开小径、池塘和营地
+const L1 = [], L2 = []; { const r = rng(29);
+  for (let k = 0; k < 3000 && L1.length + L2.length < 78; k++){ const x = (r()*2-1)*(HALF-0.8), z = (r()*2-1)*(HALF-0.8);
+    if (distPath(x, z) < 1.8 || pondD(x, z) < 3.8 || Math.hypot(x - CAMP.x, z - CAMP.z) < 3.2) continue;
+    if (Math.abs(x) < HALF - 3 && Math.abs(z) < HALF - 3 && r() < 0.55) continue;     // 边缘密、中间疏
+    const t = { x, y: H(x, z), z, s: 0.32 + r()*0.25, a: r()*6.28 };
+    if (r() < 0.65){ t.color = new THREE.Color().setHSL(0.24 + r()*0.08, 0.5, 0.42 + r()*0.12); L1.push(t); } else { t.color = new THREE.Color().setHSL(0.08 + r()*0.04, 0.7, 0.5 + r()*0.1); L2.push(t); } } }
+forest(isle, L1, { seed: 7, map: leafTex(7), geoOpts: { blobs: 5, cards: 34 } });
+forest(isle, L2, { seed: 11, map: leafTex(11), shape: 'cone', geoOpts: { blobs: 5, cards: 26, height: 2.4, blobR: [1.2, 0.3] }, trunkColor: 0x2a1e18 });
+{ const r = rng(3), st = []; for (let k = 0; k < 90; k++){ const a = r()*6.28, d = 2.8 + r()*1.0, x = POND.x + Math.cos(a)*d*1.25, z = POND.z + Math.sin(a)*d; st.push([x, H(x, z), z, 0.15 + r()*0.25, r()*6, 0.7]); }
+  for (let k = 0; k < 9; k++){ const a = k/9*6.28, x = CAMP.x + Math.cos(a)*0.8, z = CAMP.z + Math.sin(a)*0.8; st.push([x, H(x, z), z, 0.18, a, 0.8]); }
+  scatter(isle, new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardNodeMaterial({ map: TEX.rock.diff, roughness: 0.9 }), st); }
+
+// 小屋 + 灯笼 + 营火
+{ const wood = new THREE.MeshStandardNodeMaterial({ color: 0x6a4a32, roughness: 0.85 }), roofM = new THREE.MeshStandardNodeMaterial({ color: 0x8a3a2a, roughness: 0.7 });
+  const hut = new THREE.Group(); hut.position.set(8, H(8, 3.5), 3.5); hut.rotation.y = -0.6; isle.add(hut);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 1.8).translate(0, 0.7, 0), wood); hut.add(body);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.2, 4).rotateY(Math.PI/4).translate(0, 2, 0), roofM); hut.add(roof);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.05).translate(0.5, 0.85, 0.92), new THREE.MeshStandardNodeMaterial({ color: 0xffd9a0, emissive: 0xffa040, emissiveIntensity: 2.4 })); hut.add(win);
+  hut.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); }
+for (const i of [10, 30, 50, 70]){ const p = pathPts[i]; lantern(isle, p.x + 0.9, H(p.x + 0.9, p.z), p.z, { intensity: 4, range: 5 }); }
+const fireSys = spriteSystem(scene, 160, flameShape, THREE.AdditiveBlending, w => TSL.vec2(TSL.float(0.55).mul(TSL.float(w).fract().add(0.4))));
+const fire = particles(fireSys, 1.2), embers = particles(spriteSystem(scene, 60, () => vec3(1.0, 0.6, 0.2).mul(dotShape()), THREE.AdditiveBlending, () => TSL.vec2(0.06)), -0.2);
+const fireLight = new THREE.PointLight(0xff8a3a, 8, 7, 1.6); fireLight.position.set(CAMP.x, H(CAMP.x, CAMP.z) + 0.7, CAMP.z); isle.add(fireLight);
+const R = rng(11);
+function stepFire(dt){ const y0 = H(CAMP.x, CAMP.z);
+  for (let k = 0; k < 5; k++) fire.add({ x: CAMP.x + (R()-0.5)*0.4, y: y0 + 0.1, z: CAMP.z + (R()-0.5)*0.4, vx: (R()-0.5)*0.1, vy: 0.6 + R()*0.5, vz: (R()-0.5)*0.1, life: 0.5 + R()*0.5 });
+  if (R() < 0.3) embers.add({ x: CAMP.x, y: y0 + 0.4, z: CAMP.z, vx: (R()-0.5)*0.5, vy: 1 + R(), vz: (R()-0.5)*0.5, life: 1.5 + R() });
+  fire.update(dt, q => Math.min(0.99, q.life) + 3); embers.update(dt); fireLight.intensity = 7 + Math.sin(performance.now()*0.02)*1.2; }
+
+// 镜头：微缩；后处理：光束 + 泛光 + 暖调 + 暗角
+const cam = camRig(W, 'diorama', { dist: 54, pitch: 0.6 });
+postChain(W, { rays: 1, bloom: 0.45, vignette: 0.36 });
+let drag = null;
+addEventListener('pointerdown', e => drag = [e.clientX, cam.yaw]); addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (drag) cam.yaw = drag[1] - (e.clientX - drag[0])*0.005; });
+let last = performance.now(), n = 0;
+if (shot) for (let k = 0; k < 90; k++) stepFire(1/60);
+function frame(now){ const dt = Math.min(0.05, (now - last)/1000); last = now;
+  if (!shot){ cam.yaw += dt*0.03; stepFire(dt); }
+  cam.update(dt, new THREE.Vector3(0, 0, 0), true); W.render();
+  if (shot && ++n === 8) fetch('__done').catch(() => {});
+  requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

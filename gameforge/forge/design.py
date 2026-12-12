@@ -29,6 +29,7 @@ REQUIRED = {
     "proto": ["假设", "成功标准", "原型做法", "判定时长"],
 }
 TYPES = list(REQUIRED) + ["note"]
+NO_EXPORT = {"style_rules"}      # workshop-side tables (style bible) that the game never reads
 SCHEMAS = {   # required fields per exported table
     "enemies": ["id", "sprite", "hp", "speed", "ai"],
     "player": ["id", "sprite", "max_hp", "speed"],
@@ -256,7 +257,7 @@ def design_export(args):
     written = {}
     for d in load_all(project):
         for t in d["data"]:
-            if not t["table"]:
+            if not t["table"] or t["table"] in NO_EXPORT:
                 continue
             if t["mode"] == "raw":
                 data = t["rows"]
